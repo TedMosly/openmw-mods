@@ -73,7 +73,16 @@ H.eq(st:cycle(1), nil, 'cycle only cycles started quests')
 
 -- pseudo-group resolve: start objectives
 local res = Resolver.new(data)
-local ctx = { space = '@ext', from = { space = '@ext', x = 0, y = 0, z = 0 }, stageOf = function(id) return st:stageOf(id) end, count = function() return 0 end }
+local ctx = {
+  space = '@ext',
+  from = { space = '@ext', x = 0, y = 0, z = 0 },
+  stageOf = function(id)
+    return st:stageOf(id)
+  end,
+  count = function()
+    return 0
+  end,
+}
 local list = res:resolve(st:selectedGroup(), ctx)
 H.eq(#list, 1, 'one start objective')
 H.eq(list[1].action, 'talk', 'start action')
@@ -106,16 +115,22 @@ H.eq(st2:cycle(1).id, 'a1_1_findspymaster', 'cycle among started')
 -- persistence format unchanged
 local sv = st2:save()
 H.eq(type(sv.selected), 'string', 'save selected')
-local st3 = State.new({ data = data }); st3:load(sv); st3:resync({ a1_1_findspymaster = { stage = 5, started = true, finished = false } })
+local st3 = State.new({ data = data })
+st3:load(sv)
+st3:resync({ a1_1_findspymaster = { stage = 5, started = true, finished = false } })
 H.eq(st3.selected, 'a1_1_findspymaster', 'load selected')
 
 -- summary
 local d = Discover.new({ data = data, state = st })
 local sm = d:summary()
-H.eq(sm.total, 2, 'summary total'); H.eq(sm.done, 1, 'done'); H.eq(sm.notStarted, 1, 'not started'); H.eq(sm.started, 0, 'in progress')
+H.eq(sm.total, 2, 'summary total')
+H.eq(sm.done, 1, 'done')
+H.eq(sm.notStarted, 1, 'not started')
+H.eq(sm.started, 0, 'in progress')
 
 -- places for groups, here filter
-local s4 = State.new({ data = data }); s4:resync({})
+local s4 = State.new({ data = data })
+s4:resync({})
 local d4 = Discover.new({ data = data, state = s4 })
 H.eq(d4:placeOf(s4:unstartedGroup('ms_fargothring')), 'a:seyda neen', 'unstarted -> start area')
 H.eq(d4:isHere(s4:unstartedGroup('a1_1_findspymaster'), 'a:aaa town'), true, 'secondary start area counts')
@@ -130,7 +145,10 @@ local ag = s4:group('a1_1_findspymaster')
 H.eq(d4:currentAreas(ag).primary, 'a:balmora', 'goto objective area')
 H.eq(d4:isHere(ag, 'a:balmora'), true, 'active here')
 H.eq(d4:isHere(ag, 'a:seyda neen'), false, 'active not here')
-s4:resync({ a1_1_findspymaster = { stage = 5, started = true, finished = false }, ms_fargothring = { stage = 10, started = true, finished = false } })
+s4:resync({
+  a1_1_findspymaster = { stage = 5, started = true, finished = false },
+  ms_fargothring = { stage = 10, started = true, finished = false },
+})
 H.eq(d4:currentAreas(s4:group('ms_fargothring')).primary, 'a:seyda neen', 'talk target area')
 -- finished quest: start area
 s4:resync({ ms_fargothring = { stage = 100, started = true, finished = true } })
@@ -140,8 +158,10 @@ H.eq(d4:placeOf(s4:group('ms_fargothring')), 'a:seyda neen', 'finished -> start 
 local items = { s4:group('ms_fargothring'), s4:unstartedGroup('a1_1_findspymaster') }
 local tree = d4:byPlace(items)
 H.eq(#tree, 2, 'two regions')
-H.eq(tree[1].name, 'Ascadian Isles', 'region 1'); H.eq(tree[1].areas[1].name, 'Seyda Neen', 'area')
-H.eq(tree[1].total, 1, 'region total'); H.eq(tree[1].notDone, 0, 'finished does not count as not done')
+H.eq(tree[1].name, 'Ascadian Isles', 'region 1')
+H.eq(tree[1].areas[1].name, 'Seyda Neen', 'area')
+H.eq(tree[1].total, 1, 'region total')
+H.eq(tree[1].notDone, 0, 'finished does not count as not done')
 H.eq(tree[2].areas[1].items[1].id, 'a1_1_findspymaster', 'quest under balmora')
 H.eq(tree[2].notDone, 1, 'not done count')
 local fake = { id = 'zz_unknown', name = 'Zed', finished = false }
@@ -151,26 +171,41 @@ tree = d4:byPlace({ fake, s4:group('ms_fargothring') }, 'a:seyda neen')
 H.eq(tree[1].key, 'r:ascadian isles region', 'here wins (fake not here)')
 
 -- header counts and the toast count agree
-local s5 = State.new({ data = data }); s5:resync({ ms_fargothring = { stage = 10, started = true, finished = false } })
+local s5 = State.new({ data = data })
+s5:resync({ ms_fargothring = { stage = 10, started = true, finished = false } })
 local d5 = Discover.new({ data = data, state = s5 })
 local pool = { s5:group('ms_fargothring'), s5:unstartedGroup('a1_1_findspymaster') }
 local t5 = d5:byPlace(pool)
-H.eq(t5[1].areas[1].counts.active, 1, 'area active count'); H.eq(t5[2].areas[1].counts.locked, 1, 'locked counted separately')
+H.eq(t5[1].areas[1].counts.active, 1, 'area active count')
+H.eq(t5[2].areas[1].counts.locked, 1, 'locked counted separately')
 H.eq(t5[2].areas[1].counts.avail, 0, 'locked is not available')
-local c = Discover.counts({ s5:group('ms_fargothring'), s5:unstartedGroup('a1_1_findspymaster') })
-H.eq(c.active, 1, 'counts active'); H.eq(c.locked, 1, 'counts locked')
+local counts = Discover.counts({ s5:group('ms_fargothring'), s5:unstartedGroup('a1_1_findspymaster') })
+H.eq(counts.active, 1, 'counts active')
+H.eq(counts.locked, 1, 'counts locked')
 s5:resync({ ms_fargothring = { stage = 100, started = true, finished = true } })
 local here = d5:hereUnstarted('a:balmora', true)
 local t6 = d5:byPlace(s5:unstartedGroups(), 'a:balmora')
 local availHdr = 0
-for _, r in ipairs(t6) do for _, a in ipairs(r.areas) do if a.key == 'a:balmora' then availHdr = a.counts.avail end end end
+for _, r in ipairs(t6) do
+  for _, a in ipairs(r.areas) do
+    if a.key == 'a:balmora' then
+      availHdr = a.counts.avail
+    end
+  end
+end
 H.eq(availHdr, #here, 'header available count == toast count')
 H.eq(availHdr, 1, 'one available in balmora once gate met')
 
 -- plurals
 I18n.configure('ru', 'ru')
-H.eq(I18n.plural(1), '1', 'ru 1'); H.eq(I18n.plural(3), '2', 'ru 3'); H.eq(I18n.plural(5), '5', 'ru 5')
-H.eq(I18n.plural(11), '5', 'ru 11'); H.eq(I18n.plural(21), '1', 'ru 21'); H.eq(I18n.plural(22), '2', 'ru 22'); H.eq(I18n.plural(112), '5', 'ru 112')
+H.eq(I18n.plural(1), '1', 'ru 1')
+H.eq(I18n.plural(3), '2', 'ru 3')
+H.eq(I18n.plural(5), '5', 'ru 5')
+H.eq(I18n.plural(11), '5', 'ru 11')
+H.eq(I18n.plural(21), '1', 'ru 21')
+H.eq(I18n.plural(22), '2', 'ru 22')
+H.eq(I18n.plural(112), '5', 'ru 112')
 I18n.configure('en', 'en')
-H.eq(I18n.plural(1), '1', 'en 1'); H.eq(I18n.plural(2), '5', 'en 2')
+H.eq(I18n.plural(1), '1', 'en 1')
+H.eq(I18n.plural(2), '5', 'en 2')
 H.done('test_discover')

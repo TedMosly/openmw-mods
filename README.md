@@ -15,11 +15,21 @@ Lua mods for [OpenMW](https://openmw.org) — the open-source engine for *The El
 
 | Mod | What it does | Version | Download |
 | --- | --- | --- | --- |
-| [**Wayfinder**](wayfinder/) | Quest journal, compass and routes across Vvardenfell, with optional Tamriel Rebuilt editions. English and Russian in 2.0.0. The development build also supports German, French and Italian. | 2.0.0 | [Releases](https://github.com/volcmen/openmw-mods/releases/tag/wayfinder-v2.0.0) |
+| [**Wayfinder**](wayfinder/) | Quest journal, compass and routes across Vvardenfell, with optional Tamriel Rebuilt editions. | 2.0.0 | [Releases](https://github.com/volcmen/openmw-mods/releases/tag/wayfinder-v2.0.0) |
 
 <p align="center">
   <a href="wayfinder/"><img src="wayfinder/docs/media/cover.webp" alt="Wayfinder" width="820"></a>
 </p>
+
+### Wayfinder languages
+
+| Language | Release 2.0.0 | [Development build · Base](wayfinder/README.md#supported-languages) |
+| --- | --- | --- |
+| English | Yes | Native |
+| Русский | Yes | Native |
+| Deutsch | — | Native |
+| Français | — | Native |
+| Italiano | — | Translation using English data |
 
 ## Installing a mod
 

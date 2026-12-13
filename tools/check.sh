@@ -4,22 +4,22 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 git ls-files -z '*.py' | xargs -0 python3 -m py_compile
-git ls-files -z '*.sh' | xargs -0 shellcheck --severity=warning
+git ls-files -z '*.sh' | xargs -0 shellcheck -x -P SCRIPTDIR
 git ls-files -z '*.lua' | luajit -e '
   for file in io.read("*a"):gmatch("[^%z]+") do assert(loadfile(file)) end
 '
-python3 wayfinder/assets/gen_strings.py --check
+python3 wayfinder/tools/check_strings.py
 
 cd wayfinder
 python3 -m unittest discover -s tests -p "test_*.py"
 luajit tools/check_quests.lua
 luajit - mod/l10n/Wayfinder/*.yaml <<'LUA'
-package.path = './mod/?.lua;' .. package.path
+dofile('tests/helper.lua')
 local tables = require('scripts.wayfinder.logic.i18n').tables
 local found = {}
 for _, path in ipairs(arg) do
   local lang = path:match('/([^/]+)%.yaml$')
-  assert(tables[lang], 'Register UI language in i18n.lua: ' .. lang)
+  assert(tables[lang], 'Missing locale metadata for ' .. lang)
   found[lang] = true
 end
 for lang in pairs(tables) do assert(found[lang], 'Missing UI file for ' .. lang) end

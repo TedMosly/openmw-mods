@@ -7,16 +7,28 @@ local world = require('openmw.world')
 return {
   eventHandlers = {
     WayfinderGetGlobals = function(req)
-      if type(req) ~= 'table' or type(req.names) ~= 'table' then return end
-      local okV, valid = pcall(function() return req.player and req.player:isValid() end)
-      if not okV or not valid then return end
-      local okG, vars = pcall(function() return world.mwscript.getGlobalVariables(req.player) end)
+      if type(req) ~= 'table' or type(req.names) ~= 'table' then
+        return
+      end
+      local okV, valid = pcall(function()
+        return req.player and req.player:isValid()
+      end)
+      if not okV or not valid then
+        return
+      end
+      local okG, vars = pcall(function()
+        return world.mwscript.getGlobalVariables(req.player)
+      end)
       local values = {}
       if okG and vars then
         for _, name in ipairs(req.names) do
           if type(name) == 'string' then
-            local ok, v = pcall(function() return vars[name] end)
-            if ok and type(v) == 'number' then values[name] = v end
+            local ok, v = pcall(function()
+              return vars[name]
+            end)
+            if ok and type(v) == 'number' then
+              values[name] = v
+            end
           end
         end
       end

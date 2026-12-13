@@ -15,14 +15,18 @@ M.ACTIONS = {
 
 function M.new()
   local seen = {}
-  for _, a in ipairs(M.ACTIONS) do seen[a.key] = 0 end
+  for _, a in ipairs(M.ACTIONS) do
+    seen[a.key] = 0
+  end
   return setmetatable({ seen = seen, guideActive = false, pendingOpen = nil }, M)
 end
 
 -- Close Options first so its dismissal cannot also close the new quest window.
 -- Quest cycling stays in Options. The last window request wins until gameplay resumes.
 function M:onMenuAction(action, worldPaused)
-  if action ~= 'openLog' and action ~= 'openHere' then return action end
+  if action ~= 'openLog' and action ~= 'openHere' then
+    return action
+  end
   self.pendingOpen = worldPaused and action or nil
   return worldPaused and 'closeAll' or action
 end
@@ -30,7 +34,9 @@ end
 --- Flush any deferred Settings-menu window open once the game unpauses after closing MainMenu / Options.
 --- @return string|nil ('openLog' | 'openHere' | nil)
 function M:flushPendingOpen(worldPaused)
-  if not self.pendingOpen or worldPaused then return nil end
+  if not self.pendingOpen or worldPaused then
+    return nil
+  end
   local act = self.pendingOpen
   self.pendingOpen = nil
   return act
@@ -79,7 +85,9 @@ function M:onGuideSpell(mode, isActive, wasRemoved)
     self.guideActive = false
     return nil
   end
-  if self.guideActive then return nil end
+  if self.guideActive then
+    return nil
+  end
   self.guideActive = not (wasRemoved and true or false)
   return (mode == 'guide_here') and 'openHere' or 'openLog'
 end

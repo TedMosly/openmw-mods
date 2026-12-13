@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["pyyaml"]
+# dependencies = ["pyyaml", "typing-extensions; python_version < '3.12'"]
 # ///
 """Build build/reports/quest_review.md (the single review ledger) from
    build/cache/baseline_pass1.json (rank-1 before the UESP pass), the current build/cache/quest_objectives.json and
@@ -14,15 +14,24 @@ review.yaml:
     note: "reason (required for unresolved)"
 Later entries win.  A stage is "fixed-by-override" when overrides/quests.yaml has an entry for it (or it is covered by
 a vote group), "fixed-by-generator" when its rank-1 changed without an override and the entry says correct, and
-"unchecked" when no entry covers it.  Nothing is ever "correct" without an entry."""
-import fnmatch, json, os, sys
+"unchecked" when no entry covers it.  Nothing is ever "correct" without an entry.
+"""
+
+import fnmatch
+import glob
+import json
+import os
+import sys
+
 import yaml
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from qmodel import CACHE, SHARED_CACHE, REPORTS
+from qmodel import CACHE, REPORTS, ROOT, SHARED_CACHE
+
 cur = json.load(open(os.path.join(CACHE, "quest_objectives.json")))["quests"]
 base = json.load(open(os.path.join(SHARED_CACHE, "baseline_pass1.json")))["quests"]
-import glob
+
+
 entries = yaml.safe_load(open(os.path.join(ROOT, "overrides/review.yaml"))) or []
 ovr = yaml.safe_load(open(os.path.join(ROOT, "overrides/quests.yaml"))) or {}
 for _p in sorted(glob.glob(os.path.join(ROOT, "overrides/review.d/*.yaml"))):
@@ -72,9 +81,10 @@ _REV = {}
 
 
 def en_topic(t):
-    """topic of the active language -> English topic (the baseline ledger and the verdicts are English)"""
+    """Topic of the active language -> English topic (the baseline ledger and the verdicts are English)"""
     if not _REV:
         import locale_map
+
         m = locale_map.ensure()
         for en, act in (m.get("topics") or {}).items():
             _REV.setdefault(act.lower(), en)
@@ -86,7 +96,13 @@ def sig(o):
     if not o:
         return "none"
     t = ",".join(o["targets"][:3]) + ("+" if len(o["targets"]) > 3 else "")
-    return "%s %s%s ->%s c%s" % (o["action"], t or "-", (" '%s'" % en_topic(o["topic"]).lower()) if o.get("topic") else "", o["next"], o["confidence"])
+    return "%s %s%s ->%s c%s" % (
+        o["action"],
+        t or "-",
+        (" '%s'" % en_topic(o["topic"]).lower()) if o.get("topic") else "",
+        o["next"],
+        o["confidence"],
+    )
 
 
 verd = {}
@@ -122,11 +138,18 @@ for q in sorted(cur):
         ev = e["evidence"]
         rows.append((q, k, sig(b), sig(a), v + ((": " + note) if note and v != "correct" else ""), ev))
 total = sum(len(v["stages"]) + 1 for v in cur.values())
-out = ["# Quest review ledger", "",
-       "Rank-1 objective per journal stage. 'before' = generator output at the start of the UESP pass "
-       "(build/cache/baseline_pass1.json); 'after' = current. Verdicts come from overrides/review.yaml; a stage that no entry covers is not listed (not checked).", "",
-       "Stages listed: %d of %d. Counts: %s" % (len(rows), total, ", ".join("%s=%d" % kv for kv in sorted(counts.items()))), "",
-       "| quest | stage | rank-1 before | rank-1 after | verdict | evidence |", "|---|---|---|---|---|---|"]
+out = [
+    "# Quest review ledger",
+    "",
+    "Rank-1 objective per journal stage. 'before' = generator output at the start of the UESP pass "
+    "(build/cache/baseline_pass1.json); 'after' = current. Verdicts come from overrides/review.yaml; a stage that no entry covers is not listed (not checked).",
+    "",
+    "Stages listed: %d of %d. Counts: %s"
+    % (len(rows), total, ", ".join("%s=%d" % kv for kv in sorted(counts.items()))),
+    "",
+    "| quest | stage | rank-1 before | rank-1 after | verdict | evidence |",
+    "|---|---|---|---|---|---|",
+]
 for r in rows:
     out.append("| " + " | ".join(str(x).replace("|", "/") for x in r) + " |")
 open(os.path.join(REPORTS, "quest_review.md"), "w").write("\n".join(out) + "\n")

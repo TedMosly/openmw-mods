@@ -1,4 +1,5 @@
 """Exercise edition discovery with tiny synthetic TES3 records, without game files."""
+
 import struct
 import tempfile
 import unittest

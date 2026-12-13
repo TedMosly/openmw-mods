@@ -38,11 +38,17 @@ Choose a profile under **Options → Scripts → Wayfinder**. Return to **Custom
 | ![A trail through the Skaal village](docs/media/skaal.webp) | ![Explorer in Port Telvannis](docs/media/explorer.webp) |
 | ![Fold the route down to one stop](docs/media/fold.webp) | ![Choose a guidance profile](docs/media/profiles.webp) |
 
-## Languages in the development build
+## Supported languages
 
-The Base build in this repository supports English, German, French and Russian game data. Italian uses a translation overlay on the English data. The 2.0.0 downloads below predate these additions.
+| Language | 2.0.0 downloads | Base in this repository | `encoding` in `openmw.cfg` |
+| --- | --- | --- | --- |
+| English | Yes | English masters | `win1252` |
+| Русский | Yes | Russian masters (1C) | `win1251` |
+| Deutsch | — | German masters | `win1252` |
+| Français | — | French masters | `win1252` |
+| Italiano | — | [Italian translation](mod/LEGGIMI_IT.md) over English data | `win1252` |
 
-Use the same language for all three masters. Set `encoding=win1252` for German or French and leave both Wayfinder language settings on **Auto**. To change the interface independently, change **Language**. Restart OpenMW after changing **Game data language**. The settings page follows OpenMW’s preferred locale.
+Use the same edition for all three masters. Under **Options → Scripts → Wayfinder**, leave both language settings on **Auto** to follow the game. **Language** changes the interface independently. Restart OpenMW after changing **Game data language**. The settings page follows OpenMW’s preferred locale.
 
 - **Deutsch** · Für die deutsche Ausgabe unter **Optionen → Skripte → Wayfinder** die **Sprache der Spieldaten** auf **Automatisch** lassen. Mit **K** öffnet Ihr das Aufgabenfenster.
 - **Français** · Pour l’édition française, laissez **Langue des données du jeu** sur **Automatique** dans **Options → Scripts → Wayfinder**. Appuyez sur **K** pour ouvrir le journal des quêtes.
@@ -51,7 +57,7 @@ Use the same language for all three masters. Set `encoding=win1252` for German o
 
 Base indexes 495 entries. Each mainland edition indexes 1,523. Some quests are mutually exclusive.
 
-Use [OpenMW](https://openmw.org/downloads/) with *Morrowind*, *Tribunal* and *Bloodmoon* in English or Russian (1C). Match the archive to the plugins you already use.
+Use [OpenMW](https://openmw.org/downloads/) with *Morrowind*, *Tribunal* and *Bloodmoon*. Match the archive to the plugins you already use.
 
 | Archive | Your game |
 | --- | --- |

@@ -7,7 +7,7 @@ function Data.new(opts)
   opts = opts or {}
   local self = setmetatable({}, Data)
   self.prefix = opts.prefix or 'scripts.wayfinder.data.en.'
-  self.live = opts.live            -- function(id) -> live engine name (used when preferLive)
+  self.live = opts.live -- function(id) -> live engine name (used when preferLive)
   self.preferLive = opts.preferLive
   self.require = opts.require or require
   -- Optional: modules missing from this locale are read from fallbackPrefix, then passed to translate(name, mod)
@@ -22,35 +22,51 @@ end
 -- require caches module tables. Copy only text that this loader changes.
 -- Large read-only navigation graphs and location chunks stay shared.
 local function copyText(value)
-  if type(value) ~= 'table' then return value end
+  if type(value) ~= 'table' then
+    return value
+  end
   local copy = {}
-  for k, v in pairs(value) do copy[k] = copyText(v) end
+  for k, v in pairs(value) do
+    copy[k] = copyText(v)
+  end
   return copy
 end
 
 function Data:load(name)
   local c = self.cache[name]
-  if c ~= nil then return c or nil end
+  if c ~= nil then
+    return c or nil
+  end
   local ok, mod = pcall(self.require, self.prefix .. name)
   local fallback = (not ok or type(mod) ~= 'table') and self.fallbackPrefix
-  if fallback then ok, mod = pcall(self.require, fallback .. name) end
+  if fallback then
+    ok, mod = pcall(self.require, fallback .. name)
+  end
   if ok and type(mod) == 'table' then
-    local translate = fallback and self.translate and (name == 'quests_index' or name == 'starts'
-      or name == 'places' or name:match('^quests%.'))
+    local translate = fallback
+      and self.translate
+      and (name == 'quests_index' or name == 'starts' or name == 'places' or name:match('^quests%.'))
     if translate then
       local copy = copyText(mod)
       local success, err = pcall(self.translate, name, copy)
-      if success then mod = copy
+      if success then
+        mod = copy
       else
         self.errors[name .. ':translate'] = tostring(err)
-        if name == 'starts' then mod = copyText(mod) end
+        if name == 'starts' then
+          mod = copyText(mod)
+        end
       end
-    elseif name == 'starts' then mod = copyText(mod) end
+    elseif name == 'starts' then
+      mod = copyText(mod)
+    end
     self.cache[name] = mod
     return mod
   end
   self.cache[name] = false
-  if not ok then self.errors[name] = tostring(mod) end
+  if not ok then
+    self.errors[name] = tostring(mod)
+  end
   return nil
 end
 
@@ -58,33 +74,53 @@ function Data:index()
   return self:load('quests_index') or { groups = {}, quest_group = {} }
 end
 
-function Data:world() return self:load('world') end
+function Data:world()
+  return self:load('world')
+end
 --- Quest discovery modules (docs/DATA_CONTRACT.md); nil when the data was built without them.
-function Data:places() return self:load('places') end
+function Data:places()
+  return self:load('places')
+end
 --- Apply shared start corrections to this loader's private copy once.
 function Data:starts()
   local st = self:load('starts')
-  if not st or self.startsFixed then return st end
+  if not st or self.startsFixed then
+    return st
+  end
   self.startsFixed = true
   local ok, fixes = pcall(require, 'scripts.wayfinder.data.start_fixes')
-  if not ok or type(fixes) ~= 'table' then return st end
+  if not ok or type(fixes) ~= 'table' then
+    return st
+  end
   for gid, fx in pairs(fixes) do
     local e = st[gid]
     if type(e) == 'table' then
       local g = {}
-      for _, x in ipairs(e.gates or {}) do g[#g + 1] = x end
-      for _, x in ipairs(fx.gates or {}) do g[#g + 1] = x end
+      for _, x in ipairs(e.gates or {}) do
+        g[#g + 1] = x
+      end
+      for _, x in ipairs(fx.gates or {}) do
+        g[#g + 1] = x
+      end
       e.gates = g
       if fx.requireGlobals then
         local r = {}
-        for _, v in ipairs(e.requireGlobals or {}) do r[#r + 1] = v end
-        for _, v in ipairs(fx.requireGlobals) do r[#r + 1] = v end
+        for _, v in ipairs(e.requireGlobals or {}) do
+          r[#r + 1] = v
+        end
+        for _, v in ipairs(fx.requireGlobals) do
+          r[#r + 1] = v
+        end
         e.requireGlobals = r
       end
       if fx.excludedBy then
         local x = {}
-        for _, v in ipairs(e.excludedBy or {}) do x[#x + 1] = v end
-        for _, v in ipairs(fx.excludedBy) do x[#x + 1] = v end
+        for _, v in ipairs(e.excludedBy or {}) do
+          x[#x + 1] = v
+        end
+        for _, v in ipairs(fx.excludedBy) do
+          x[#x + 1] = v
+        end
         e.excludedBy = x
       end
     end
@@ -104,7 +140,9 @@ end
 
 function Data:groupCount()
   local n = 0
-  for _ in pairs(self:index().groups or {}) do n = n + 1 end
+  for _ in pairs(self:index().groups or {}) do
+    n = n + 1
+  end
   return n
 end
 
@@ -113,7 +151,9 @@ function Data:quest(questId)
   local gid = self:groupOf(questId)
   local info = gid and self:groupInfo(gid)
   local file = info and info.file or gid
-  if not file then return nil end
+  if not file then
+    return nil
+  end
   local mod = self:load('quests.' .. file)
   return mod and mod[questId] or nil
 end
@@ -121,7 +161,9 @@ end
 --- Where a base record id can be found: array of { space, x, y, z [, holder] } or nil.
 function Data:locations(id)
   local L = self:load('locations')
-  if not L then return nil end
+  if not L then
+    return nil
+  end
   local g = rawget(L, 'get')
   if type(g) == 'function' then
     local ok, r = pcall(g, id)
@@ -133,7 +175,9 @@ end
 function Data:name(id)
   if self.preferLive and self.live then
     local ok, lv = pcall(self.live, id)
-    if ok and type(lv) == 'string' and lv ~= '' then return lv end
+    if ok and type(lv) == 'string' and lv ~= '' then
+      return lv
+    end
   end
   local N = self:load('names')
   return N and N[id] or nil

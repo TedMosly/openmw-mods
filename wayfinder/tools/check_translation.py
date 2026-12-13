@@ -3,10 +3,11 @@
 Run python tools/check_translation.py path/to/original.esm path/to/translated.esm.
 Checks structure, not translation quality. Does not distribute text or write game files.
 """
+
 import argparse
-from collections import Counter
 import re
 import struct
+from collections import Counter
 
 from tes3 import read_records
 
@@ -42,9 +43,13 @@ def main():
     print("Journal records EN / RU:", len(en), len(ru))
     print("INFO records EN / RU:", *(sum(sum(c.values()) for c in x.values()) for x in (en, ru)))
     print("Named records EN / RU:", len(en_names), len(ru_names))
-    print("RU names containing Cyrillic:", sum(bool(re.search('[А-Яа-яЁё]', n)) for n in ru_names.values()))
-    for caption, keys in [('Missing', en.keys() - ru.keys()), ('Extra', ru.keys() - en.keys()),
-                          ('Stage or flag changes', changed), ('Title ID changes', en_names.keys() ^ ru_names.keys())]:
+    print("RU names containing Cyrillic:", sum(bool(re.search("[А-Яа-яЁё]", n)) for n in ru_names.values()))
+    for caption, keys in [
+        ("Missing", en.keys() - ru.keys()),
+        ("Extra", ru.keys() - en.keys()),
+        ("Stage or flag changes", changed),
+        ("Title ID changes", en_names.keys() ^ ru_names.keys()),
+    ]:
         print(caption, len(keys), *sorted(keys)[:10])
     return int(en != ru or en_names.keys() != ru_names.keys())
 

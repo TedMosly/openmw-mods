@@ -2,7 +2,6 @@
 return {
   default = "en",
   available = { "en", "de", "fr", "ru", "it" },
-  built_at = "2026-12-13T21:28:55+02:00",
   sources = {
     en = { "Morrowind.esm", "Tribunal.esm", "Bloodmoon.esm" },
     de = { "Morrowind.esm", "Tribunal.esm", "Bloodmoon.esm" },

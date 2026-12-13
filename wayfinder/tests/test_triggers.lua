@@ -7,12 +7,21 @@ local I18n = require('scripts.wayfinder.logic.i18n')
 local tr = Triggers.new()
 -- persisted counters from a previous session must not fire on startup seed
 tr:seedActions({ actOpenLog = 4, actOpenHere = 2, actNextQuest = 7, actPrevQuest = 1 })
-H.eq(#tr:pollActions({ actOpenLog = 4, actOpenHere = 2, actNextQuest = 7, actPrevQuest = 1 }), 0, 'seeded values do not fire')
+H.eq(
+  #tr:pollActions({ actOpenLog = 4, actOpenHere = 2, actNextQuest = 7, actPrevQuest = 1 }),
+  0,
+  'seeded values do not fire'
+)
 
 -- clicking individual buttons increments their counter and fires once
 local acts = tr:pollActions({ actOpenLog = 5, actOpenHere = 2, actNextQuest = 7, actPrevQuest = 1 })
-H.eq(#acts, 1, 'one action fired'); H.eq(acts[1], 'openLog', 'openLog fired')
-H.eq(#tr:pollActions({ actOpenLog = 5, actOpenHere = 2, actNextQuest = 7, actPrevQuest = 1 }), 0, 'unchanged poll is silent')
+H.eq(#acts, 1, 'one action fired')
+H.eq(acts[1], 'openLog', 'openLog fired')
+H.eq(
+  #tr:pollActions({ actOpenLog = 5, actOpenHere = 2, actNextQuest = 7, actPrevQuest = 1 }),
+  0,
+  'unchanged poll is silent'
+)
 
 acts = tr:pollActions({ actOpenLog = 5, actOpenHere = 3, actNextQuest = 8, actPrevQuest = 2 })
 H.eq(#acts, 3, 'three actions in order')
@@ -26,7 +35,8 @@ H.eq(#acts, 0, 'group Reset to 0 fires nothing')
 
 -- clicking a button again after Reset (0 -> 1) fires normally
 acts = tr:pollActions({ actOpenLog = 1, actOpenHere = 0, actNextQuest = 0, actPrevQuest = 0 })
-H.eq(#acts, 1, 'click after Reset fires'); H.eq(acts[1], 'openLog', 'openLog after Reset')
+H.eq(#acts, 1, 'click after Reset fires')
+H.eq(acts[1], 'openLog', 'openLog after Reset')
 
 -- nil / malformed storage tables are tolerated
 local trEmpty = Triggers.new()
@@ -56,7 +66,11 @@ H.eq(Triggers.wantGuideSpell(nil), false, 'nil mode -> off')
 local ts = Triggers.new()
 H.eq(ts:onGuideSpell('guide_quests', false, false), nil, 'inactive -> nil')
 H.eq(ts:onGuideSpell('guide_quests', true, true), 'openLog', 'cast + removed -> openLog')
-H.eq(ts:onGuideSpell('guide_quests', true, true), 'openLog', 'immediate recast after removal -> openLog again')
+H.eq(
+  ts:onGuideSpell('guide_quests', true, true),
+  'openLog',
+  'immediate recast after removal -> openLog again'
+)
 H.eq(ts:onGuideSpell('guide_here', true, true), 'openHere', 'guide_here -> openHere')
 
 -- fallback rising-edge path (if activeSpells:remove could not remove the effect)
@@ -70,19 +84,35 @@ H.eq(ts:onGuideSpell('guide_off', true, true), nil, 'guide_off ignores active sp
 
 -- 3. built-in Journal UI mode integration ----------------------------------------------------------------------
 -- button mode: overlay buttons while Journal is open, hide otherwise
-H.eq(Triggers.onJournalUiMode('journal_button', 'Journal', false), 'showBar', 'button mode shows bar on Journal')
-H.eq(Triggers.onJournalUiMode('journal_button', 'Journal', true), 'showBar', 'switching from Wayfinder to Journal shows bar')
+H.eq(
+  Triggers.onJournalUiMode('journal_button', 'Journal', false),
+  'showBar',
+  'button mode shows bar on Journal'
+)
+H.eq(
+  Triggers.onJournalUiMode('journal_button', 'Journal', true),
+  'showBar',
+  'switching from Wayfinder to Journal shows bar'
+)
 H.eq(Triggers.onJournalUiMode('journal_button', 'Interface', false), 'hideBar', 'Interface hides bar')
 H.eq(Triggers.onJournalUiMode('journal_button', nil, false), 'hideBar', 'closing UI hides bar')
 
 -- replace mode: 1-tap open from gameplay, 1-tap toggle-close when Wayfinder was already open
 H.eq(Triggers.onJournalUiMode('journal_replace', 'Journal', false), 'openLog', 'replace opens Wayfinder')
-H.eq(Triggers.onJournalUiMode('journal_replace', 'Journal', true), 'closeAll', 'replace toggles closed when already open')
+H.eq(
+  Triggers.onJournalUiMode('journal_replace', 'Journal', true),
+  'closeAll',
+  'replace toggles closed when already open'
+)
 H.eq(Triggers.onJournalUiMode('journal_replace', nil, false), 'hideBar', 'replace on nil mode hides bar')
 
 -- here mode: 1-tap open "Quests here", 1-tap toggle-close when already open
 H.eq(Triggers.onJournalUiMode('journal_here', 'Journal', false), 'openHere', 'journal_here opens Here view')
-H.eq(Triggers.onJournalUiMode('journal_here', 'Journal', true), 'closeAll', 'journal_here toggles closed when already open')
+H.eq(
+  Triggers.onJournalUiMode('journal_here', 'Journal', true),
+  'closeAll',
+  'journal_here toggles closed when already open'
+)
 
 -- off mode: never interferes
 H.eq(Triggers.onJournalUiMode('journal_off', 'Journal', false), 'hideBar', 'off leaves Journal untouched')
@@ -97,11 +127,26 @@ for _, lang in ipairs({ 'en', 'ru' }) do
     H.ok(I18n.get(a.label) ~= a.label, lang .. ' has ' .. a.label)
   end
   for _, k in ipairs({
-    'guide_spell_name', 'guide_spell_desc', 'group_actions', 'group_actions_desc',
-    'giveGuideSpell', 'giveGuideSpell_desc', 'guide_quests', 'guide_here', 'guide_off',
-    'journalMode', 'journalMode_desc', 'journal_button', 'journal_replace', 'journal_here', 'journal_off',
-    'journal_btn_quests', 'journal_btn_here',
-    'notice_here_nokey_1', 'notice_here_nokey_2', 'notice_here_nokey_5',
+    'guide_spell_name',
+    'guide_spell_desc',
+    'group_actions',
+    'group_actions_desc',
+    'giveGuideSpell',
+    'giveGuideSpell_desc',
+    'guide_quests',
+    'guide_here',
+    'guide_off',
+    'journalMode',
+    'journalMode_desc',
+    'journal_button',
+    'journal_replace',
+    'journal_here',
+    'journal_off',
+    'journal_btn_quests',
+    'journal_btn_here',
+    'notice_here_nokey_1',
+    'notice_here_nokey_2',
+    'notice_here_nokey_5',
   }) do
     H.ok(I18n.get(k) ~= k, lang .. ' has ' .. k)
   end

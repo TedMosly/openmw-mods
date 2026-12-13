@@ -8,10 +8,14 @@ local reported = false
 return {
   eventHandlers = {
     Died = function()
-      if reported then return end
+      if reported then
+        return
+      end
       reported = true
       local p = nearby.players and nearby.players[1]
-      if p then p:sendEvent('WayfinderDied', { id = self.recordId, ref = self.id }) end
+      if p then
+        p:sendEvent('WayfinderDied', { id = self.recordId, ref = self.id })
+      end
     end,
   },
 }

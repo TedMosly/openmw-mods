@@ -1,17 +1,25 @@
 """Shared data model for the Wayfinder quest generator and validator: raw-JSON loading, indexes, condition logic."""
-import json, os, pickle, re, math
+
+import json
+import os
+import pickle
+import re
 from collections import defaultdict
+from typing import Any
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 # One generator process builds ONE locale, chosen by the env var WF_LOCALE (default "en"); tools/build_all.sh loops over the locales.
 LOC = os.environ.get("WF_LOCALE") or "en"
-RAW = os.path.join(ROOT, "build", "raw_" + LOC)     # extract of that locale's load order
-RAW_EN = os.path.join(ROOT, "build", "raw_en")      # English reference (the locale-map reference for every other locale)
-SHARED_CACHE = os.path.join(ROOT, "build", "cache") # locale-independent caches (baseline_pass1.json ...)
-CACHE = os.path.join(SHARED_CACHE, LOC)             # per-locale caches
+RAW = os.path.join(ROOT, "build", "raw_" + LOC)  # extract of that locale's load order
+RAW_EN = os.path.join(
+    ROOT, "build", "raw_en"
+)  # English reference (the locale-map reference for every other locale)
+SHARED_CACHE = os.path.join(ROOT, "build", "cache")  # locale-independent caches (baseline_pass1.json ...)
+CACHE = os.path.join(SHARED_CACHE, LOC)  # per-locale caches
 REPORTS = os.path.join(ROOT, "build", "reports", LOC)
-OUT = os.path.join(ROOT, "mod", "scripts", "wayfinder", "data", LOC)   # generated Lua modules of this locale
-os.makedirs(CACHE, exist_ok=True); os.makedirs(REPORTS, exist_ok=True)
+OUT = os.path.join(ROOT, "mod", "scripts", "wayfinder", "data", LOC)  # generated Lua modules of this locale
+os.makedirs(CACHE, exist_ok=True)
+os.makedirs(REPORTS, exist_ok=True)
 INF = float("inf")
 
 
@@ -53,7 +61,8 @@ def num(v):
 def _load_json_retry(path, tries=12):
     """Another track may be re-writing the raw JSON while we run: retry on a half-written file."""
     import time
-    for i in range(tries):
+
+    for _i in range(tries):
         try:
             return json.load(open(path))
         except json.JSONDecodeError:
@@ -83,8 +92,8 @@ def load_world():
     cells = _load_json_retry(srcs[0])
     place = defaultdict(list)
     interiors = {}
-    ext_named = {}          # lower name -> (gx, gy)
-    holders = defaultdict(list)   # item id -> [holder ids]
+    ext_named = {}  # lower name -> (gx, gy)
+    holders = defaultdict(list)  # item id -> [holder ids]
     for c in cells:
         if c["interior"]:
             nm = c["name"] or ""
@@ -106,15 +115,25 @@ def load_world():
         for it in o.get("inventory") or []:
             holders[lc(it["id"])].append(k)
     _refs = {i: [(sp, x, y, z) for sp, x, y, z, _c in v] for i, v in place.items()}
-    for i, v in spawn_placements(objects, _load_json_retry(os.path.join(RAW, "scripts.json")), _refs, interiors).items():
+    for i, v in spawn_placements(
+        objects, _load_json_retry(os.path.join(RAW, "scripts.json")), _refs, interiors
+    ).items():
         place[i].extend((sp, x, y, z, "spawn:%s" % (src or "")) for sp, x, y, z, src in v)
     cel = {k.lower(): v for k, v in _load_json_retry(srcs[3]).items()} if os.path.exists(srcs[3]) else {}
-    typed = defaultdict(dict)       # CLAS / RACE / REGN / FACT ... display names by (type, id lower)
+    typed = defaultdict(dict)  # CLAS / RACE / REGN / FACT ... display names by (type, id lower)
     for o in objects:
         if o["type"] in ("CLAS", "RACE", "REGN") and not o.get("deleted"):
             typed[o["type"]][lc(o["id"])] = o.get("name") or o["id"]
-    d = {"stamp": stamp, "objs": objs, "place": dict(place), "interiors": interiors, "ext_named": ext_named,
-         "holders": dict(holders), "cel": cel, "typed": dict(typed)}
+    d = {
+        "stamp": stamp,
+        "objs": objs,
+        "place": dict(place),
+        "interiors": interiors,
+        "ext_named": ext_named,
+        "holders": dict(holders),
+        "cel": cel,
+        "typed": dict(typed),
+    }
     pickle.dump(d, open(cp, "wb"))
     return d
 
@@ -125,7 +144,8 @@ def spawn_placements(objects, scripts, refs, interiors=None):
     Returns id_l -> [(space, x, y, z, source_id_l)] for ids that have no placement of their own:
       - leveled creature/NPC/item lists: every entry (recursively) is found where the list itself is placed (spawn points)
       - `<ref>->PlaceAtMe X` / unqualified `PlaceAtMe X` in a script carried by objects: X spawns at <ref> / at the host
-      - `PlaceItem X "cell" x y z`: exact position (PlaceAtPC is deliberately ignored: it appears next to the player)."""
+      - `PlaceItem X "cell" x y z`: exact position (PlaceAtPC is deliberately ignored: it appears next to the player).
+    """
     interiors = set(interiors or [])
     by_id = {lc(o["id"]): o for o in objects if not o.get("deleted")}
     out = defaultdict(list)
@@ -135,6 +155,7 @@ def spawn_placements(objects, scripts, refs, interiors=None):
             return
         for sp, x, y, z in src_pts:
             out[i].append((sp, x, y, z, src))
+
     # leveled lists (nested lists resolved by walking down)
     def leaves(i, seen):
         o = by_id.get(i)
@@ -144,6 +165,7 @@ def spawn_placements(objects, scripts, refs, interiors=None):
                 yield from leaves(lc(e["id"]), seen)
         elif o:
             yield i
+
     for i, o in by_id.items():
         if o["type"] in ("LEVC", "LEVI", "LEVN") and refs.get(i):
             for leaf in leaves(i, set()):
@@ -153,15 +175,20 @@ def spawn_placements(objects, scripts, refs, interiors=None):
     for i, o in by_id.items():
         if o.get("script"):
             hosts[lc(o["script"])].append(i)
-    pat = re.compile(r'(?:"?([^"\n>]+?)"?\s*->\s*)?placeatme\s*,?\s*"?([^"\s,]+)"?', re.I)
-    pit = re.compile(r'placeitem\s*,?\s*"?([^"\s,]+)"?\s*,?\s*"([^"]*)"\s*,?\s*(-?[\d.]+)\s*,?\s*(-?[\d.]+)\s*,?\s*(-?[\d.]+)', re.I)
+    pat = re.compile(r'(?:"?([^"\n>]+?)"?\s*->\s*)?placeatme\s*,?\s*"?([^"\s,]+)"?', re.IGNORECASE)
+    pit = re.compile(
+        r'placeitem\s*,?\s*"?([^"\s,]+)"?\s*,?\s*"([^"]*)"\s*,?\s*(-?[\d.]+)\s*,?\s*(-?[\d.]+)\s*,?\s*(-?[\d.]+)',
+        re.IGNORECASE,
+    )
     for sc in scripts:
         t = sc.get("text") or ""
         for m in pat.finditer(t):
             ref, what = lc(m.group(1).strip()) if m.group(1) else None, lc(m.group(2))
             if what not in by_id or what in refs:
                 continue
-            srcs = [ref] if ref and ref != "player" else ([] if ref == "player" else hosts.get(lc(sc["id"]), []))
+            srcs = (
+                [ref] if ref and ref != "player" else ([] if ref == "player" else hosts.get(lc(sc["id"]), []))
+            )
             for h in srcs:
                 add(what, refs.get(h), h)
         for m in pit.finditer(t):
@@ -174,12 +201,18 @@ def spawn_placements(objects, scripts, refs, interiors=None):
 
 # ------------------------------------------------------------------ condition model
 def cmp_op(a, op, b):
-    if op == "==": return a == b
-    if op == "!=": return a != b
-    if op == ">": return a > b
-    if op == ">=": return a >= b
-    if op == "<": return a < b
-    if op == "<=": return a <= b
+    if op == "==":
+        return a == b
+    if op == "!=":
+        return a != b
+    if op == ">":
+        return a > b
+    if op == ">=":
+        return a >= b
+    if op == "<":
+        return a < b
+    if op == "<=":
+        return a <= b
     return None
 
 
@@ -207,7 +240,8 @@ def bounds(conds, qid):
             continue
         v, op = c["val"], c["op"]
         if op == "==":
-            lo = v if lo is None else max(lo, v); hi = v if hi is None else min(hi, v)
+            lo = v if lo is None else max(lo, v)
+            hi = v if hi is None else min(hi, v)
         elif op == ">=":
             lo = v if lo is None else max(lo, v)
         elif op == ">":
@@ -227,10 +261,12 @@ def eval_journal(c, lo, hi):
     lo = -INF if lo is None else lo
     hi = INF if hi is None else hi
     if op == "!=":
-        if lo == hi: return lo != v
+        if lo == hi:
+            return lo != v
         return None if lo <= v <= hi else True
     if op == "==":
-        if lo == hi: return lo == v
+        if lo == hi:
+            return lo == v
         return None if lo <= v <= hi else False
     if op == ">=":
         return True if lo >= v else (False if hi < v else None)
@@ -245,13 +281,15 @@ def eval_journal(c, lo, hi):
 
 def window_class(conds, qid, s, stages=(), n=None):
     """Gate class of the own-index window at state s: (score, label). 0 = no own gate.
-    stages = sorted stage indices of the quest, n = index the trigger sets (used to judge how 'near' a loose gate is)."""
+    stages = sorted stage indices of the quest, n = index the trigger sets (used to judge how 'near' a loose gate is).
+    """
     lo, hi = bounds(conds, qid)
     if lo is None and hi is None:
         return 0, "none"
 
     def between(a, b):
         return len([k for k in stages if a < k <= b])
+
     if lo is not None and hi is not None and lo == hi:
         return 400, "eq"
     if lo is not None and hi is None:
@@ -271,7 +309,7 @@ MAINLAND_PLUGINS = frozenset({"tr_mainland.esm", "tr_factions.esp"})
 
 def load_journal():
     j = json.load(open(os.path.join(RAW, "journal.json")))
-    quests = {}
+    quests: dict[str, dict[str, Any]] = {}
     for q in j:
         qid = lc(q["quest_id"])
         st = {}
@@ -286,7 +324,14 @@ def load_journal():
             d["texts"].append(s["text"])
         # Preserve the first DIAL owner even when later plugins change individual INFOs.
         mainland = (q.get("origin") or "").lower() in MAINLAND_PLUGINS
-        quests[qid] = {"mainland": mainland, "id": q["quest_id"], "idl": qid, "name": name, "name_en": name, "stages": st}
+        quests[qid] = {
+            "mainland": mainland,
+            "id": q["quest_id"],
+            "idl": qid,
+            "name": name,
+            "name_en": name,
+            "stages": st,
+        }
     if has_ref():
         # grouping, file names and the text heuristics are done on the ENGLISH reference (ids / indices are identical in
         # every localisation); `name`/`texts` stay in the active language for display.
@@ -326,9 +371,9 @@ def make_groups(quests):
             if qid.startswith("tr_b7_") and "b7_telvannihort" in quests and title == "telvanni hortator":
                 mainland = False
             by_name[(mainland, title)].append(qid)
-    groups, qgroup, used = {}, {}, set()
-    for (mainland, nm), ids in sorted(by_name.items()):
-        ids = sorted(ids)
+    groups, qgroup = {}, {}
+    for (mainland, nm), members in sorted(by_name.items()):
+        ids = sorted(members)
         if len(ids) == 1:
             key = ids[0]
         else:
@@ -339,7 +384,8 @@ def make_groups(quests):
                 key += "_group"
         base, i = key, 2
         while key in groups:
-            key = "%s_%d" % (base, i); i += 1
+            key = "%s_%d" % (base, i)
+            i += 1
         groups[key] = {"name": quests[ids[0]]["name"], "ids": ids, "hidden": False}
         for i_ in ids:
             qgroup[i_] = key
@@ -351,16 +397,4 @@ def make_groups(quests):
             key += "_h"
         groups[key] = {"name": q["id"], "ids": [qid], "hidden": True}
         qgroup[qid] = key
-    for key, g in groups.items():
-        g["file"] = sanitize(key)
-    # unique files
-    seen = {}
-    for key, g in groups.items():
-        f = g["file"]
-        if f in seen:
-            n = 2
-            while "%s_%d" % (f, n) in seen: n += 1
-            f = "%s_%d" % (f, n)
-            g["file"] = f
-        seen[f] = key
     return groups, qgroup

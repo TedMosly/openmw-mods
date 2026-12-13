@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["pyyaml"]
+# dependencies = ["pyyaml", "typing-extensions; python_version < '3.12'"]
 # ///
 """EN -> active-locale mapping, built from the English reference extract (build/raw_en) and the active extract (build/raw).
 
@@ -16,8 +16,15 @@ What is matched (the record ids are identical in every localisation, the display
   objects   display names by record id;  journal  quest names by journal id
 Reusable by the generators through `LocaleMap` (translate English override strings into the active language).
 """
-import difflib, hashlib, json, os, re, sys
+
+import difflib
+import hashlib
+import json
+import os
+import re
+import sys
 from collections import Counter, defaultdict
+from typing import Any
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -69,12 +76,17 @@ def load_manual():
     if not os.path.exists(MANUAL):
         return {}
     import yaml
+
     return yaml.safe_load(open(MANUAL, encoding="utf-8")) or {}
 
 
 def cell_sig(c):
-    items = sorted("%s@%s" % (r["id"].lower(), ",".join("%.1f" % v for v in (r.get("pos") or []))) for r in c["refs"] if not r.get("deleted"))
-    return hashlib.sha1("\n".join(items).encode()).hexdigest() if items else ""
+    items = sorted(
+        "%s@%s" % (r["id"].lower(), ",".join("%.1f" % v for v in (r.get("pos") or [])))
+        for r in c["refs"]
+        if not r.get("deleted")
+    )
+    return hashlib.sha1("\n".join(items).encode(), usedforsecurity=False).hexdigest() if items else ""
 
 
 def build(raw=RAW, ref=RAW_EN):
@@ -82,8 +94,17 @@ def build(raw=RAW, ref=RAW_EN):
     manual = load_manual()
     locale = man.get("locale", "en")
     rep = []
-    out = {"locale": locale, "cells": {}, "ext_cells": {}, "topics": {}, "choices": {}, "objects": {}, "journal": {},
-           "stats": {}, "report": rep}
+    out: dict[str, Any] = {
+        "locale": locale,
+        "cells": {},
+        "ext_cells": {},
+        "topics": {},
+        "choices": {},
+        "objects": {},
+        "journal": {},
+        "stats": {},
+        "report": rep,
+    }
     cel = _load(raw, "cel.json") if os.path.exists(os.path.join(raw, "cel.json")) else {}
     cel_l = {k.lower(): v for k, v in cel.items()}
     refcells = _load(ref, "cells.json")
@@ -106,14 +127,20 @@ def build(raw=RAW, ref=RAW_EN):
     for n in ei:
         if n in ai and n not in out["cells"]:
             if esig[n] == asig[n]:
-                out["cells"][n] = ai[n]["name"]; used.add(n)
+                out["cells"][n] = ai[n]["name"]
+                used.add(n)
             else:
                 same_name_diff_refs.append(n)
+
     # Localised masters may retain empty English cells, or move just one
     # reference. Match the populated cell by a unique majority of placements.
     def placements(cell):
-        return {(r["id"].lower(), tuple(round(v, 1) for v in r["pos"]))
-                for r in cell["refs"] if not r.get("deleted") and r.get("pos")}
+        return {
+            (r["id"].lower(), tuple(round(v, 1) for v in r["pos"]))
+            for r in cell["refs"]
+            if not r.get("deleted") and r.get("pos")
+        }
+
     index = defaultdict(list)
     sizes = {}
     for name, cell in ai.items():
@@ -129,7 +156,8 @@ def build(raw=RAW, ref=RAW_EN):
             continue
         cands = [x for x in bysig.get(esig[n], []) if x not in used] if esig[n] else []
         if len(cands) == 1:
-            out["cells"][n] = cands[0]; used.add(cands[0])
+            out["cells"][n] = cands[0]
+            used.add(cands[0])
             continue
         refs = placements(ei[n])
         scores = Counter(k for r in refs for k in index[r] if k not in used)
@@ -143,12 +171,22 @@ def build(raw=RAW, ref=RAW_EN):
     unmatched_act = [n for n in ai if n not in used]
     inv = Counter(out["cells"].values())
     non_bij = [k for k, v in inv.items() if v > 1]
-    rep.append("cells: %d EN interiors, %d active interiors, %d matched (%d with a different name), non-bijective targets %d"
-               % (len(ei), len(ai), len(out["cells"]), sum(1 for k, v in out["cells"].items() if k != v), len(non_bij)))
+    rep.append(
+        "cells: %d EN interiors, %d active interiors, %d matched (%d with a different name), non-bijective targets %d"
+        % (
+            len(ei),
+            len(ai),
+            len(out["cells"]),
+            sum(1 for k, v in out["cells"].items() if k != v),
+            len(non_bij),
+        )
+    )
     for n in same_name_diff_refs:
         a, b = {r["id"].lower() for r in ei[n]["refs"]}, {r["id"].lower() for r in ai[n]["refs"]}
-        rep.append("  CONTENT DIFF cell %r: same name, different refs (EN-only ids %s, active-only ids %s; counts %d vs %d)"
-                   % (n, sorted(a - b)[:6], sorted(b - a)[:6], len(ei[n]["refs"]), len(ai[n]["refs"])))
+        rep.append(
+            "  CONTENT DIFF cell %r: same name, different refs (EN-only ids %s, active-only ids %s; counts %d vs %d)"
+            % (n, sorted(a - b)[:6], sorted(b - a)[:6], len(ei[n]["refs"]), len(ai[n]["refs"]))
+        )
     for n, k in unmatched_en:
         rep.append("  UNMATCHED EN cell %r (%d candidate(s) by ref set)" % (n, k))
     for n in unmatched_act:
@@ -162,37 +200,56 @@ def build(raw=RAW, ref=RAW_EN):
         if n:
             out["ext_cells"][n] = ae.get(g, n)
     diff_ext = [(g, ee[g], ae.get(g)) for g in ee if ee[g] != ae.get(g)]
-    rep.append("exterior cells: %d EN, %d active, %d with different names%s" % (len(ee), len(ae), len(diff_ext), (": %s" % diff_ext[:5]) if diff_ext else ""))
+    rep.append(
+        "exterior cells: %d EN, %d active, %d with different names%s"
+        % (len(ee), len(ae), len(diff_ext), (": %s" % diff_ext[:5]) if diff_ext else "")
+    )
     # display names (.cel)
     disp_missing = [n for n in list(ai) + [x for x in ae.values() if x] if cel_l and n.lower() not in cel_l]
     out["display"] = {}
     for n in list(ai) + [x for x in set(ae.values()) if x]:
         out["display"][n] = cel_l.get(n.lower(), n)
     if cel_l:
-        rep.append("display names from .cel: %d entries, %d of %d cells have no translation%s" % (
-            len(cel_l), len(disp_missing), len(ai) + len(set(x for x in ae.values() if x)), (": %s" % sorted(set(disp_missing))[:8]) if disp_missing else ""))
+        rep.append(
+            "display names from .cel: %d entries, %d of %d cells have no translation%s"
+            % (
+                len(cel_l),
+                len(disp_missing),
+                len(ai) + len(set(x for x in ae.values() if x)),
+                (": %s" % sorted(set(disp_missing))[:8]) if disp_missing else "",
+            )
+        )
     # ---------------- topics (shared INFO ids)
     de, da = _load(ref, "dialogue.json"), _load(raw, "dialogue.json")
     ie, ia = defaultdict(list), defaultdict(list)
-    for d in de: ie[d["info_id"]].append(d)
-    for d in da: ia[d["info_id"]].append(d)
+    for d in de:
+        ie[d["info_id"]].append(d)
+    for d in da:
+        ia[d["info_id"]].append(d)
     only_en, only_act = set(ie) - set(ia), set(ia) - set(ie)
-    rep.append("INFO ids: %d EN, %d active, %d shared, %d only in EN, %d only in active" % (len(ie), len(ia), len(set(ie) & set(ia)), len(only_en), len(only_act)))
+    rep.append(
+        "INFO ids: %d EN, %d active, %d shared, %d only in EN, %d only in active"
+        % (len(ie), len(ia), len(set(ie) & set(ia)), len(only_en), len(only_act))
+    )
     first_en, first_act = {}, {}
-    for k, d in enumerate(de): first_en.setdefault(d["topic"].lower(), k)
-    for k, d in enumerate(da): first_act.setdefault(d["topic"].lower(), k)
+    for k, d in enumerate(de):
+        first_en.setdefault(d["topic"].lower(), k)
+    for k, d in enumerate(da):
+        first_act.setdefault(d["topic"].lower(), k)
     pairs = Counter()
-    for i, l in ie.items():
-        for d in l:
+    for i, entries in ie.items():
+        for d in entries:
             for e in ia.get(i, []):
                 if d["type"] == e["type"]:
                     pairs[(d["topic"].lower(), e["topic"].lower())] += 1
     act_name = {}
-    for d in da: act_name.setdefault(d["topic"].lower(), d["topic"])
+    for d in da:
+        act_name.setdefault(d["topic"].lower(), d["topic"])
     en2 = defaultdict(Counter)
     ru2 = defaultdict(Counter)
     for (a, b), n in pairs.items():
-        en2[a][b] += n; ru2[b][a] += n
+        en2[a][b] += n
+        ru2[b][a] += n
     # connected components of the bipartite graph
     seen_e, seen_a = set(), set()
     topics = {}
@@ -204,19 +261,23 @@ def build(raw=RAW, ref=RAW_EN):
         while stack:
             side, x = stack.pop()
             if side == "e":
-                if x in ce: continue
+                if x in ce:
+                    continue
                 ce.add(x)
                 stack += [("a", y) for y in en2[x]]
             else:
-                if x in ca: continue
+                if x in ca:
+                    continue
                 ca.add(x)
                 stack += [("e", y) for y in ru2[x]]
-        seen_e |= ce; seen_a |= ca
+        seen_e |= ce
+        seen_a |= ca
         if len(ce) == 1 and len(ca) == 1:
             topics[next(iter(ce))] = next(iter(ca))
             continue
         # ambiguous cluster: try dominance first (one partner holding > 60% of shared INFOs), else record order
-        es = sorted(ce, key=lambda x: first_en[x]); as_ = sorted(ca, key=lambda x: first_act[x])
+        es = sorted(ce, key=lambda x: first_en[x])
+        as_ = sorted(ca, key=lambda x: first_act[x])
         res = {}
         for x in es:
             tot = sum(en2[x].values())
@@ -227,7 +288,8 @@ def build(raw=RAW, ref=RAW_EN):
         if len(res) == len(es):
             how = "dominant partner (many-to-one allowed)"
         elif len(es) == len(as_):
-            res = dict(zip(es, as_)); how = "record order"
+            res = dict(zip(es, as_, strict=True))
+            how = "record order"
         else:
             how = "UNRESOLVED"
         topics.update(res)
@@ -235,13 +297,18 @@ def build(raw=RAW, ref=RAW_EN):
     out["topics"] = {a: act_name[b] for a, b in topics.items()}
     for a, b in (manual.get("topics") or {}).items():
         if b.lower() not in act_name:
-            rep.append("  MANUAL topic %r -> %r: no such active topic" % (a, b)); continue
-        out["topics"][a.lower()] = act_name[b.lower()]; topics[a.lower()] = b.lower()
+            rep.append("  MANUAL topic %r -> %r: no such active topic" % (a, b))
+            continue
+        out["topics"][a.lower()] = act_name[b.lower()]
+        topics[a.lower()] = b.lower()
         rep.append("  manual topic mapping: %r -> %r" % (a, b))
     # topics whose EN name has no INFO in the active data at all
     en_all = {d["topic"].lower() for d in de}
     miss_t = sorted(en_all - set(topics))
-    rep.append("topics: %d EN topic names (all types), %d mapped, %d unmapped (no shared INFO), %d ambiguous clusters" % (len(en_all), len(topics), len(miss_t), len(amb)))
+    rep.append(
+        "topics: %d EN topic names (all types), %d mapped, %d unmapped (no shared INFO), %d ambiguous clusters"
+        % (len(en_all), len(topics), len(miss_t), len(amb))
+    )
     for how, es, as_, res in amb:
         rep.append("  ambiguous (%s): EN %s <-> active %s" % (how, es, as_))
         if how == "UNRESOLVED":
@@ -252,33 +319,38 @@ def build(raw=RAW, ref=RAW_EN):
         rep.append("  unmapped topic: %r" % t)
     out["topics_unmapped"] = miss_t
     # ---------------- choices
-    chmap = {}                      # info id -> [[n, en, act]]
-    flat = defaultdict(Counter)     # en norm -> Counter(act text)
-    by_topic = defaultdict(lambda: defaultdict(Counter))   # topic_en lower -> en norm -> act
+    chmap = {}  # info id -> [[n, en, act]]
+    flat = defaultdict(Counter)  # en norm -> Counter(act text)
+    by_topic = defaultdict(lambda: defaultdict(Counter))  # topic_en lower -> en norm -> act
     n_pairs = n_mis = n_split = 0
     mismatch = []
+
     class _JR:
         _rx = re.compile(r'(?im)^\s*journal\s+(?:"([^"]+)"|([^\s",]+))\s*,?\s*(\d+)')
 
         @classmethod
         def findall(cls, text):
             return [((a or b).lower(), n) for a, b, n in cls._rx.findall(text or "")]
+
     JOURNAL_RE = _JR
     only_act_by_topic = defaultdict(list)
     for i in only_act:
         for e in ia[i]:
             only_act_by_topic[e["topic"].lower()].append(e)
-    for i, l in ie.items():
-        if i not in ia: continue
-        for d in l:
+    for i, entries in ie.items():
+        if i not in ia:
+            continue
+        for d in entries:
             ce_ = choices_of(d.get("result_script"))
-            if not ce_: continue
+            if not ce_:
+                continue
             cas = [x for e in ia[i] for x in choices_of(e.get("result_script"))]
             ad = dict(cas)
             rows = []
             for n, t in ce_:
                 if n in ad:
-                    rows.append([n, t, ad[n]]); n_pairs += 1
+                    rows.append([n, t, ad[n]])
+                    n_pairs += 1
                     flat[norm(t)][ad[n]] += 1
                     by_topic[d["topic"].lower()][norm(t)][ad[n]] += 1
             if len(rows) < len(ce_):
@@ -292,14 +364,19 @@ def build(raw=RAW, ref=RAW_EN):
                         jd = dict(choices_of(j.get("result_script")))
                         for n, t in ce_:
                             if n not in have and n in jd:
-                                rows.append([n, t, jd[n]]); have.add(n); n_pairs += 1; n_split += 1
+                                rows.append([n, t, jd[n]])
+                                have.add(n)
+                                n_pairs += 1
+                                n_split += 1
                                 chmap.setdefault(j["info_id"], []).append([n, t, jd[n]])
                                 flat[norm(t)][jd[n]] += 1
                                 by_topic[d["topic"].lower()][norm(t)][jd[n]] += 1
                 for n, t in ce_:
                     if n not in have:
-                        n_mis += 1; mismatch.append((i, n, t))
-            if rows: chmap[i] = rows
+                        n_mis += 1
+                        mismatch.append((i, n, t))
+            if rows:
+                chmap[i] = rows
     for a, b in (manual.get("choices") or {}).items():
         flat[norm(a)][b] += 1000
         rep.append("  manual choice mapping: %r -> %r" % (a, b))
@@ -311,7 +388,12 @@ def build(raw=RAW, ref=RAW_EN):
         for path, steps in variants.items():
             labels = []
             for info, number in steps:
-                matches = {label for row in ia[info] for n, label in choices_of(row.get("result_script")) if n == number}
+                matches = {
+                    label
+                    for row in ia[info]
+                    for n, label in choices_of(row.get("result_script"))
+                    if n == number
+                }
                 if len(matches) != 1:
                     raise ValueError(f"Ambiguous or missing choice {info}/{number} for {topic}")
                 labels.append(matches.pop())
@@ -321,17 +403,30 @@ def build(raw=RAW, ref=RAW_EN):
     out["choice_flat"] = {k: dict(v) for k, v in flat.items()}
     out["choice_by_topic"] = {t: {k: dict(v) for k, v in m.items()} for t, m in by_topic.items()}
     amb_c = [k for k, v in flat.items() if len(v) > 1]
-    rep.append("choices: %d (INFO id, number) pairs matched (%d of them through a split INFO), %d EN choices without a counterpart, %d INFOs; %d distinct EN texts, %d have several active renderings (context = topic)"
-               % (n_pairs, n_split, n_mis, len(chmap), len(flat), len(amb_c)))
+    rep.append(
+        "choices: %d (INFO id, number) pairs matched (%d of them through a split INFO), %d EN choices without a counterpart, %d INFOs; %d distinct EN texts, %d have several active renderings (context = topic)"
+        % (n_pairs, n_split, n_mis, len(chmap), len(flat), len(amb_c))
+    )
     for i, n, t in mismatch[:10]:
         rep.append("  no active choice %d for INFO %s (%r)" % (n, i, t))
     # ---------------- objects & journal names
-    oe = {(o["type"], o["id"].lower()): o.get("name") for o in _load(ref, "objects.json") if not o.get("deleted")}
-    oa = {(o["type"], o["id"].lower()): o.get("name") for o in _load(raw, "objects.json") if not o.get("deleted")}
+    oe = {
+        (o["type"], o["id"].lower()): o.get("name")
+        for o in _load(ref, "objects.json")
+        if not o.get("deleted")
+    }
+    oa = {
+        (o["type"], o["id"].lower()): o.get("name")
+        for o in _load(raw, "objects.json")
+        if not o.get("deleted")
+    }
     for k, n in oe.items():
         if k in oa and n and oa[k]:
             out["objects"].setdefault(k[1], [n, oa[k]])
-    rep.append("objects: %d EN records, %d active, %d only in one, %d display names differ" % (len(oe), len(oa), len(set(oe) ^ set(oa)), sum(1 for v in out["objects"].values() if v[0] != v[1])))
+    rep.append(
+        "objects: %d EN records, %d active, %d only in one, %d display names differ"
+        % (len(oe), len(oa), len(set(oe) ^ set(oa)), sum(1 for v in out["objects"].values() if v[0] != v[1]))
+    )
     je = {q["quest_id"].lower(): q for q in _load(ref, "journal.json")}
     ja = {q["quest_id"].lower(): q for q in _load(raw, "journal.json")}
     for q, v in je.items():
@@ -339,30 +434,59 @@ def build(raw=RAW, ref=RAW_EN):
             out["journal"][q] = [v["quest_name"], ja[q]["quest_name"] or v["quest_name"]]
     nq = sum(1 for v in je.values() if v["quest_name"])
     miss_q = [q for q, v in je.items() if v["quest_name"] and not (ja.get(q) or {}).get("quest_name")]
-    rep.append("journal: %d EN ids, %d active ids, %d EN quest names, %d without an active name" % (len(je), len(ja), nq, len(miss_q)))
+    rep.append(
+        "journal: %d EN ids, %d active ids, %d EN quest names, %d without an active name"
+        % (len(je), len(ja), nq, len(miss_q))
+    )
     # journal stage differences
     sdiff = []
     for q, v in je.items():
-        if q not in ja: continue
-        si = {s["index"] for s in v["stages"]}; sa = {s["index"] for s in ja[q]["stages"]}
-        if si != sa: sdiff.append((q, sorted(si - sa), sorted(sa - si)))
-    rep.append("journal stage-index differences: %d quests%s" % (len(sdiff), (" %s" % sdiff[:10]) if sdiff else ""))
+        if q not in ja:
+            continue
+        si = {s["index"] for s in v["stages"]}
+        sa = {s["index"] for s in ja[q]["stages"]}
+        if si != sa:
+            sdiff.append((q, sorted(si - sa), sorted(sa - si)))
+    rep.append(
+        "journal stage-index differences: %d quests%s" % (len(sdiff), (" %s" % sdiff[:10]) if sdiff else "")
+    )
     # content differences in INFOs
     ex = Counter((ia[i][0]["source"], ia[i][0]["topic"]) for i in only_act)
-    rep.append("INFOs only in active data: %d (by source: %s)" % (len(only_act), dict(Counter(s for (s, t) in ex.elements()))))
+    rep.append(
+        "INFOs only in active data: %d (by source: %s)"
+        % (len(only_act), dict(Counter(s for (s, t) in ex.elements())))
+    )
     rep.append("INFOs only in EN data: %d" % len(only_en))
     out["stats"] = {"only_act_infos": len(only_act), "only_en_infos": len(only_en), "topics": len(topics)}
     return out
 
 
 def ensure(force=False):
-    srcs = [os.path.join(d, "manifest.json") for d in (RAW, RAW_EN) if os.path.exists(os.path.join(d, "manifest.json"))]
-    if not os.path.exists(CACHE) or force or max([os.path.getmtime(p) for p in srcs] + [os.path.getmtime(MANUAL) if os.path.exists(MANUAL) else 0, os.path.getmtime(__file__)]) > os.path.getmtime(CACHE):
+    srcs = [
+        os.path.join(d, "manifest.json")
+        for d in (RAW, RAW_EN)
+        if os.path.exists(os.path.join(d, "manifest.json"))
+    ]
+    if (
+        not os.path.exists(CACHE)
+        or force
+        or max(
+            [os.path.getmtime(p) for p in srcs]
+            + [os.path.getmtime(MANUAL) if os.path.exists(MANUAL) else 0, os.path.getmtime(__file__)]
+        )
+        > os.path.getmtime(CACHE)
+    ):
         if active_locale() == "en":
-            m = {"locale": "en", "identity": True, "report": ["active data is English: identity mapping"]}
+            m: dict[str, Any] = {
+                "locale": "en",
+                "identity": True,
+                "report": ["active data is English: identity mapping"],
+            }
         else:
             if not os.path.exists(os.path.join(RAW_EN, "manifest.json")):
-                raise SystemExit("locale_map: the active data is not English but build/raw_en is missing: run tools/extract.py --locale-ref")
+                raise SystemExit(
+                    "locale_map: the active data is not English but build/raw_en is missing: run tools/extract.py --locale-ref"
+                )
             m = build()
         os.makedirs(os.path.dirname(CACHE), exist_ok=True)
         os.makedirs(os.path.dirname(REPORT), exist_ok=True)
@@ -396,14 +520,14 @@ class LocaleMap:
         return self.m["cells"].get(name) or self.m["ext_cells"].get(name) or self._cell_ci(name)
 
     def _cell_ci(self, name):
-        l = name.lower()
+        lower_name = name.lower()
         for k, v in list(self.m["cells"].items()) + list(self.m["ext_cells"].items()):
-            if k.lower() == l:
+            if k.lower() == lower_name:
                 return v
         return None
 
     def space(self, key, where=""):
-        """space key (lower-case EN cell name, or "@ext") -> space key in the active data."""
+        """Space key (lower-case EN cell name, or "@ext") -> space key in the active data."""
         if self.identity or key in (None, False, "@ext"):
             return key
         v = self.cell(key)
@@ -421,7 +545,9 @@ class LocaleMap:
             return t
         v = self.m["topics"].get(t.lower())
         if v is None:
-            self.problems.append("topic %r (%s): not an English topic with an active counterpart" % (t, where))
+            self.problems.append(
+                "topic %r (%s): not an English topic with an active counterpart" % (t, where)
+            )
             return t
         return v
 
@@ -444,7 +570,9 @@ class LocaleMap:
             cands = self.m["choice_flat"].get(k)
         if cands:
             if len(cands) > 1:
-                self.fuzzy.append("choice %r (%s): several renderings %s, took the most frequent" % (p, where, list(cands)))
+                self.fuzzy.append(
+                    "choice %r (%s): several renderings %s, took the most frequent" % (p, where, list(cands))
+                )
             return max(cands.items(), key=lambda kv: kv[1])[0]
         # fuzzy: prefix or near match (override text truncated / differently punctuated)
         pool = self.m["choice_by_topic"].get((topic_en or "").lower(), {})

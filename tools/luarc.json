@@ -1,0 +1,5 @@
+{
+  "runtime.version": "LuaJIT",
+  "runtime.path": ["?.lua"],
+  "workspace.ignoreDir": ["scripts/wayfinder/data/en", "scripts/wayfinder/data/de", "scripts/wayfinder/data/fr", "scripts/wayfinder/data/ru", "scripts/wayfinder/data/rules"]
+}

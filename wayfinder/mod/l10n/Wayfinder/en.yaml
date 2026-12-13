@@ -183,6 +183,7 @@ enc_warning: "Wayfinder: the game text is decoded with the wrong encoding (lette
 spell_name: "Wayfinder's Sight"
 spell_desc: "Reveals the way to your current quest destination as a trail in the world. Requires the Wayfinder mod."
 auto: "Auto"
+# Shared language picker names. OpenMW falls back to this file for every locale.
 en: "English"
 ru: "Русский"
 it: "Italiano"

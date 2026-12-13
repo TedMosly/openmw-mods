@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["pyyaml"]
+# dependencies = ["pyyaml", "typing-extensions; python_version < '3.12'"]
 # ///
 """Oracle metric: how often does the generator (WITHOUT overrides) agree with the reviewers' overrides?
 
@@ -14,22 +14,56 @@ reported separately with the final rank-1 as reference.
 match = same action class (talk/bring, kill, activate/get/equip, goto, escort, wait/note) and overlapping targets (or the same
 space, or both without targets), and the generator's rank-1 has no blocking `requires` (dead/item/journal) that the override lacks.
 """
-import json, os, re, sys
-from collections import Counter, defaultdict
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from qmodel import ROOT, CACHE
 
-CLS = {"talk": "talk", "bring": "talk", "kill": "kill", "activate": "act", "get": "act", "equip": "act", "goto": "goto",
-       "escort": "escort", "wait": "wait", "note": "wait"}
-FAIL_RE = re.compile(r"\b(died|dead|death|failed|fail|refused|refuse|expelled|no longer|too late|lost|killed|murdered|"
-                     r"declined|abandon\w*|cannot|can't|never|betray\w*|ruined|destroyed|banished|dismissed)\b", re.I)
-CLASSES = ["kill-vs-talk", "failure-branch", "missing-prev-quest-gate", "bogus-dead-require", "bogus-journal-gate",
-           "bogus-item-require", "escort", "gold", "wrong-choice", "finished-stage-objective", "other"]
+import json
+import os
+import re
+import sys
+from collections import Counter
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from qmodel import CACHE, ROOT
+
+CLS = {
+    "talk": "talk",
+    "bring": "talk",
+    "kill": "kill",
+    "activate": "act",
+    "get": "act",
+    "equip": "act",
+    "goto": "goto",
+    "escort": "escort",
+    "wait": "wait",
+    "note": "wait",
+}
+FAIL_RE = re.compile(
+    r"\b(died|dead|death|failed|fail|refused|refuse|expelled|no longer|too late|lost|killed|murdered|"
+    r"declined|abandon\w*|cannot|can't|never|betray\w*|ruined|destroyed|banished|dismissed)\b",
+    re.IGNORECASE,
+)
+CLASSES = [
+    "kill-vs-talk",
+    "failure-branch",
+    "missing-prev-quest-gate",
+    "bogus-dead-require",
+    "bogus-journal-gate",
+    "bogus-item-require",
+    "escort",
+    "gold",
+    "wrong-choice",
+    "finished-stage-objective",
+    "other",
+]
 
 
 def load_overrides_raw():
-    import yaml, glob
-    paths = [os.path.join(ROOT, "overrides", "quests.yaml")] + sorted(glob.glob(os.path.join(ROOT, "overrides", "quests.d", "*.yaml")))
+    import glob
+
+    import yaml
+
+    paths = [os.path.join(ROOT, "overrides", "quests.yaml")] + sorted(
+        glob.glob(os.path.join(ROOT, "overrides", "quests.d", "*.yaml"))
+    )
     ov, votes = {}, set()
     for p in paths:
         d = yaml.safe_load(open(p)) or {}
@@ -48,7 +82,8 @@ def load_overrides_raw():
 
 def req_keys(o, types=("dead", "item", "journal"), other=None):
     """Set of (type, id) of the objective's requirements.  With `other` (the reference objective): an item requirement
-    counts as matched, and is represented by the reference's id, when any of its alternative ids (`ids`) is required there."""
+    counts as matched, and is represented by the reference's id, when any of its alternative ids (`ids`) is required there.
+    """
     ref_items = set()
     if other is not None:
         for r in other.get("requires", []):
@@ -58,7 +93,7 @@ def req_keys(o, types=("dead", "item", "journal"), other=None):
     for r in o.get("requires", []):
         t = r["type"]
         if t == "item" and str(r.get("id", "")).startswith("gold_"):
-            t = "gold"           # pre-override data still has gold as an item id
+            t = "gold"  # pre-override data still has gold as an item id
         if t in types:
             rid = r.get("id")
             if t == "item":
@@ -89,19 +124,36 @@ def compare(g, o, stage_text=None, finished=False, ctx=None):
     if g is None:
         return "other"
     ac, bc = CLS[g["action"]], CLS[o["action"]]
-    gold = lambda x: any(r["type"] == "gold" for r in x.get("requires", [])) or re.search(r"\bgold\b|septims|золот|септим", x.get("hint", ""), re.I)
+
+    def gold(x):
+        return any(r["type"] == "gold" for r in x.get("requires", [])) or re.search(
+            r"\bgold\b|septims|золот|септим", x.get("hint", ""), re.IGNORECASE
+        )
+
     if ac == bc and hits_target(g, o):
         extra = req_keys(g, other=o) - req_keys(o)
-        if any(k[0] == "gold" for k in req_keys(g, ("gold",)) ) and not req_keys(o, ("gold",)) and not any(r["type"] == "gold" for r in o["requires"]):
+        if (
+            any(k[0] == "gold" for k in req_keys(g, ("gold",)))
+            and not req_keys(o, ("gold",))
+            and not any(r["type"] == "gold" for r in o["requires"])
+        ):
             return "gold"
         # an item/dead require the override lacks blocks the objective at run time
-        for t, label in (("dead", "bogus-dead-require"), ("journal", "bogus-journal-gate"), ("item", "bogus-item-require")):
+        for t, label in (
+            ("dead", "bogus-dead-require"),
+            ("journal", "bogus-journal-gate"),
+            ("item", "bogus-item-require"),
+        ):
             if any(k[0] == t for k in extra):
                 return label
         missing = req_keys(o, ("journal",)) - req_keys(g, ("journal",))
         if missing and o.get("next") == g.get("next"):
             return "missing-prev-quest-gate"
-        if (g.get("choice") or False) != (o.get("choice") or False) and ac == "talk" and g["targets"] == o["targets"]:
+        if (
+            (g.get("choice") or False) != (o.get("choice") or False)
+            and ac == "talk"
+            and g["targets"] == o["targets"]
+        ):
             return "wrong-choice"
         return None
     # mismatch
@@ -131,21 +183,31 @@ def compute():
         if qid not in final:
             continue
         for s, body in stages.items():
-            if qid in votes and "vote" in (body.get("why") or "").lower() or (qid in votes and body.get("why", "").startswith("Council")):
+            if (qid in votes and "vote" in (body.get("why") or "").lower()) or (
+                qid in votes and body.get("why", "").startswith("Council")
+            ):
                 continue
             fq = final[qid]
             if s == "start":
-                fobjs = fq["start"]["objectives"]; fin = False
+                fobjs = fq["start"]["objectives"]
+                fin = False
             elif s in fq["stages"]:
-                fobjs = fq["stages"][s]["objectives"]; fin = fq["stages"][s]["finished"]
+                fobjs = fq["stages"][s]["objectives"]
+                fin = fq["stages"][s]["finished"]
             else:
                 continue
             gobjs = pre.get(qid, {}).get(s, [])
             texts = {k: v.get("etext", v["text"]) for k, v in fq["stages"].items()}
             kind = "replace" if "replace" in body else "partial"
             r = compare(gobjs[0] if gobjs else None, fobjs[0] if fobjs else None, finished=fin, ctx=texts)
-            res[kind].append({"id": "%s/%s" % (qid, s), "cls": r, "gen": gobjs[0] if gobjs else None,
-                              "ovr": fobjs[0] if fobjs else None})
+            res[kind].append(
+                {
+                    "id": "%s/%s" % (qid, s),
+                    "cls": r,
+                    "gen": gobjs[0] if gobjs else None,
+                    "ovr": fobjs[0] if fobjs else None,
+                }
+            )
     return res
 
 
@@ -153,16 +215,31 @@ def summarize(res):
     out = {}
     for kind, rows in res.items():
         c = Counter(r["cls"] or "match" for r in rows)
-        out[kind] = {"n": len(rows), "match": c.get("match", 0), "classes": {k: c[k] for k in CLASSES if c.get(k)},
-                     "examples": {k: [r["id"] for r in rows if r["cls"] == k][:6] for k in CLASSES if c.get(k)}}
+        out[kind] = {
+            "n": len(rows),
+            "match": c.get("match", 0),
+            "classes": {k: c[k] for k in CLASSES if c.get(k, 0)},
+            "examples": {k: [r["id"] for r in rows if r["cls"] == k][:6] for k in CLASSES if c.get(k, 0)},
+        }
     return out
 
 
 def md_table(summ):
-    L = ["| set | stages | agree | rate | " + " | ".join(CLASSES) + " |", "|---|---|---|---|" + "---|" * len(CLASSES)]
+    L = [
+        "| set | stages | agree | rate | " + " | ".join(CLASSES) + " |",
+        "|---|---|---|---|" + "---|" * len(CLASSES),
+    ]
     for kind, s in summ.items():
-        L.append("| %s | %d | %d | %.1f%% | %s |" % (kind, s["n"], s["match"], 100.0 * s["match"] / max(s["n"], 1),
-                 " | ".join(str(s["classes"].get(k, 0)) for k in CLASSES)))
+        L.append(
+            "| %s | %d | %d | %.1f%% | %s |"
+            % (
+                kind,
+                s["n"],
+                s["match"],
+                100.0 * s["match"] / max(s["n"], 1),
+                " | ".join(str(s["classes"].get(k, 0)) for k in CLASSES),
+            )
+        )
     for kind, s in summ.items():
         for k, ex in s["examples"].items():
             L.append("- %s / %s: %s" % (kind, k, ", ".join(ex)))
@@ -172,8 +249,13 @@ def md_table(summ):
 def r1_sig(o):
     if not o:
         return None
-    return [o["action"], sorted(o["targets"]), o.get("next"), sorted("%s:%s" % (r["type"], r.get("id", "")) for r in o["requires"]),
-            o.get("space") or ""]
+    return [
+        o["action"],
+        sorted(o["targets"]),
+        o.get("next"),
+        sorted("%s:%s" % (r["type"], r.get("id", "")) for r in o["requires"]),
+        o.get("space") or "",
+    ]
 
 
 def snapshot_data():
@@ -184,10 +266,12 @@ def snapshot_data():
         for s, st in list(q["stages"].items()) + [("start", q["start"])]:
             if s in ov.get(qid, {}) or (qid, s) in votes:
                 continue
-            snap["%s/%s" % (qid, s)] = {"sig": r1_sig(st["objectives"][0] if st["objectives"] else None),
-                                       "hint": st["objectives"][0]["hint"] if st["objectives"] else "",
-                                       "text": (st.get("text") or "")[:100] if s != "start" else "",
-                                       "finished": st.get("finished", False)}
+            snap["%s/%s" % (qid, s)] = {
+                "sig": r1_sig(st["objectives"][0] if st["objectives"] else None),
+                "hint": st["objectives"][0]["hint"] if st["objectives"] else "",
+                "text": (st.get("text") or "")[:100] if s != "start" else "",
+                "finished": st.get("finished", False),
+            }
     return snap
 
 
@@ -202,9 +286,19 @@ def main():
         new = snapshot_data()
         ch = [k for k in new if k in old and old[k]["sig"] != new[k]["sig"]]
         print("non-overridden stages with changed rank-1: %d" % len(ch))
-        fmt = lambda g: "-" if not g else "%s %s ->%s %s" % (g[0], ",".join(g[1][:3]), g[2], ("req " + ",".join(g[3])) if g[3] else "")
+
+        def fmt(g):
+            return (
+                "-"
+                if not g
+                else "%s %s ->%s %s"
+                % (g[0], ",".join(g[1][:3]), g[2], ("req " + ",".join(g[3])) if g[3] else "")
+            )
+
         for k in ch:
-            print("%s | was %s | now %s | %s" % (k, fmt(old[k]["sig"]), fmt(new[k]["sig"]), new[k]["hint"][:70]))
+            print(
+                "%s | was %s | now %s | %s" % (k, fmt(old[k]["sig"]), fmt(new[k]["sig"]), new[k]["hint"][:70])
+            )
         return
     res = compute()
     summ = summarize(res)
@@ -212,8 +306,16 @@ def main():
         for kind in res:
             for r in res[kind]:
                 if r["cls"] == a[1]:
-                    print(kind, r["id"], "\n   gen:", r["gen"] and (r["gen"]["action"], r["gen"]["targets"], r["gen"]["next"], r["gen"]["requires"]),
-                          "\n   ovr:", r["ovr"] and (r["ovr"]["action"], r["ovr"]["targets"], r["ovr"]["next"], r["ovr"]["requires"]))
+                    print(
+                        kind,
+                        r["id"],
+                        "\n   gen:",
+                        r["gen"]
+                        and (r["gen"]["action"], r["gen"]["targets"], r["gen"]["next"], r["gen"]["requires"]),
+                        "\n   ovr:",
+                        r["ovr"]
+                        and (r["ovr"]["action"], r["ovr"]["targets"], r["ovr"]["next"], r["ovr"]["requires"]),
+                    )
         return
     print("\n".join(md_table(summ)))
     json.dump(summ, open(os.path.join(CACHE, "oracle.json"), "w"), indent=1)

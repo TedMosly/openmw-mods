@@ -2,7 +2,7 @@
 # Builds EVERY language the user's openmw.cfg load order can provide, side by side, so one installed copy of the mod works with
 # the English game and with a localisation without rebuilding (the runtime picks the locale at start-up):
 #   mod/scripts/wayfinder/data/<locale>/{quests_index,names,world,locations,meta}.lua + quests/*.lua + locations_N.lua
-#   mod/scripts/wayfinder/data/locales.lua   { default, available, built_at, sources }
+#   mod/scripts/wayfinder/data/locales.lua   { default, available, sources }
 # English comes from the base data dir(s) holding English ESMs; every other localisation (ru = win1251 data) from its own data dir.
 # Per locale: extract (build/raw_<locale>, English reference build/raw_en) -> locale_map -> build_quests -> validate -> make_review
 # -> build_world -> luajit load check; finally the Lua suites once per locale (env WF_LOCALE=<locale>) and a summary.
@@ -82,9 +82,9 @@ done
 echo
 echo "================ per-locale summary ================"
 for l in "${todo[@]}"; do
-  echo "[$l] $(rg -o 'locale=\w+ encoding=\w+' build/reports/$l/build.log | head -1)"
-  rg "oracle agreement|luajit load test|^localisation:|^rows" build/reports/$l/build.log | sed 's/^/    /' | cut -c1-170
+  echo "[$l] $(rg -o 'locale=\w+ encoding=\w+' "build/reports/$l/build.log" | head -1)"
+  rg "oracle agreement|luajit load test|^localisation:|^rows" "build/reports/$l/build.log" | sed 's/^/    /' | cut -c1-170
   echo "    ${summary[$l]}"
-  du -sh mod/scripts/wayfinder/data/$l | sed 's/^/    size: /'
+  du -sh "mod/scripts/wayfinder/data/$l" | sed 's/^/    size: /'
 done
 exit $rc

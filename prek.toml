@@ -1,0 +1,109 @@
+default_install_hook_types = ["pre-commit", "commit-msg", "pre-push"]
+default_stages = ["pre-commit", "pre-push"]
+
+# All commands are read-only and can run concurrently.
+[[repos]]
+repo = "builtin"
+hooks = [
+  { id = "check-case-conflict", priority = 0 },
+  { id = "check-illegal-windows-names", priority = 0 },
+  { id = "check-executables-have-shebangs", priority = 0 },
+  { id = "check-symlinks", priority = 0 },
+  { id = "destroyed-symlinks", priority = 0 },
+  { id = "check-merge-conflict", args = ["--assume-in-merge"], priority = 0 },
+  { id = "detect-private-key", priority = 0 },
+  { id = "check-json", priority = 0 },
+  { id = "check-toml", priority = 0 },
+  { id = "check-yaml", priority = 0 },
+]
+
+[[repos]]
+repo = "local"
+
+[[repos.hooks]]
+id = "ruff"
+name = "Ruff ALL"
+language = "system"
+entry = "python3 tools/ruff_gate.py"
+pass_filenames = false
+always_run = true
+priority = 0
+
+[[repos.hooks]]
+id = "ruff-format"
+name = "Ruff format"
+language = "system"
+entry = "ruff format --check"
+pass_filenames = false
+always_run = true
+priority = 0
+
+[[repos.hooks]]
+id = "ty"
+name = "ty"
+language = "system"
+entry = "ty check --error-on-warning"
+pass_filenames = false
+always_run = true
+priority = 0
+
+[[repos.hooks]]
+id = "stylua"
+name = "StyLua"
+language = "system"
+entry = "stylua --check --num-threads 1"
+files = '\.lua$'
+exclude = '^wayfinder/(mod/scripts/wayfinder/data/((en|de|fr|ru|rules)/|locales\.lua$)|tests/fixtures/(categories_golden|locale_names_\w+)\.lua$)'
+priority = 0
+
+[[repos.hooks]]
+id = "selene"
+name = "Selene"
+language = "system"
+entry = "selene --num-threads 3"
+files = '\.lua$'
+exclude = '^wayfinder/(mod/scripts/wayfinder/data/((en|de|fr|ru|rules)/|locales\.lua$)|tests/fixtures/(categories_golden|locale_names_\w+)\.lua$)'
+priority = 0
+
+[[repos.hooks]]
+id = "workflows"
+name = "GitHub Actions"
+language = "system"
+entry = "jactionlint"
+pass_filenames = false
+always_run = true
+priority = 0
+
+[[repos.hooks]]
+id = "shellcheck"
+name = "ShellCheck"
+language = "system"
+entry = "shellcheck -x -P SCRIPTDIR"
+files = '\.sh$'
+priority = 0
+
+[[repos.hooks]]
+id = "uv-lock"
+name = "Verify dependency lock"
+language = "system"
+entry = "uv lock --check --offline"
+pass_filenames = false
+always_run = true
+priority = 0
+
+[[repos.hooks]]
+id = "conventional-branch"
+name = "Conventional branch name"
+language = "system"
+entry = "./tools/check-branch.sh"
+pass_filenames = false
+always_run = true
+priority = 0
+
+[[repos.hooks]]
+id = "conventional-commit"
+name = "Conventional Commit"
+language = "system"
+entry = "committed --commit-file"
+stages = ["commit-msg"]
+priority = 0

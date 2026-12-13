@@ -4,7 +4,14 @@ M.MIN_W, M.MIN_H = 640, 420
 M.STACK_BELOW = 900
 M.PAD, M.TITLE_H, M.TOOL_H, M.FOOT_H, M.GAP, M.GRIP = 6, 28, 32, 58, 5, 16
 
-local function clamp(v, lo, hi) if v < lo then return lo elseif v > hi then return hi end return v end
+local function clamp(v, lo, hi)
+  if v < lo then
+    return lo
+  elseif v > hi then
+    return hi
+  end
+  return v
+end
 
 --- Fit a stored/requested window rectangle into a layer; centred when `g` is nil.
 function M.clampGeometry(g, lw, lh)

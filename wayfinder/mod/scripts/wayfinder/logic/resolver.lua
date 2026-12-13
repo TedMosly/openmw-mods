@@ -18,14 +18,22 @@ end
 
 --- Pick the stage entry for an engine stage: exact, else the highest defined stage below it.
 local function pickStage(q, stage)
-  if not q or not q.stages then return nil end
+  if not q or not q.stages then
+    return nil
+  end
   local s = q.stages[stage]
-  if s then return s, stage end
+  if s then
+    return s, stage
+  end
   local best
   for k in pairs(q.stages) do
-    if type(k) == 'number' and k <= stage and (not best or k > best) then best = k end
+    if type(k) == 'number' and k <= stage and (not best or k > best) then
+      best = k
+    end
   end
-  if best then return q.stages[best], best end
+  if best then
+    return q.stages[best], best
+  end
   return nil
 end
 Resolver.pickStage = pickStage
@@ -37,6 +45,7 @@ function Resolver:displayName(id)
 end
 
 --- Build candidate world targets for a list of base record ids.
+-- selene: allow(high_cyclomatic_complexity)
 function Resolver:candidates(ids, ctx)
   local out, stale = {}, false
   local data = self.data
@@ -56,22 +65,37 @@ function Resolver:candidates(ids, ctx)
         local key = tid .. '|' .. tostring(c.space)
         if self.goneFrom[key] then
           self.goneFrom[key] = nil
-          if ctx.returned then ctx.returned(tid) end
+          if ctx.returned then
+            ctx.returned(tid)
+          end
         end
         skip = true -- replaced by the live position(s)
       elseif c.holder and c.space == ctx.space and ctx.live then
         local hl = ctx.live(c.holder)
         if hl and #hl > 0 then
           for _, p in ipairs(hl) do
-            out[#out + 1] = { space = p.space or ctx.space, x = p.x, y = p.y, z = p.z, id = tid, holder = c.holder, live = true }
+            out[#out + 1] = {
+              space = p.space or ctx.space,
+              x = p.x,
+              y = p.y,
+              z = p.z,
+              id = tid,
+              holder = c.holder,
+              live = true,
+            }
           end
           skip = true
         end
       end
       if not skip then
         local gk = tid .. '|' .. tostring(c.space)
-        if scanned and not c.holder and c.space == ctx.space and type(c.space) == 'string'
-            and c.space:sub(1, 1) ~= '@' then
+        if
+          scanned
+          and not c.holder
+          and c.space == ctx.space
+          and type(c.space) == 'string'
+          and c.space:sub(1, 1) ~= '@'
+        then
           self.goneFrom[gk] = true
         end
         if live and #live > 0 and self.goneFrom[gk] then
@@ -85,22 +109,31 @@ function Resolver:candidates(ids, ctx)
           local inThere = scanned and f and f.space == ctx.space
           if inThere and type(f.space) == 'string' and f.space:sub(1, 1) == '@' then
             local fr = ctx.from
-            inThere = fr and f.x and ((f.x - fr.x) ^ 2 + (f.y - fr.y) ^ 2) < LOADED_RADIUS * LOADED_RADIUS or false
+            inThere = fr and f.x and ((f.x - fr.x) ^ 2 + (f.y - fr.y) ^ 2) < LOADED_RADIUS * LOADED_RADIUS
+              or false
           end
           if f and f.space and not f.disabled and not f.dead and not inThere then
             out[#out + 1] = { space = f.space, x = f.x, y = f.y, z = f.z, id = tid, found = true }
           else
-            if f and f.dead then c.foundState = 'dead' elseif f and f.disabled then c.foundState = 'away' end
+            if f and f.dead then
+              c.foundState = 'dead'
+            elseif f and f.disabled then
+              c.foundState = 'away'
+            end
             if not f or inThere then
               self.wantSearch = self.wantSearch or {}
               self.wantSearch[tid] = true
             end
             for _, sp in ipairs(self.altPlaces and self.altPlaces[tid] or {}) do
-              if sp ~= c.space then out[#out + 1] = { space = sp, space_only = true, id = tid, alt = true } end
+              if sp ~= c.space then
+                out[#out + 1] = { space = sp, space_only = true, id = tid, alt = true }
+              end
             end
           end
         end
-        if not skip then out[#out + 1] = c end
+        if not skip then
+          out[#out + 1] = c
+        end
       end
     end
   end
@@ -108,27 +141,39 @@ function Resolver:candidates(ids, ctx)
   if stale then
     local fresh = {}
     for _, target in ipairs(out) do
-      if not target.stale then fresh[#fresh + 1] = target end
+      if not target.stale then
+        fresh[#fresh + 1] = target
+      end
     end
-    if #fresh > 0 then out = fresh end
+    if #fresh > 0 then
+      out = fresh
+    end
   end
   if #out > MAX_CANDIDATES then
     local from = ctx.from
     if from then
       local function d2(c)
-        if c.space ~= from.space or not c.x then return 1e18 end
+        if c.space ~= from.space or not c.x then
+          return 1e18
+        end
         local dx, dy = c.x - from.x, c.y - from.y
         return dx * dx + dy * dy
       end
-      table.sort(out, function(a, b) return d2(a) < d2(b) end)
+      table.sort(out, function(a, b)
+        return d2(a) < d2(b)
+      end)
     end
-    for i = #out, MAX_CANDIDATES + 1, -1 do out[i] = nil end
+    for i = #out, MAX_CANDIDATES + 1, -1 do
+      out[i] = nil
+    end
   end
   return out, stale
 end
 
 local function idList(req)
-  if req.ids and #req.ids > 0 then return req.ids end
+  if req.ids and #req.ids > 0 then
+    return req.ids
+  end
   return { req.id }
 end
 
@@ -137,14 +182,21 @@ function Resolver:altNames(ids, maxShown)
   maxShown = maxShown or 3
   local names = {}
   for i, id in ipairs(ids) do
-    if i > maxShown then names[#names + 1] = '...'; break end
+    if i > maxShown then
+      names[#names + 1] = '...'
+      break
+    end
     names[#names + 1] = self:displayName(id)
   end
   return table.concat(names, ', ')
 end
 
 local function contains(list, v)
-  for _, x in ipairs(list or {}) do if x == v then return true end end
+  for _, x in ipairs(list or {}) do
+    if x == v then
+      return true
+    end
+  end
   return false
 end
 
@@ -156,40 +208,54 @@ end
 -- flagged `waiting` (gold never waits: it has no marker, only a note). Explicit prerequisite objectives (`prereq_of`)
 -- are moved before their parent, hidden once their requirement is met, and not duplicated by derived entries.
 -- @return array of objectives, set of relevant item ids (array)
+-- selene: allow(high_cyclomatic_complexity)
 function Resolver:resolve(group, ctx)
   local list, items, seenItem = {}, {}, {}
   local tr = ctx.tr or I18n.get
-  if not group then return list, items end
+  if not group then
+    return list, items
+  end
   local startFound = false
   -- Steps hidden only because another quest must progress first: listed at the end as "After <quest>: <step>"
   -- so the player knows why the step is not available (see lockedNote below).
   local lockedSteps, shownHints = {}, {}
   local customId, customSteps = Factions.resolve(self.data, group, ctx, tr)
-  for _, id in ipairs(customId and {customId} or group.started or {}) do
-    local stage, started, finished
-    if ctx.stageOf and not group.unstarted then stage, started, finished = ctx.stageOf(id) end
+  for _, id in ipairs(customId and { customId } or group.started or {}) do
+    local stage, _started, finished
+    if ctx.stageOf and not group.unstarted then
+      stage, _started, finished = ctx.stageOf(id)
+    end
     stage = stage or 0
     local q = self.data and self.data:quest(id)
     local st, usedStage
     if customId then
-      st, usedStage = {objectives=customSteps}, stage
+      st, usedStage = { objectives = customSteps }, stage
     elseif group.unstarted then
       -- a quest nobody started: its `start` objectives (the first id that has any), not a stage
       local s = (not startFound) and q and q.start or nil
-      if s and s.objectives and #s.objectives > 0 then st, usedStage, startFound = s, 'start', true end
+      if s and s.objectives and #s.objectives > 0 then
+        st, usedStage, startFound = s, 'start', true
+      end
     else
       st, usedStage = pickStage(q, stage)
       -- The hostile reply is stored under 5, but the engine index stays at 10.
       -- Keep the main delivery separate from the unresolved optional bargain.
-      if id == 'tr_m1_fw_mg07a' and stage == 10 and ctx.absolonHostile
-          and q and q.stages and q.stages[5] then
+      if id == 'tr_m1_fw_mg07a' and stage == 10 and ctx.absolonHostile and q and q.stages and q.stages[5] then
         st, usedStage = q.stages[5], 5
       end
       -- The Passwall script moves the player without setting the journal to 20.
       -- Resolve the cavern objective while keeping the actual engine index.
-      if id == 'tr_m7_ns_mg_arch03' and stage == 10 and q and q.stages and q.stages[20]
-          and (ctx.space == 'the space gone missing, outer caverns'
-            or ctx.space == 'the space gone missing, inner caverns') then
+      if
+        id == 'tr_m7_ns_mg_arch03'
+        and stage == 10
+        and q
+        and q.stages
+        and q.stages[20]
+        and (
+          ctx.space == 'the space gone missing, outer caverns'
+          or ctx.space == 'the space gone missing, inner caverns'
+        )
+      then
         st, usedStage = q.stages[20], 20
       end
     end
@@ -201,26 +267,39 @@ function Resolver:resolve(group, ctx)
       local relamDoor = 'tr_m3_relam_door_jail_01'
       local relam = id == 'tr_m3_tt_ruinouskeep' and stage == 50
       local locked = relam and ctx.isLocked and ctx.isLocked(relamDoor)
-      local firstOfIdx = {}
       local stageList = {}
       for i, obj in ipairs(objs) do
         -- A failed outcome is a possible script transition, never a fallback route.
         -- Keep its original array index for manual progress and prerequisite keys.
         local blocked = group.mainland and obj.failure or false
         -- Either death can happen first. Only the second updates the journal.
-        local keepTarget = id == 'tr_m3_tt_ruinouskeep' and stage == 60
-          and obj.action == 'kill' and obj.targets and obj.targets[1]
-        if keepTarget and ctx.dead and (ctx.dead(keepTarget) or 0) > 0 then blocked = true end
+        local keepTarget = id == 'tr_m3_tt_ruinouskeep'
+          and stage == 60
+          and obj.action == 'kill'
+          and obj.targets
+          and obj.targets[1]
+        if keepTarget and ctx.dead and (ctx.dead(keepTarget) or 0) > 0 then
+          blocked = true
+        end
         if relam then
           local doorStep = obj.targets and obj.targets[1] == relamDoor
-          if doorStep ~= (locked == true) then blocked = true end
+          if doorStep ~= (locked == true) then
+            blocked = true
+          end
         end
         local item = obj.if_item or obj.unless_item
         if item then
-          if not seenItem[item] then seenItem[item] = true items[#items + 1] = item end
+          if not seenItem[item] then
+            seenItem[item] = true
+            items[#items + 1] = item
+          end
           local held = ctx.count and (ctx.count(item) or 0) > 0
-          if (obj.if_item and not held) or (obj.unless_item and held) then blocked = true end
-          if obj.delivered_to and ctx.delivered and ctx.delivered(obj.delivered_to, item) then blocked = true end
+          if (obj.if_item and not held) or (obj.unless_item and held) then
+            blocked = true
+          end
+          if obj.delivered_to and ctx.delivered and ctx.delivered(obj.delivered_to, item) then
+            blocked = true
+          end
         end
         if group.mainland and obj.prereq_of and objs[obj.prereq_of] and objs[obj.prereq_of].failure then
           blocked = true
@@ -235,29 +314,46 @@ function Resolver:resolve(group, ctx)
           if req.type == 'item' then
             local ids = idList(req)
             for _, iid in ipairs(ids) do
-              if not seenItem[iid] then seenItem[iid] = true items[#items + 1] = iid end
+              if not seenItem[iid] then
+                seenItem[iid] = true
+                items[#items + 1] = iid
+              end
             end
             local need, have = req.count or 1, nil
             if ctx.count then
               have = 0
-              for _, iid in ipairs(ids) do have = math.max(have, ctx.count(iid) or 0) end
+              for _, iid in ipairs(ids) do
+                have = math.max(have, ctx.count(iid) or 0)
+              end
             end
-            if have ~= nil and have < need and not done then missing[#missing + 1] = { kind = 'item', req = req, ids = ids, have = have, need = need } end
+            if have ~= nil and have < need and not done then
+              missing[#missing + 1] = { kind = 'item', req = req, ids = ids, have = have, need = need }
+            end
           elseif req.type == 'dead' then
             local need = req.count or 1
             local have = ctx.dead and ctx.dead(req.id) or 0
-            if have < need and not done then missing[#missing + 1] = { kind = 'dead', req = req, have = have, need = need } end
+            if have < need and not done then
+              missing[#missing + 1] = { kind = 'dead', req = req, have = have, need = need }
+            end
           elseif req.type == 'gold' then
             local need = req.count or 1
             local have = ctx.gold and ctx.gold() or nil
-            if have ~= nil and have < need and not done then missing[#missing + 1] = { kind = 'gold', req = req, have = have, need = need } end
+            if have ~= nil and have < need and not done then
+              missing[#missing + 1] = { kind = 'gold', req = req, have = have, need = need }
+            end
           elseif req.type == 'journal' and ctx.stageOf then
             local cur = ctx.stageOf(req.id)
             if not compare(req.op or '>=', cur or 0, req.value or 0) then
               blocked = true
               local op, val = req.op or '>=', req.value or 0
-              local needsProgress = op == '>=' or op == '>' or ((op == '==' or op == '=') and (cur or 0) < val)
-              if req.id ~= id and needsProgress and not lockReq then lockReq = req else journalOther = true end
+              local needsProgress = op == '>='
+                or op == '>'
+                or ((op == '==' or op == '=') and (cur or 0) < val)
+              if req.id ~= id and needsProgress and not lockReq then
+                lockReq = req
+              else
+                journalOther = true
+              end
             end
           end
         end
@@ -269,62 +365,110 @@ function Resolver:resolve(group, ctx)
           for _, req in ipairs(parent.requires or {}) do
             local rids = (req.type == 'item') and idList(req) or { req.id }
             local hit = false
-            for _, t in ipairs(obj.targets or {}) do if contains(rids, t) then hit = true end end
+            for _, t in ipairs(obj.targets or {}) do
+              if contains(rids, t) then
+                hit = true
+              end
+            end
             if hit and (req.type == 'dead' or req.type == 'item') then
               matched = true
               local need = req.count or 1
               local have
-              if req.type == 'dead' then have = ctx.dead and ctx.dead(req.id) or 0
+              if req.type == 'dead' then
+                have = ctx.dead and ctx.dead(req.id) or 0
               else
                 have = 0
-                for _, iid in ipairs(rids) do have = math.max(have, ctx.count and ctx.count(iid) or 0) end
+                for _, iid in ipairs(rids) do
+                  have = math.max(have, ctx.count and ctx.count(iid) or 0)
+                end
               end
-              if have < need then unmet = true end
+              if have < need then
+                unmet = true
+              end
             end
           end
           local pkey = id .. ':' .. tostring(usedStage) .. ':' .. obj.prereq_of
-          if matched and (not unmet or (ctx.manual and ctx.manual(pkey))) then hide = true end
+          if matched and (not unmet or (ctx.manual and ctx.manual(pkey))) then
+            hide = true
+          end
         end
-        if blocked and not preBlocked and lockReq and not journalOther and not group.unstarted
-            and type(obj.hint) == 'string' and obj.hint ~= '' then
-          lockedSteps[#lockedSteps + 1] = { quest = id, stage = stage, stageUsed = usedStage, idx = i, req = lockReq,
-            hint = obj.hint, action = obj.action, key = key }
+        if
+          blocked
+          and not preBlocked
+          and lockReq
+          and not journalOther
+          and not group.unstarted
+          and type(obj.hint) == 'string'
+          and obj.hint ~= ''
+        then
+          lockedSteps[#lockedSteps + 1] = {
+            quest = id,
+            stage = stage,
+            stageUsed = usedStage,
+            idx = i,
+            req = lockReq,
+            hint = obj.hint,
+            action = obj.action,
+            key = key,
+          }
         end
         if not blocked and not hide then
-          if type(obj.hint) == 'string' then shownHints[obj.hint] = true end
+          if type(obj.hint) == 'string' then
+            shownHints[obj.hint] = true
+          end
           local entry = {
-            quest = id, stage = stage, stageUsed = usedStage, rank = obj.rank or i, action = obj.action or 'note', idx = i,
-            hint = obj.hint or '', confidence = obj.confidence or 0, topic = obj.topic or nil, choice = obj.choice or nil,
-            any = obj.any and true or false, requires = reqs, prereqOf = obj.prereq_of or nil, key = key,
+            quest = id,
+            stage = stage,
+            stageUsed = usedStage,
+            rank = obj.rank or i,
+            action = obj.action or 'note',
+            idx = i,
+            hint = obj.hint or '',
+            confidence = obj.confidence or 0,
+            topic = obj.topic or nil,
+            choice = obj.choice or nil,
+            any = obj.any and true or false,
+            requires = reqs,
+            prereqOf = obj.prereq_of or nil,
+            key = key,
             markedDone = done and #reqs > 0 or nil,
           }
           local targets, anyStale
           if obj.action == 'goto' and obj.space then
             local p = obj.pos
-            if p then targets = { { space = obj.space, x = p[1], y = p[2], z = p[3], id = obj.space } }
-            else targets = { { space = obj.space, space_only = true, id = obj.space } } end
+            if p then
+              targets = { { space = obj.space, x = p[1], y = p[2], z = p[3], id = obj.space } }
+            else
+              targets = { { space = obj.space, space_only = true, id = obj.space } }
+            end
           else
             targets, anyStale = self:candidates(obj.targets or {}, ctx)
             -- A known stage-specific move supersedes the original placement.
             -- Prefer the actor's live position once it is visible.
             -- Once the appointment expires, the original Great Hall placement
             -- is valid again. Never change the cached objective itself.
-            local inHall = id == 'tr_m1_fw_outoforder' and ctx.atBeacon == false
-              and obj.targets and obj.targets[1] == 'tr_m1_senillos_tulnus'
-            if inHall then entry.hint = tr('tr_beacon_hall')
+            local inHall = id == 'tr_m1_fw_outoforder'
+              and ctx.atBeacon == false
+              and obj.targets
+              and obj.targets[1] == 'tr_m1_senillos_tulnus'
+            if inHall then
+              entry.hint = tr('tr_beacon_hall')
             elseif group.mainland and obj.space and obj.pos and #(obj.targets or {}) == 1 then
               anyStale = false -- the stage override supersedes the original placement
               local observed = {}
               for _, t in ipairs(targets) do
                 -- The Hlan Oek couple moves when the next stop loads. A live
                 -- actor at the previous stop must not pull the route backwards.
-                local atStop = id ~= 'tr_m7_ho_guide' or (t.space == obj.space
-                  and (t.x-obj.pos[1])^2 + (t.y-obj.pos[2])^2 <= 1024^2)
-                if t.live and atStop then observed[#observed + 1] = t end
+                local atStop = id ~= 'tr_m7_ho_guide'
+                  or (t.space == obj.space and (t.x - obj.pos[1]) ^ 2 + (t.y - obj.pos[2]) ^ 2 <= 1024 ^ 2)
+                if t.live and atStop then
+                  observed[#observed + 1] = t
+                end
               end
-              targets = #observed > 0 and observed or {
-                {space=obj.space, x=obj.pos[1], y=obj.pos[2], z=obj.pos[3], id=obj.targets[1]}
-              }
+              targets = #observed > 0 and observed
+                or {
+                  { space = obj.space, x = obj.pos[1], y = obj.pos[2], z = obj.pos[3], id = obj.targets[1] },
+                }
             end
           end
           -- Journal history says which topics were discussed. A new topic may already be selectable.
@@ -335,14 +479,26 @@ function Resolver:resolve(group, ctx)
               entry.hint = ((entry.hint or ''):gsub('%.$', '')) .. ' ' .. tr('hint_topic_undiscussed') .. '.'
             end
           end
-          if keepTarget then entry.deadId = keepTarget end
+          if keepTarget then
+            entry.deadId = keepTarget
+          end
           if anyStale then
             -- keep looking for the actor itself: the replacement place may be only a cell, not a person
             entry.liveIds = obj.targets
             local foundAt, fstate
-            for _, t in ipairs(targets) do if t.found then foundAt = t.space; break end end
+            for _, t in ipairs(targets) do
+              if t.found then
+                foundAt = t.space
+                break
+              end
+            end
             if not foundAt then
-              for _, t in ipairs(targets) do if t.foundState then fstate = t.foundState; break end end
+              for _, t in ipairs(targets) do
+                if t.foundState then
+                  fstate = t.foundState
+                  break
+                end
+              end
             end
             local note
             if fstate == 'dead' then
@@ -372,8 +528,13 @@ function Resolver:resolve(group, ctx)
               if (req.type == 'dead' or req.type == 'item') and contains(rids, obj.targets[1]) then
                 local need = req.count or 1
                 local have = 0
-                if req.type == 'dead' then have = ctx.dead and ctx.dead(req.id) or 0
-                else for _, iid in ipairs(rids) do have = math.max(have, ctx.count and ctx.count(iid) or 0) end end
+                if req.type == 'dead' then
+                  have = ctx.dead and ctx.dead(req.id) or 0
+                else
+                  for _, iid in ipairs(rids) do
+                    have = math.max(have, ctx.count and ctx.count(iid) or 0)
+                  end
+                end
                 entry.progress = { have = have, need = need }
                 entry.sub = req.type
                 entry.deadId = (req.type == 'dead') and req.id or nil
@@ -381,8 +542,11 @@ function Resolver:resolve(group, ctx)
                 -- progress comes from the structured requirement, never from parsing the (localised) hint text
                 if need > 1 then
                   local nm = self:displayName(obj.targets[1])
-                  if req.type == 'dead' then entry.hint = tr('hint_kill_progress', { name = nm, have = have, need = need })
-                  else entry.hint = tr('hint_get_progress', { item = nm, have = have, need = need }) end
+                  if req.type == 'dead' then
+                    entry.hint = tr('hint_kill_progress', { name = nm, have = have, need = need })
+                  else
+                    entry.hint = tr('hint_get_progress', { item = nm, have = have, need = need })
+                  end
                 end
               end
             end
@@ -396,32 +560,52 @@ function Resolver:resolve(group, ctx)
               for _, o2 in ipairs(objs) do
                 if o2.prereq_of == i and (o2.action == 'kill' or o2.action == 'get') then
                   local ids2 = (m.kind == 'item') and m.ids or { m.req.id }
-                  for _, t in ipairs(o2.targets or {}) do if contains(ids2, t) then covered = true end end
+                  for _, t in ipairs(o2.targets or {}) do
+                    if contains(ids2, t) then
+                      covered = true
+                    end
+                  end
                 end
               end
             end
-            if m.kind ~= 'gold' then waits = true end
+            if m.kind ~= 'gold' then
+              waits = true
+            end
             if not covered then
               local d = {
-                quest = id, stage = stage, stageUsed = usedStage, rank = entry.rank, derived = true, idx = i, markKey = key,
-                requires = {}, any = false, confidence = entry.confidence, progress = { have = m.have, need = m.need },
+                quest = id,
+                stage = stage,
+                stageUsed = usedStage,
+                rank = entry.rank,
+                derived = true,
+                idx = i,
+                markKey = key,
+                requires = {},
+                any = false,
+                confidence = entry.confidence,
+                progress = { have = m.have, need = m.need },
               }
               if m.kind == 'item' then
                 local many = #m.ids > 1
-                local nm = many and tr('hint_anyof', { list = self:altNames(m.ids) }) or self:displayName(m.ids[1])
+                local nm = many and tr('hint_anyof', { list = self:altNames(m.ids) })
+                  or self:displayName(m.ids[1])
                 d.action, d.item, d.sub = 'get', m.ids[1], 'item'
-                d.hint = entry.targetName and tr('hint_get_for', { item = nm, name = entry.targetName }) or tr('hint_get', { item = nm })
+                d.hint = entry.targetName and tr('hint_get_for', { item = nm, name = entry.targetName })
+                  or tr('hint_get', { item = nm })
                 d.targetName = nm
                 d.targets = self:candidates(m.ids, ctx)
                 d.key = key .. ':get:' .. tostring(m.ids[1])
               elseif m.kind == 'dead' then
                 local nm = self:displayName(m.req.id)
                 d.action, d.deadId, d.sub = 'kill', m.req.id, 'dead'
-                d.hint = m.need > 1 and tr('hint_kill_progress', { name = nm, have = m.have, need = m.need }) or tr('hint_kill', { name = nm })
+                d.hint = m.need > 1 and tr('hint_kill_progress', { name = nm, have = m.have, need = m.need })
+                  or tr('hint_kill', { name = nm })
                 d.targetName = nm
                 local moved
                 d.targets, moved = self:candidates({ m.req.id }, ctx)
-                if moved then d.liveIds = { m.req.id } end
+                if moved then
+                  d.liveIds = { m.req.id }
+                end
                 d.key = key .. ':dead:' .. tostring(m.req.id)
               else
                 d.action, d.sub, d.gold = 'note', 'gold', true
@@ -448,14 +632,22 @@ function Resolver:resolve(group, ctx)
       for _, e in ipairs(stageList) do
         if not (e.prereqOf and not e.derived) then
           if not e.derived and byParent[e.idx] then
-            for _, pre in ipairs(byParent[e.idx]) do out[#out + 1] = pre end
+            for _, pre in ipairs(byParent[e.idx]) do
+              out[#out + 1] = pre
+            end
             byParent[e.idx] = nil
           end
           out[#out + 1] = e
         end
       end
-      for _, rest in pairs(byParent) do for _, e in ipairs(rest) do out[#out + 1] = e end end -- parent missing/hidden
-      for _, e in ipairs(out) do list[#list + 1] = e end
+      for _, rest in pairs(byParent) do
+        for _, e in ipairs(rest) do
+          out[#out + 1] = e
+        end
+      end -- parent missing/hidden
+      for _, e in ipairs(out) do
+        list[#list + 1] = e
+      end
     end
   end
   -- Locked steps go last (never ahead of a step that is available now) and have no marker.
@@ -467,13 +659,25 @@ function Resolver:resolve(group, ctx)
       local info = gid and self.data:groupInfo(gid)
       local title = info and info.name
       -- the blocking quest is part of this group: its own steps are already in the list, the note would repeat them
-      if gid and gid == group.id then title = nil end
+      if gid and gid == group.id then
+        title = nil
+      end
       if title and title ~= '' then
         local step = l.hint:gsub('%.$', '')
         list[#list + 1] = {
-          quest = l.quest, stage = l.stage, stageUsed = l.stageUsed, rank = 1000 + l.idx, idx = l.idx,
-          action = 'note', hint = tr('hint_locked_after', { quest = title, step = step }), confidence = 0,
-          requires = {}, any = false, targets = {}, locked = true, key = l.key .. ':locked',
+          quest = l.quest,
+          stage = l.stage,
+          stageUsed = l.stageUsed,
+          rank = 1000 + l.idx,
+          idx = l.idx,
+          action = 'note',
+          hint = tr('hint_locked_after', { quest = title, step = step }),
+          confidence = 0,
+          requires = {},
+          any = false,
+          targets = {},
+          locked = true,
+          key = l.key .. ':locked',
         }
       end
     end
@@ -490,7 +694,11 @@ function Resolver.signature(list)
     local key = o.liveIds and #o.liveIds > 0 and (o.key .. ':unplaced') or o.key
     for _, target in ipairs(o.targets or {}) do
       if target.found or target.stale or target.alt then
-        key = key .. ':' .. (target.found and 'found' or target.stale and 'stale' or 'alt') .. ':' .. target.space
+        key = key
+          .. ':'
+          .. (target.found and 'found' or target.stale and 'stale' or 'alt')
+          .. ':'
+          .. target.space
       end
     end
     parts[i] = key

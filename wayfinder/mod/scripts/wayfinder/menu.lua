@@ -6,7 +6,9 @@ local menu = require('openmw.menu')
 local I = require('openmw.interfaces')
 
 local function register()
-  if not (I.Settings and I.Settings.registerRenderer) then return end
+  if not (I.Settings and I.Settings.registerRenderer) then
+    return
+  end
   I.Settings.registerRenderer('wayfinderAction', function(value, set, argument)
     argument = argument or {}
     local tr = core.l10n(argument.l10n or 'Wayfinder')
@@ -48,6 +50,8 @@ local function register()
 end
 
 local ok, err = pcall(register)
-if not ok then print('[Wayfinder] menu renderer error: ' .. tostring(err)) end
+if not ok then
+  print('[Wayfinder] menu renderer error: ' .. tostring(err))
+end
 
 return {}

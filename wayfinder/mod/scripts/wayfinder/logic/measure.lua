@@ -11,19 +11,29 @@ M.CYR_W = 0.62
 
 --- Estimated width of one line of text, in 'character units' relative to CHAR_W (Cyrillic counts CYR_W / CHAR_W).
 local function units(s)
-  if not s:find('[\128-\255]') then return #s end
+  if not s:find('[\128-\255]') then
+    return #s
+  end
   local n = 0
   for _, ch in ipairs(U.chars(s)) do
-    if #ch >= 2 and U.hasCyrillic(ch) then n = n + M.CYR_W / M.CHAR_W else n = n + 1 end
+    if #ch >= 2 and U.hasCyrillic(ch) then
+      n = n + M.CYR_W / M.CHAR_W
+    else
+      n = n + 1
+    end
   end
   return n
 end
 M.units = units
 
 --- Pixel width estimate of a single line.
-function M.chars(text) return U.chars(tostring(text or '')) end
+function M.chars(text)
+  return U.chars(tostring(text or ''))
+end
 --- First n characters (UTF-8 safe).
-function M.cutChars(text, n) return U.sub(tostring(text or ''), 1, n) end
+function M.cutChars(text, n)
+  return U.sub(tostring(text or ''), 1, n)
+end
 
 function M.width(text, size, charW)
   return math.ceil(units(tostring(text or '')) * (charW or M.CHAR_W) * size)
@@ -44,13 +54,19 @@ function M.lines(text, width, size, charW)
       local wl = units(word)
       if len == 0 then
         len = wl
-        while len > per do lines = lines + 1; len = len - per end
+        while len > per do
+          lines = lines + 1
+          len = len - per
+        end
       elseif len + 1 + wl <= per then
         len = len + 1 + wl
       else
         lines = lines + 1
         len = wl
-        while len > per do lines = lines + 1; len = len - per end
+        while len > per do
+          lines = lines + 1
+          len = len - per
+        end
       end
     end
     n = n + lines
@@ -67,16 +83,22 @@ end
 function M.truncate(text, width, size, charW)
   text = tostring(text or '')
   local cw = (charW or M.CHAR_W) * size
-  if units(text) * cw <= width then return text, false end
+  if units(text) * cw <= width then
+    return text, false
+  end
   local limit = math.max(1, math.floor(width / cw) - 2)
   local out, used = {}, 0
   for _, ch in ipairs(U.chars(text)) do
     local u = (#ch >= 2 and U.hasCyrillic(ch)) and (M.CYR_W / M.CHAR_W) or 1
-    if used + u > limit then break end
+    if used + u > limit then
+      break
+    end
     used = used + u
     out[#out + 1] = ch
   end
-  if #out == 0 then out[1] = U.sub(text, 1, 1) end
+  if #out == 0 then
+    out[1] = U.sub(text, 1, 1)
+  end
   return table.concat(out) .. '..', true
 end
 

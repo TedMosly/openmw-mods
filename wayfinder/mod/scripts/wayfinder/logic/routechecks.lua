@@ -9,8 +9,8 @@ function Checks.new(doorPresent, walkable)
 end
 
 local function near(wp, from)
-  return wp.space == from.space and (from.space ~= '@ext'
-    or Compass.dist2d(wp.x, wp.y, from.x, from.y) <= 3000)
+  return wp.space == from.space
+    and (from.space ~= '@ext' or Compass.dist2d(wp.x, wp.y, from.x, from.y) <= 3000)
 end
 
 -- Take a snapshot for both the active route and side queries. Pending routes
@@ -21,19 +21,30 @@ function Checks:settings(space, cfg)
     self.missing, self.partial, self.checked, self.unreachable = {}, {}, {}, {}
   end
   local blocked = {}
-  for id in pairs(self.doors) do blocked[id] = true end
-  for id in pairs(self.unreachable) do blocked[id] = true end
-  return { allow_travel = cfg.allowTravel, allow_teleport = cfg.allowTeleport,
-    blocked = next(blocked) and blocked or nil }
+  for id in pairs(self.doors) do
+    blocked[id] = true
+  end
+  for id in pairs(self.unreachable) do
+    blocked[id] = true
+  end
+  return {
+    allow_travel = cfg.allowTravel,
+    allow_teleport = cfg.allowTeleport,
+    blocked = next(blocked) and blocked or nil,
+  }
 end
 
 function Checks.partialReachable(wp, path)
   local last = path and path[#path]
-  if last and last.z and wp.z then return Compass.dist3d(last, wp) < 400 end
+  if last and last.z and wp.z then
+    return Compass.dist3d(last, wp) < 400
+  end
 end
 
 local function confirmed(times, id, now, delay)
-  if not times[id] then times[id] = now end
+  if not times[id] then
+    times[id] = now
+  end
   return now - times[id] >= delay
 end
 
@@ -45,13 +56,17 @@ function Checks:observe(primary, from, now)
       self.doors[id], healed = nil, true
     end
   end
-  if healed then return 'door available again' end
+  if healed then
+    return 'door available again'
+  end
   if not primary and next(self.unreachable) then
     self.unreachable, self.gaveUp = {}, true
     return 'no alternative to the partial path'
   end
   local wp = primary and primary.wp
-  if not wp or wp.final or not wp.node or not near(wp, from) then return end
+  if not wp or wp.final or not wp.node or not near(wp, from) then
+    return
+  end
   local id = wp.node
   if wp.kind == 'door' and not self.doors[id] then
     if self.doorPresent(wp) ~= false then
@@ -61,7 +76,9 @@ function Checks:observe(primary, from, now)
       return 'missing door ' .. id
     end
   end
-  if self.gaveUp or from.space == '@ext' or self.checked[id] then return end
+  if self.gaveUp or from.space == '@ext' or self.checked[id] then
+    return
+  end
   local reachable = self.walkable(wp)
   if reachable then
     self.checked[id], self.partial[id] = true, nil

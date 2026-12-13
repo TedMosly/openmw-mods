@@ -1,11 +1,16 @@
 """Places (towns / regions) and quest starts for the "quests I have not started" feature.
 Writes data/<locale>/places.lua and starts.lua (see docs/DATA_CONTRACT.md, "Quest discovery"). Env WF_LOCALE as for every tool.
-Needs the generated world.lua / locations / quests (run after build_world.py); reads build/raw_<locale>/{cells,objects,cel}.json."""
-import collections, json, math, os, subprocess, sys
+Needs the generated world.lua / locations / quests (run after build_world.py); reads build/raw_<locale>/{cells,objects,cel}.json.
+"""
 
-import build_world as BW
-from build_world import lua_str, lua_val, lc
-from qmodel import RAW, OUT, REPORTS, ROOT, LOC
+import collections
+import json
+import math
+import os
+import subprocess
+
+from build_world import lc, lua_str, lua_val
+from qmodel import LOC, OUT, RAW, REPORTS, ROOT
 
 CELL = 8192
 MAX_AREAS = 4
@@ -18,7 +23,12 @@ def loadj(n):
 
 
 def lua_dump():
-    r = subprocess.run(["luajit", os.path.join(ROOT, "tools", "places_dump.lua"), LOC], cwd=ROOT, capture_output=True, check=True)
+    r = subprocess.run(
+        ["luajit", os.path.join(ROOT, "tools", "places_dump.lua"), LOC],
+        cwd=ROOT,
+        capture_output=True,
+        check=True,
+    )
     return json.loads(r.stdout.decode("utf-8"))
 
 
@@ -28,8 +38,16 @@ def comma_head(name):
 
 def main():
     cells = loadj("cells.json")
-    cel = {k.lower(): v for k, v in loadj("cel.json").items()} if os.path.exists(os.path.join(RAW, "cel.json")) else {}
-    regn = {o["id"].lower(): (o.get("name") or o["id"]) for o in loadj("objects.json") if o["type"] == "REGN" and not o.get("deleted")}
+    cel = (
+        {k.lower(): v for k, v in loadj("cel.json").items()}
+        if os.path.exists(os.path.join(RAW, "cel.json"))
+        else {}
+    )
+    regn = {
+        o["id"].lower(): (o.get("name") or o["id"])
+        for o in loadj("objects.json")
+        if o["type"] == "REGN" and not o.get("deleted")
+    }
     D = lua_dump()
 
     def disp(text):
@@ -41,18 +59,24 @@ def main():
         if not c["interior"] and c.get("grid"):
             ext[tuple(c["grid"])] = c
     region_of = {g: (c["region"].lower() if c.get("region") else None) for g, c in ext.items()}
-    region_ids = {}                                       # lower id -> display
-    for rid, nm in regn.items(): region_ids[rid] = cel.get(rid, disp(nm))
-    for g, r in region_of.items():
-        if r and r not in region_ids: region_ids[r] = disp(r)
+    region_ids = {}  # lower id -> display
+    for rid, nm in regn.items():
+        region_ids[rid] = cel.get(rid, disp(nm))
+    for r in region_of.values():
+        if r and r not in region_ids:
+            region_ids[r] = disp(r)
     have = sorted(g for g, r in region_of.items() if r)
 
     def nearest(gx, gy, pool):
         best = None
         for g in pool:
             d = (g[0] - gx) ** 2 + (g[1] - gy) ** 2
-            if best is None or (d, g) < best[0]: best = ((d, g), g)
+            if best is None or (d, g) < best[0]:
+                best = ((d, g), g)
+        if best is None:
+            raise ValueError("No exterior cell has a region")
         return best[1]
+
     filled = dict(region_of)
     no_region = 0
     for g in sorted(ext):
@@ -62,24 +86,29 @@ def main():
 
     # ---- areas
     areas = {}
+
     def add_area(key, name, region, wild=False):
         if key not in areas:
             a = {"name": name, "region": region}
-            if wild: a["wild"] = True
+            if wild:
+                a["wild"] = True
             areas[key] = a
         return key
+
     cell_area = {}
     members = collections.defaultdict(collections.Counter)
     for g in sorted(ext):
         c = ext[g]
         nm = c.get("name") or ""
         if nm:
-            text = nm[len("Solstheim, "):] if nm.startswith("Solstheim, ") else comma_head(nm)
+            text = nm[len("Solstheim, ") :] if nm.startswith("Solstheim, ") else comma_head(nm)
             key = "a:" + lc(text)
             add_area(key, disp(text), False)
             members[key][filled[g]] += 1
         else:
             r = filled[g]
+            if r is None:
+                raise ValueError(f"Missing region for {g}")
             key = "r:" + r
             add_area(key, None, "r:" + r, wild=True)
         cell_area[g] = key
@@ -94,7 +123,8 @@ def main():
             regions[key] = {"name": region_ids[rid]}
         else:
             regions.setdefault(a["region"], {"name": region_ids[a["region"][2:]]})
-    for rid, nm in region_ids.items(): regions.setdefault("r:" + rid, {"name": nm})
+    for rid, nm in region_ids.items():
+        regions.setdefault("r:" + rid, {"name": nm})
 
     # ---- interiors -> exterior via door edges
     door_to = collections.defaultdict(list)
@@ -102,11 +132,13 @@ def main():
         door_to[src].append((dst, x, y))
     space_name = {}
     for c in cells:
-        if c["interior"]: space_name[lc(c["name"])] = c["name"]
+        if c["interior"]:
+            space_name[lc(c["name"])] = c["name"]
 
     def ext_area(x, y):
         g = (math.floor(x / CELL), math.floor(y / CELL))
-        if g in cell_area: return cell_area[g], True
+        if g in cell_area:
+            return cell_area[g], True
         return cell_area[nearest(g[0], g[1], sorted(cell_area))], False
 
     space_area = {}
@@ -119,14 +151,17 @@ def main():
             s = q.popleft()
             for dst, x, y in door_to.get(s, ()):
                 if dst == "@ext":
-                    found = ext_area(x, y)[0]; break
+                    found = ext_area(x, y)[0]
+                    break
                 if dst not in seen:
-                    seen.add(dst); q.append(dst)
+                    seen.add(dst)
+                    q.append(dst)
         if not found:
             full = space_name.get(sp, sp)
-            if full.startswith("Solstheim, "): full = full[len("Solstheim, "):]
+            full = full.removeprefix("Solstheim, ")
             text = comma_head(full).split(":", 1)[0].strip()
-            if text.lower() in ("mournhold temple", "old mournhold"): text = "Mournhold"
+            if text.lower() in ("mournhold temple", "old mournhold"):
+                text = "Mournhold"
             found = add_area("a:" + lc(text), disp(text), False)
             comma.append((sp, found))
         space_area[sp] = found
@@ -134,17 +169,29 @@ def main():
     # ---- starts
     loc = D["loc"]
 
-    def area_of_loc(l):
-        sp = l[0]
-        if sp == "@ext": return ext_area(l[1], l[2])[0]
+    def area_of_loc(location):
+        sp = location[0]
+        if sp == "@ext":
+            return ext_area(location[1], location[2])[0]
         return space_area.get(sp)
 
     starts = {}
     for gid in sorted(D["groups"]):
         r = D["groups"][gid]
         o = r["obj"]
-        e = {"area": False, "areas": [], "giver": False, "space": False, "pos": False, "action": "note", "hint": "", "any": False,
-             "gates": [], "notes": [], "cat": r["cat"]}
+        e = {
+            "area": False,
+            "areas": [],
+            "giver": False,
+            "space": False,
+            "pos": False,
+            "action": "note",
+            "hint": "",
+            "any": False,
+            "gates": [],
+            "notes": [],
+            "cat": r["cat"],
+        }
         if o:
             e["action"], e["hint"], e["any"] = o["action"], o["hint"], bool(o["any"])
             for rq in o["requires"]:
@@ -152,7 +199,8 @@ def main():
                     g = {"id": rq["id"], "value": rq["value"]}
                     if rq.get("op", ">=") != ">=":
                         g["op"] = rq["op"]
-                    if g not in e["gates"]: e["gates"].append(g)
+                    if g not in e["gates"]:
+                        e["gates"].append(g)
                 elif rq["type"] == "stat" and rq.get("text") and rq["text"] not in e["notes"]:
                     e["notes"].append(rq["text"])
             tg = o["targets"]
@@ -167,25 +215,31 @@ def main():
                 ls = [[o["space"]] + list(o.get("pos") or [0, 0, 0])]
             if ls:
                 e["space"] = ls[0][0]
-                e["pos"] = [round(v) for v in ls[0][1:4]] if len(ls[0]) >= 4 and (o.get("pos") or tg) else False
-                for l in ls:
-                    a = area_of_loc(l)
-                    if a and a not in e["areas"] and len(e["areas"]) < MAX_AREAS: e["areas"].append(a)
-                if e["areas"]: e["area"] = e["areas"][0]
+                e["pos"] = (
+                    [round(v) for v in ls[0][1:4]] if len(ls[0]) >= 4 and (o.get("pos") or tg) else False
+                )
+                for location in ls:
+                    a = area_of_loc(location)
+                    if a and a not in e["areas"] and len(e["areas"]) < MAX_AREAS:
+                        e["areas"].append(a)
+                if e["areas"]:
+                    e["area"] = e["areas"][0]
         starts[gid] = e
 
     # ---- write
     os.makedirs(OUT, exist_ok=True)
-    CATF = "local function cat(t, c) local n = #t for i = 1, #c do t[n + i] = c[i] end end\n"
     with open(os.path.join(OUT, "places.lua"), "w", encoding="utf-8") as w:
         w.write(HEADER + "local P = {}\n")
+
         def block(var, items, per=500):
             w.write("P.%s = {}\n" % var)
             ks = sorted(items)
             for i in range(0, len(ks), per):
                 w.write(";(function(T)\n")
-                for k in ks[i:i + per]: w.write("T[%s]=%s\n" % (lua_str(k), lua_val(items[k])))
+                for k in ks[i : i + per]:
+                    w.write("T[%s]=%s\n" % (lua_str(k), lua_val(items[k])))
                 w.write("end)(P.%s)\n" % var)
+
         block("regions", regions)
         block("areas", areas)
         block("space_area", space_area)
@@ -196,10 +250,24 @@ def main():
         ks = sorted(starts)
         for i in range(0, len(ks), 100):
             w.write(";(function(T)\n")
-            for k in ks[i:i + 100]:
+            for k in ks[i : i + 100]:
                 e = starts[k]
-                body = ",".join("%s=%s" % (f, lua_val(e[f])) for f in
-                                ("area", "areas", "giver", "space", "pos", "action", "hint", "any", "gates", "notes", "cat"))
+                body = ",".join(
+                    "%s=%s" % (f, lua_val(e[f]))
+                    for f in (
+                        "area",
+                        "areas",
+                        "giver",
+                        "space",
+                        "pos",
+                        "action",
+                        "hint",
+                        "any",
+                        "gates",
+                        "notes",
+                        "cat",
+                    )
+                )
                 w.write("T[%s]={%s}\n" % (lua_str(k), body))
             w.write("end)(S)\n")
         w.write("return S\n")
@@ -207,13 +275,15 @@ def main():
     # ---- report
     per_area = collections.Counter(e["area"] for e in starts.values() if e["area"])
     nowild = sum(1 for a in areas.values() if not a.get("wild"))
-    lines = ["places report [%s]" % LOC,
-             "areas: %d (%d named, %d region wilderness)" % (len(areas), nowild, len(areas) - nowild),
-             "regions: %d" % len(regions),
-             "exterior cells: %d (%d without region, filled from the nearest)" % (len(cell_area), no_region),
-             "interior spaces mapped: %d" % len(space_area),
-             "groups in starts.lua: %d" % len(starts),
-             "groups with area=false: %d" % sum(1 for e in starts.values() if not e["area"])]
+    lines = [
+        "places report [%s]" % LOC,
+        "areas: %d (%d named, %d region wilderness)" % (len(areas), nowild, len(areas) - nowild),
+        "regions: %d" % len(regions),
+        "exterior cells: %d (%d without region, filled from the nearest)" % (len(cell_area), no_region),
+        "interior spaces mapped: %d" % len(space_area),
+        "groups in starts.lua: %d" % len(starts),
+        "groups with area=false: %d" % sum(1 for e in starts.values() if not e["area"]),
+    ]
     for k, e in sorted(starts.items()):
         if not e["area"]:
             lines.append("   %s  giver=%s action=%s" % (k, e["giver"], e["action"]))
@@ -223,12 +293,21 @@ def main():
         lines.append("  %3d  %-34s %s" % (n, a, areas[a]["name"]))
     lines.append("")
     lines.append("interiors that fell back to the comma rule: %d" % len(comma))
-    for sp, a in comma: lines.append("   %s -> %s" % (sp, a))
+    for sp, a in comma:
+        lines.append("   %s -> %s" % (sp, a))
     os.makedirs(REPORTS, exist_ok=True)
     with open(os.path.join(REPORTS, "places_report.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
-    print("places: %d areas, %d regions, %d starts (%d without area), %d comma-rule interiors"
-          % (len(areas), len(regions), len(starts), sum(1 for e in starts.values() if not e["area"]), len(comma)))
+    print(
+        "places: %d areas, %d regions, %d starts (%d without area), %d comma-rule interiors"
+        % (
+            len(areas),
+            len(regions),
+            len(starts),
+            sum(1 for e in starts.values() if not e["area"]),
+            len(comma),
+        )
+    )
 
 
 if __name__ == "__main__":

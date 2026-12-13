@@ -28,14 +28,19 @@ SV.coverStrips = false -- global fallback switch (see settings: quest window cov
 local TEX = {}
 local function tex(path)
   local t = TEX[path]
-  if not t then t = ui.texture({ path = path }); TEX[path] = t end
+  if not t then
+    t = ui.texture({ path = path })
+    TEX[path] = t
+  end
   return t
 end
 
 local function cb(self, fn)
   return async:callback(function(...)
     local ok, err = pcall(fn, ...)
-    if not ok and self.log then self.log('scrollview callback error: ' .. tostring(err)) end
+    if not ok and self.log then
+      self.log('scrollview callback error: ' .. tostring(err))
+    end
   end)
 end
 
@@ -53,7 +58,9 @@ function SV.new(o)
   self.onHover = o.onHover
   self.timing = o.timing
   self.heights, self.tops, self.total = {}, {}, 0
-  self.build = function() return { props = {} } end
+  self.build = function()
+    return { props = {} }
+  end
   self.off, self.target = 0, 0
   self.first, self.last = 1, 0
   self.rows = {}
@@ -74,22 +81,35 @@ function SV.new(o)
   local function arrow(path, dir)
     return {
       type = ui.TYPE.Image,
-      props = { resource = tex(path), size = v2(BW - 4, AR - 2), position = v2(2, 2), color = util.color.rgb(1, 1, 1) },
+      props = {
+        resource = tex(path),
+        size = v2(BW - 4, AR - 2),
+        position = v2(2, 2),
+        color = util.color.rgb(1, 1, 1),
+      },
       events = {
         mousePress = cb(self, function(e)
-          if e.button ~= 1 then return end
+          if e.button ~= 1 then
+            return
+          end
           self:scrollBy(dir * self.step, true)
           self.repeatState = { dir = dir, t = 0, fired = false }
         end),
-        mouseRelease = cb(self, function() self.repeatState = nil end),
-        focusGain = cb(self, function() self.arrowTint(dir, true) end),
-        focusLoss = cb(self, function() self.arrowTint(dir, false) end),
+        mouseRelease = cb(self, function()
+          self.repeatState = nil
+        end),
+        focusGain = cb(self, function()
+          self.arrowTint(dir, true)
+        end),
+        focusLoss = cb(self, function()
+          self.arrowTint(dir, false)
+        end),
       },
     }
   end
   self.up = arrow('textures/omw_menu_scroll_up.dds', -1)
   self.down = arrow('textures/omw_menu_scroll_down.dds', 1)
-  local over, normal = self.colOver, util.color.rgb(1, 1, 1)
+  local normal = util.color.rgb(1, 1, 1)
   self.arrowTint = function(dir, on)
     local el = (dir < 0) and self.up or self.down
     el.props.color = on and util.color.rgb(1.0, 0.9, 0.7) or normal
@@ -97,31 +117,52 @@ function SV.new(o)
   end
   -- groove: native solid box, full column height
   self.grooveInner = { props = { size = v2(BW - 4, self.h - 4) } }
-  self.groove = { template = I.MWUI.templates.boxSolid, props = { position = v2(0, 0) }, content = ui.content({ self.grooveInner }) }
+  self.groove = {
+    template = I.MWUI.templates.boxSolid,
+    props = { position = v2(0, 0) },
+    content = ui.content({ self.grooveInner }),
+  }
   self.down.props.position = v2(2, self.h - AR)
   -- thumb: native thin box around a tan texture
-  self.thumbImg = { type = ui.TYPE.Image, props = { resource = tex('textures/omw_menu_scroll_center_v.dds'), tileV = true, tileH = false, size = v2(BW - 8, 16) } }
+  self.thumbImg = {
+    type = ui.TYPE.Image,
+    props = {
+      resource = tex('textures/omw_menu_scroll_center_v.dds'),
+      tileV = true,
+      tileH = false,
+      size = v2(BW - 8, 16),
+    },
+  }
   self.thumb = {
-    template = I.MWUI.templates.box, props = { position = v2(2, AR) },
+    template = I.MWUI.templates.box,
+    props = { position = v2(2, AR) },
     content = ui.content({ self.thumbImg }),
     events = {
       mousePress = cb(self, function(e)
-        if e.button ~= 1 then return end
+        if e.button ~= 1 then
+          return
+        end
         self.drag = { off = self.off, accum = 0 }
         input.getMouseMoveY() -- reset the delta baseline
         self.target = self.off
       end),
-      mouseRelease = cb(self, function() self.drag = nil end),
+      mouseRelease = cb(self, function()
+        self.drag = nil
+      end),
     },
   }
   self.track = {
     props = { position = v2(2, AR), size = v2(BW - 4, math.max(0, self.h - 2 * AR)) },
     events = {
       mousePress = cb(self, function(e)
-        if e.button ~= 1 then return end
+        if e.button ~= 1 then
+          return
+        end
         local t = Scroll.thumb(self.total, self.h, self.off, self.h - 2 * SV.ARROW, 18)
         local dir = Scroll.trackClick(e.offset.y, t.y, t.h)
-        if dir ~= 0 then self:scrollBy(dir * (self.h - self.step), true) end
+        if dir ~= 0 then
+          self:scrollBy(dir * (self.h - self.step), true)
+        end
       end),
     },
   }
@@ -133,8 +174,16 @@ function SV.new(o)
   local rootContent = { self.viewport }
   if SV.coverStrips then
     local strip = function(y)
-      return { type = ui.TYPE.Image, props = { resource = tex('white'), position = v2(0, y), size = v2(vw, self.buffer),
-                color = self.colors.cover or util.color.rgb(0.02, 0.02, 0.02), alpha = 1 } }
+      return {
+        type = ui.TYPE.Image,
+        props = {
+          resource = tex('white'),
+          position = v2(0, y),
+          size = v2(vw, self.buffer),
+          color = self.colors.cover or util.color.rgb(0.02, 0.02, 0.02),
+          alpha = 1,
+        },
+      }
     end
     self.coverTop, self.coverBottom = strip(-self.buffer), strip(self.h)
     rootContent[#rootContent + 1] = self.coverTop
@@ -145,23 +194,40 @@ function SV.new(o)
     props = { size = v2(self.w, self.h), position = v2(0, 0) },
     content = ui.content(rootContent),
     events = {
-      mouseMove = cb(self, function(e)
+      mouseMove = cb(self, function(_e)
         self:_setHover(true)
       end),
-      focusGain = cb(self, function() self:_setHover(true) end),
-      focusLoss = cb(self, function() self:_setHover(false) end),
-      mouseRelease = cb(self, function() self.drag = nil; self.repeatState = nil end),
+      focusGain = cb(self, function()
+        self:_setHover(true)
+      end),
+      focusLoss = cb(self, function()
+        self:_setHover(false)
+      end),
+      mouseRelease = cb(self, function()
+        self.drag = nil
+        self.repeatState = nil
+      end),
     },
   }
   -- The scroll view is embedded in a host element (the window); it only asks the host to update.
-  self.element = { update = function() local h = self.host; if h then h:update() end end, destroy = function() end }
+  self.element = {
+    update = function()
+      local h = self.host
+      if h then
+        h:update()
+      end
+    end,
+    destroy = function() end,
+  }
   return self
 end
 
 function SV:_setHover(v)
   if self.hovered ~= v then
     self.hovered = v
-    if self.onHover then self.onHover(self, v) end
+    if self.onHover then
+      self.onHover(self, v)
+    end
   end
 end
 
@@ -170,14 +236,19 @@ end
 function SV:_dragBy(dyPixels)
   local track = self.h - 2 * SV.ARROW
   local t = Scroll.thumb(self.total, self.h, self.drag.off, track, 18)
-  if t.travel <= 0 then return end
+  if t.travel <= 0 then
+    return
+  end
   self.drag.accum = (self.drag.accum or 0) + dyPixels / (self.pxScale or 1)
-  local off = Scroll.clampOffset(self.drag.off + self.drag.accum * (self.total - self.h) / t.travel, self.total, self.h)
+  local off =
+    Scroll.clampOffset(self.drag.off + self.drag.accum * (self.total - self.h) / t.travel, self.total, self.h)
   self.target = off
   self:_apply(off)
 end
 
-function SV:needsBar() return Scroll.needsBar(self.total, self.h, self.slack) end
+function SV:needsBar()
+  return Scroll.needsBar(self.total, self.h, self.slack)
+end
 
 function SV:_updateBar()
   local need = self:needsBar()
@@ -217,10 +288,14 @@ function SV:_apply(off)
   self.off = off
   self.content.props.position = v2(0, -math.floor(off + 0.5))
   local f, l = Scroll.visibleRange(self.tops, self.heights, off, self.h, self.buffer)
-  if f ~= oldF or l ~= oldL then self:_rebuildRows() end
+  if f ~= oldF or l ~= oldL then
+    self:_rebuildRows()
+  end
   self:_updateBar()
   self.element:update()
-  if self.timing then self.timing('scroll', (core.getRealTime() - t0) * 1000) end
+  if self.timing then
+    self.timing('scroll', (core.getRealTime() - t0) * 1000)
+  end
 end
 
 --- Replace the content. `heights` is an array of block heights; `build(i, width)` returns the block layout.
@@ -237,7 +312,9 @@ function SV:setItems(heights, build, keepOffset)
   self:_rebuildRows()
   self:_updateBar()
   self.element:update()
-  if self.timing then self.timing('setItems(' .. #heights .. ')', (core.getRealTime() - t0) * 1000) end
+  if self.timing then
+    self.timing('setItems(' .. #heights .. ')', (core.getRealTime() - t0) * 1000)
+  end
 end
 
 function SV:setSize(w, h)
@@ -260,25 +337,42 @@ function SV:setSize(w, h)
   self.target = self.off
 end
 
-function SV:setPosition(x, y) self.root.props.position = v2(x, y) end
-function SV:setVisible(v) self.root.props.visible = v end
+function SV:setPosition(x, y)
+  self.root.props.position = v2(x, y)
+end
+function SV:setVisible(v)
+  self.root.props.visible = v
+end
 
 --- Rebuild rows (e.g. after widths changed) keeping the offset.
-function SV:rebuild() self.rows = {}; self:_rebuildRows(); self:_updateBar(); self.element:update() end
+function SV:rebuild()
+  self.rows = {}
+  self:_rebuildRows()
+  self:_updateBar()
+  self.element:update()
+end
 
-function SV:update() self.element:update() end
-function SV:rowLayout(i) return self.rows[i] end
+function SV:update()
+  self.element:update()
+end
+function SV:rowLayout(i)
+  return self.rows[i]
+end
 
 --- Scroll by `px`. immediate = jump (still redrawn once); otherwise the wheel/animation path.
 function SV:scrollBy(px, animate)
   local t = Scroll.clampOffset(self.target + px, self.total, self.h)
   self.target = t
-  if not animate then self:_apply(t) end
+  if not animate then
+    self:_apply(t)
+  end
 end
 
 function SV:scrollTo(off, animate)
   self.target = Scroll.clampOffset(off, self.total, self.h)
-  if not animate then self:_apply(self.target) end
+  if not animate then
+    self:_apply(self.target)
+  end
 end
 
 --- Wheel notches: positive = up.
@@ -286,27 +380,40 @@ function SV:wheel(ticks)
   self.target = Scroll.wheelTarget(self.target, ticks, self.step, self.total, self.h)
 end
 
-function SV:page(dir) self:scrollBy(dir * math.max(self.step, self.h - self.step), true) end
-function SV:home() self:scrollTo(0, true) end
-function SV:finish() self:scrollTo(self.total, true) end
+function SV:page(dir)
+  self:scrollBy(dir * math.max(self.step, self.h - self.step), true)
+end
+function SV:home()
+  self:scrollTo(0, true)
+end
+function SV:finish()
+  self:scrollTo(self.total, true)
+end
 
 --- Make block i visible with minimal movement.
 function SV:ensureVisible(i, margin, animate)
-  if not self.tops[i] then return end
+  if not self.tops[i] then
+    return
+  end
   local off = Scroll.ensureVisible(self.target, self.h, self.tops[i], self.heights[i], margin or 0)
-  if off ~= self.target then self:scrollTo(off, animate) end
+  if off ~= self.target then
+    self:scrollTo(off, animate)
+  end
 end
 
 --- Per-frame: animation, arrow auto-repeat, drag safety, gamepad stick. Runs while the game is paused (onFrame).
 function SV:onFrame(dt)
   local pressed = input.isMouseButtonPressed(1)
-  if not pressed then self.drag, self.repeatState = nil, nil end
+  if not pressed then
+    self.drag, self.repeatState = nil, nil
+  end
   local r = self.repeatState
   if r then
     r.t = r.t + dt
     local delay = r.fired and 0.05 or 0.35
     if r.t >= delay then
-      r.t = 0; r.fired = true
+      r.t = 0
+      r.fired = true
       self.target = Scroll.clampOffset(self.target + r.dir * self.step * 0.5, self.total, self.h)
     end
   end
@@ -318,16 +425,22 @@ function SV:onFrame(dt)
   end
   if self.drag then
     local dy = input.getMouseMoveY()
-    if dy ~= 0 then self:_dragBy(dy) end
+    if dy ~= 0 then
+      self:_dragBy(dy)
+    end
   end
   if self.off ~= self.target and not self.drag then
     local nxt = Scroll.animate(self.off, self.target, dt, self.tau)
-    if nxt ~= self.off then self:_apply(nxt) end
+    if nxt ~= self.off then
+      self:_apply(nxt)
+    end
   end
 end
 
 function SV:destroy()
-  if self.element then self.element:destroy() end
+  if self.element then
+    self.element:destroy()
+  end
   self.element = nil
 end
 

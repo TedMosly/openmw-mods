@@ -10,7 +10,9 @@ end
 -- The first dot is placed `startOffset` along the path. At most `maxDots` dots are returned.
 function M.resample(points, spacing, maxDots, startOffset)
   local out = {}
-  if not points or #points < 2 then return out end
+  if not points or #points < 2 then
+    return out
+  end
   spacing = spacing or 150
   maxDots = maxDots or 30
   local want = startOffset or spacing
@@ -21,7 +23,9 @@ function M.resample(points, spacing, maxDots, startOffset)
     while seg > 0 and walked + seg >= want do
       local t = (want - walked) / seg
       out[#out + 1] = { x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, z = a.z + (b.z - a.z) * t }
-      if #out >= maxDots then return out end
+      if #out >= maxDots then
+        return out
+      end
       want = want + spacing
     end
     walked = walked + seg

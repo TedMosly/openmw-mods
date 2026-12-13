@@ -1,0 +1,41 @@
+[tools]
+prek = "0.6.1"
+committed = "1.1.12"
+ruff = "0.17.7"
+ty = "1.4.0"
+stylua = "2.6.0"
+lua-language-server = "3.19.2"
+"aqua:Kampfkarren/selene" = "0.33.0"
+shellcheck = "0.12.0"
+jactionlint = "2.7.1"
+uv = "0.13.15"
+python = "3.15.3"
+
+[tasks.deps]
+description = "Install locked Python dependencies for type checking"
+run = 'uv sync --locked --python "$(mise which python)"'
+
+[tasks.setup]
+description = "Prepare check dependencies and install the Git hooks"
+depends = ["deps"]
+run = "prek install --hook-command 'mise exec -- prek'"
+
+[tasks.lint]
+description = "Run static checks on all tracked files"
+run = ["prek run --all-files --stage pre-push", "mise run lua-check"]
+
+[tasks.lua-check]
+description = "Check Wayfinder runtime modules with LuaLS"
+run = 'lua-language-server --check="$PWD/wayfinder/mod" --configpath="$PWD/tools/luarc.json" --checklevel=Warning --logpath="$PWD/wayfinder/build/luals"'
+
+[tasks.prune]
+description = "Remove resolved Ruff findings from the baseline"
+run = "python3 tools/ruff_gate.py --prune"
+
+[tasks.test]
+description = "Run the Python and Lua suites and verify generated data"
+run = "./tools/check.sh"
+
+[tasks.check]
+description = "Run static checks, tests and the release smoke build manually"
+run = ["mise run lint", "./tools/check.sh", "./tools/prepare-release.sh wayfinder-v0.0.0 --smoke"]

@@ -1,6 +1,7 @@
 """Prepare the player guides for a release archive without bundling the media."""
-from pathlib import Path
+
 import sys
+from pathlib import Path
 
 
 def prepare(folder, version, edition):
@@ -12,6 +13,7 @@ def prepare(folder, version, edition):
         path = folder / name
         guide = path.read_text(encoding="utf-8")
         guide = guide.replace("(../LICENSE)", "(LICENSE.txt)")
+        guide = guide.replace("(mod/LEGGIMI_IT.md)", "(LEGGIMI_IT.md)")
         guide = guide.replace("(docs/media/", "(" + images)
         guide = guide.replace('src="docs/media/', 'src="' + images)
         guide = guide.replace("(docs/", "(" + docs)

@@ -3,7 +3,12 @@ local State = require('scripts.wayfinder.logic.state')
 local data = H.data()
 
 local auto = true
-local st = State.new({ data = data, autoSwitch = function() return auto end })
+local st = State.new({
+  data = data,
+  autoSwitch = function()
+    return auto
+  end,
+})
 
 -- nothing started
 st:resync({})
@@ -31,7 +36,9 @@ local act = st:activeGroups()
 H.eq(#act, 3, 'three active (hidden excluded, unknown included)')
 H.eq(st.selected, 'ms_fargothring', 'selection sticks')
 local names = {}
-for _, g in ipairs(act) do names[g.id] = g.name end
+for _, g in ipairs(act) do
+  names[g.id] = g.name
+end
 H.eq(names.some_mod_quest, 'Some mod quest', 'unknown group humanized')
 H.eq(names.hidden_thing, nil, 'hidden not listed')
 H.eq(names.notstarted, nil, 'unstarted not listed')
@@ -102,7 +109,10 @@ H.eq(st2:group('some_mod_quest').hidden, true, 'hidden restored')
 -- journal-order seeding: ids seeded oldest->newest
 local st3 = State.new({ data = data })
 st3:seed({ 'a1_1_findspymaster', 'ms_fargothring' })
-st3:resync({ ms_fargothring = { stage = 10, started = true }, a1_1_findspymaster = { stage = 5, started = true } })
+st3:resync({
+  ms_fargothring = { stage = 10, started = true },
+  a1_1_findspymaster = { stage = 5, started = true },
+})
 H.eq(st3:activeGroups()[1].id, 'ms_fargothring', 'seeded recency')
 
 -- works without any data module

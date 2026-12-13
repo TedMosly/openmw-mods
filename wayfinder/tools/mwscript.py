@@ -15,20 +15,41 @@ Cond = dict(k=kind, name=..., ref=..., op=..., val=..., fn=...)
     kind: journal (name = quest id lower), item, dead, ondeath, onactivate, onpcequip, pccell, cellchanged,
           distance, aipackagedone, aipackage, timer, buttons, var (generic variable / unknown function)
 """
+
+import sys
+
+if sys.version_info >= (3, 12):
+    from typing import override
+else:
+    from typing_extensions import override
+
 import re
 
 NUM = re.compile(r"^[+-]?\d+(\.\d+)?$")
-LINE_RE = re.compile(r'^\s*(?:(?P<ref>"[^"]*"|[^\s,"<>=!()]+?)\s*->\s*)?(?P<cmd>[A-Za-z_][\w]*)(?P<rest>.*)$', re.S)
+LINE_RE = re.compile(
+    r'^\s*(?:(?P<ref>"[^"]*"|[^\s,"<>=!()]+?)\s*->\s*)?(?P<cmd>[A-Za-z_][\w]*)(?P<rest>.*)$', re.DOTALL
+)
 TOK_RE = re.compile(r'"[^"]*"|[^\s,"]+')
-OP_RE = re.compile(r'(==|!=|>=|<=|>|<|=)')
+OP_RE = re.compile(r"(==|!=|>=|<=|>|<|=)")
 NEG = {"==": "!=", "!=": "==", ">=": "<", "<": ">=", ">": "<=", "<=": ">"}
 
 FUNC_KIND = {
-    "getjournalindex": "journal", "getitemcount": "item", "getdeadcount": "dead", "ondeath": "ondeath",
-    "onactivate": "onactivate", "onpcequip": "onpcequip", "getpccell": "pccell", "cellchanged": "cellchanged",
-    "getdistance": "distance", "getaipackagedone": "aipackagedone", "getcurrentaipackage": "aipackage",
-    "getsecondspassed": "timer", "getbuttonpressed": "buttons", "gethourspassed": "timer",
-    "getdayspassed": "timer", "getdaypassed": "timer",
+    "getjournalindex": "journal",
+    "getitemcount": "item",
+    "getdeadcount": "dead",
+    "ondeath": "ondeath",
+    "onactivate": "onactivate",
+    "onpcequip": "onpcequip",
+    "getpccell": "pccell",
+    "cellchanged": "cellchanged",
+    "getdistance": "distance",
+    "getaipackagedone": "aipackagedone",
+    "getcurrentaipackage": "aipackage",
+    "getsecondspassed": "timer",
+    "getbuttonpressed": "buttons",
+    "gethourspassed": "timer",
+    "getdayspassed": "timer",
+    "getdaypassed": "timer",
 }
 
 
@@ -56,11 +77,12 @@ def _unq(s):
 
 
 class Event:
-    __slots__ = ("cmd", "ref", "args", "guards", "line")
+    __slots__ = ("args", "cmd", "guards", "line", "ref")
 
     def __init__(self, cmd, ref, args, guards, line):
         self.cmd, self.ref, self.args, self.guards, self.line = cmd, ref, args, guards, line
 
+    @override
     def __repr__(self):
         return "Event(%s,%s,%s,%d guards)" % (self.cmd, self.ref, self.args, len(self.guards))
 
@@ -71,7 +93,7 @@ class Script:
         self.aliases = {}
         self.assigns = {}
         self.commands = set()
-        self.var_assign_guarded = {}   # var -> True when set to 1 inside a guarded block (DoOnce flag candidates)
+        self.var_assign_guarded = {}  # var -> True when set to 1 inside a guarded block (DoOnce flag candidates)
 
     def journal_events(self):
         return [e for e in self.events if e.cmd == "journal"]
@@ -89,7 +111,7 @@ def parse_cond(text, script=None):
         ch = t[i]
         if ch == '"':
             inq = not inq
-        elif not inq and ch == "-" and t[i + 1:i + 2] == ">":
+        elif not inq and ch == "-" and t[i + 1 : i + 2] == ">":
             i += 2
             continue
         elif not inq:
@@ -98,13 +120,13 @@ def parse_cond(text, script=None):
                 op, pos = m.group(1), i
                 break
         i += 1
-    if op:
-        lhs, rhs = t[:pos].strip(), t[pos + len(op):].strip()
+    if op is not None:
+        lhs, rhs = t[:pos].strip(), t[pos + len(op) :].strip()
         if op == "=":
             op = "=="
         # operator-length fix for two-char ops
-        if t[pos:pos + 2] in ("==", "!=", ">=", "<="):
-            rhs = t[pos + 2:].strip()
+        if t[pos : pos + 2] in ("==", "!=", ">=", "<="):
+            rhs = t[pos + 2 :].strip()
     else:
         lhs, rhs, op = t, "0", "!="
     rhs = rhs.strip().strip("() \t").strip('"')
@@ -116,7 +138,15 @@ def parse_cond(text, script=None):
     lhs = lhs.rstrip(")").strip() if lhs.count(")") > lhs.count("(") else lhs
     m = LINE_RE.match(lhs)
     if not m:
-        return {"k": "var", "name": lhs.lower(), "fn": lhs.lower(), "ref": None, "args": [], "op": op, "val": rhs}
+        return {
+            "k": "var",
+            "name": lhs.lower(),
+            "fn": lhs.lower(),
+            "ref": None,
+            "args": [],
+            "op": op,
+            "val": rhs,
+        }
     ref = _unq(m.group("ref"))
     fn = m.group("cmd").lower()
     args = tokens(m.group("rest"))
@@ -129,16 +159,12 @@ def parse_cond(text, script=None):
             c.update(k="var", name=fn)
         return c
     c["k"] = k
-    if k == "journal":
-        c["name"] = c["args"][0] if c["args"] else None
-    elif k == "item":
+    if k == "journal" or k == "item":
         c["name"] = c["args"][0] if c["args"] else None
     elif k == "dead":
         c["name"] = c["args"][0] if c["args"] else ref
-    elif k == "pccell":
+    elif k == "pccell" or k == "distance":
         c["name"] = c["args"][0] if c["args"] else None
-    elif k == "distance":
-        c["name"] = (c["args"][0] if c["args"] else None)
     else:
         c["name"] = ref or (c["args"][0] if c["args"] else None)
     return c
@@ -202,7 +228,7 @@ def parse_script(text):
                 stack.pop()
             continue
         if cmd == "set":
-            mm = re.match(r"^\s*([\w\.\"]+)\s+to\s+(.*)$", rest.strip(), re.I | re.S)
+            mm = re.match(r"^\s*([\w\.\"]+)\s+to\s+(.*)$", rest.strip(), re.IGNORECASE | re.DOTALL)
             if mm:
                 var = mm.group(1).strip('"').lower()
                 expr = mm.group(2).strip()

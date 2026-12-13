@@ -30,12 +30,22 @@ jobs:
           if git diff --quiet HEAD^1 HEAD -- . ':(exclude,top,glob)*.md' ':(exclude).github/ISSUE_TEMPLATE/**'; then
             echo "docs=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Install the pinned mise toolchain
+        run: ./tools/ci-mise.sh
+      - name: Check the locked toolchain and lint all files
+        run: |
+          mise run deps
+          mise run lint
+      - name: Check the PR head commit
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: git log -1 --format=%B HEAD^2 | mise exec -- committed --commit-file -
       - name: Install LuaJIT
         if: steps.scope.outputs.docs != 'true'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq luajit
       - name: Validate scripts, translations, generated data and test suites
         if: steps.scope.outputs.docs != 'true'
-        run: ./tools/check.sh
+        run: mise run test
       - name: Build and verify the player archive
         if: steps.scope.outputs.docs != 'true'
-        run: ./tools/prepare-release.sh wayfinder-v0.0.0 --smoke
+        run: mise exec -- ./tools/prepare-release.sh wayfinder-v0.0.0 --smoke

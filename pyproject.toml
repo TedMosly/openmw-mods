@@ -1,0 +1,24 @@
+[project]
+name = "openmw-mods"
+version = "0.0.0"
+requires-python = ">=3.10"
+
+[dependency-groups]
+dev = ["pillow", "python-xlib", "pyyaml", "types-pyyaml", "typing-extensions"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 110
+
+[tool.ruff.lint]
+select = ["ALL"]
+# Pick one convention for mutually exclusive rules and leave commas to the formatter.
+ignore = ["D203", "D213", "COM812"]
+
+[tool.ty.environment]
+python = ".venv"
+python-version = "3.10"
+extra-paths = ["wayfinder", "wayfinder/tools"]
+
+[tool.ty.rules]
+all = "error"

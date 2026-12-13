@@ -20,12 +20,23 @@ local function remember(actor)
 end
 
 local function describe(actor, id)
-  if not actor:isValid() or actor.recordId ~= id then return end
+  if not actor:isValid() or actor.recordId ~= id then
+    return
+  end
   local cell, p = actor.cell, actor.position
-  if not cell or not p then return end
+  if not cell or not p then
+    return
+  end
   return {
-    id = id, found = true, isExterior = cell.isExterior, name = cell.name or '',
-    x = p.x, y = p.y, z = p.z, disabled = not actor.enabled, dead = types.Actor.isDead(actor),
+    id = id,
+    found = true,
+    isExterior = cell.isExterior,
+    name = cell.name or '',
+    x = p.x,
+    y = p.y,
+    z = p.z,
+    disabled = not actor.enabled,
+    dead = types.Actor.isDead(actor),
   }
 end
 
@@ -34,29 +45,39 @@ local function find(id, places)
   local function consider(actor)
     local ok, result = pcall(describe, actor, id)
     if ok and result then
-      if not result.disabled and not result.dead then return result end
+      if not result.disabled and not result.dead then
+        return result
+      end
       fallback = fallback or result
     end
   end
   for _, actor in ipairs(world.activeActors) do
     if actor.recordId == id then
       local result = consider(actor)
-      if result then return result end
+      if result then
+        return result
+      end
     end
   end
   for i = 1, #recent do
     local entry = recent[(cursor - i - 1) % #recent + 1]
     if entry.id == id then
       local result = consider(entry.actor)
-      if result then return result end
+      if result then
+        return result
+      end
     end
   end
   for _, name in ipairs(places[id] or {}) do
-    local ok, actors = pcall(function() return world.getCellByName(name):getAll(types.NPC) end)
+    local ok, actors = pcall(function()
+      return world.getCellByName(name):getAll(types.NPC)
+    end)
     if ok then
       for _, actor in ipairs(actors) do
         local result = consider(actor)
-        if result then return result end
+        if result then
+          return result
+        end
       end
     end
   end
@@ -67,7 +88,9 @@ return {
   engineHandlers = { onActorActive = remember },
   eventHandlers = {
     WayfinderFindActor = function(req)
-      if type(req) ~= 'table' or type(req.id) ~= 'string' or req.player ~= world.players[1] then return end
+      if type(req) ~= 'table' or type(req.id) ~= 'string' or req.player ~= world.players[1] then
+        return
+      end
       local id = req.id:lower()
       local ok, result = pcall(find, id, placesByLocale[req.locale] or placesByLocale[locales.default])
       req.player:sendEvent('WayfinderActorFound', ok and result or { id = id, found = false })

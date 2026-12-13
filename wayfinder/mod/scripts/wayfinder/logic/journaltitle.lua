@@ -6,7 +6,9 @@ local M = {}
 function M.resolve(records, id, locale)
   local record = records[id]
   local title = record and record.questName
-  if locale ~= 'ru' or not title then return title end
+  if locale ~= 'ru' or not title then
+    return title
+  end
   local label
   if id == 'tr_m4_tj_heartthief' and title == 'The Heart Thief of Tur Julan' then
     label = 'Похититель сердец из Тур Джулана'
@@ -17,7 +19,9 @@ function M.resolve(records, id, locale)
   end
   -- A Russian base game may still have an English mainland installed.
   local probe = records.tr_m3_oe_breadcrumbtrailjournal
-  if probe and U.hasCyrillic(probe.questName or '') then return label end
+  if probe and U.hasCyrillic(probe.questName or '') then
+    return label
+  end
   return title
 end
 

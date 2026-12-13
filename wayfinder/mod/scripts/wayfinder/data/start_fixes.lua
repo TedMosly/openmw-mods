@@ -10,13 +10,19 @@
 -- Journal CO_Choice 50 + ColonySide 2 (Carnius). Read from the INFO conditions of Bloodmoon.esm.
 local afterChoice = { { id = 'co_choice', op = '>=', value = 40 } }
 local falco = { gates = afterChoice, excludedBy = { { id = 'co_choice', op = '==', value = 50 } } }
-local carnius = { gates = { { id = 'co_choice', op = '>=', value = 50 } },
-                  excludedBy = { { id = 'co_choice', op = '==', value = 40 } } }
+local carnius = {
+  gates = { { id = 'co_choice', op = '>=', value = 50 } },
+  excludedBy = { { id = 'co_choice', op = '==', value = 40 } },
+}
 local either = { gates = afterChoice }
-local function g(name, op, value) return { requireGlobals = { { global = name, op = op, value = value } } } end
+local function g(name, op, value)
+  return { requireGlobals = { { global = name, op = op, value = value } } }
+end
 local function with(t, name, op, value)
   local out = {}
-  for k, v in pairs(t) do out[k] = v end
+  for k, v in pairs(t) do
+    out[k] = v
+  end
   out.requireGlobals = { { global = name, op = op, value = value } }
   return out
 end
@@ -34,9 +40,18 @@ return {
   -- Raven Rock colony stages
   co_2 = g('colonystate', '==', 2),
   -- either side, after the choice
-  co_4 = either, co_5 = either, co_7 = either, co_10 = either, co_11 = either,
+  co_4 = either,
+  co_5 = either,
+  co_7 = either,
+  co_10 = either,
+  co_11 = either,
   -- Falco Galenus only (ColonySide == 1)
-  co_6 = falco, co_9 = falco, co_12 = falco, co_13 = with(falco, 'colonystate', '==', 21),
+  co_6 = falco,
+  co_9 = falco,
+  co_12 = falco,
+  co_13 = with(falco, 'colonystate', '==', 21),
   -- Carnius Magius only (ColonySide == 2)
-  co_6a = carnius, co_12a = carnius, co_13a = carnius,
+  co_6a = carnius,
+  co_12a = carnius,
+  co_13a = carnius,
 }

@@ -3,16 +3,22 @@
 local M = {}
 
 local function plainReplace(s, from, to)
-  if not s or not from or from == '' or not to or to == '' or from == to then return s end
+  if not s or not from or from == '' or not to or to == '' or from == to then
+    return s
+  end
   local out, pos = {}, 1
   while true do
     local i, j = s:find(from, pos, true)
-    if not i then break end
+    if not i then
+      break
+    end
     out[#out + 1] = s:sub(pos, i - 1)
     out[#out + 1] = to
     pos = j + 1
   end
-  if pos == 1 then return s end
+  if pos == 1 then
+    return s
+  end
   out[#out + 1] = s:sub(pos)
   return table.concat(out)
 end
@@ -21,8 +27,14 @@ M.plainReplace = plainReplace
 --- opts = { tr = data/it/tr.lua table, enNames = english names table, liveName = function(id) -> string|nil,
 ---          liveTopic = function(infoId, expectedTopic) -> string|nil }
 function M.new(opts)
-  local self = { tr = opts.tr or {}, enNames = opts.enNames or {}, liveName = opts.liveName, liveTopic = opts.liveTopic,
-    liveTitle = opts.liveTitle, extra = opts.extra or {} }
+  local self = {
+    tr = opts.tr or {},
+    enNames = opts.enNames or {},
+    liveName = opts.liveName,
+    liveTopic = opts.liveTopic,
+    liveTitle = opts.liveTitle,
+    extra = opts.extra or {},
+  }
   local T = self.tr
   local hints, quests, reqs, regions, topicInfo =
     T.hints or {}, T.quests or {}, T.requires or {}, T.regions or {}, T.topicInfo or {}
@@ -34,13 +46,17 @@ function M.new(opts)
   local startHints = X.startHints or {}
   local nameMemo = {}
   local function live(id)
-    if type(id) ~= 'string' then return nil end
+    if type(id) ~= 'string' then
+      return nil
+    end
     local v = nameMemo[id]
     if v == nil then
       v = false
       if self.liveName then
         local ok, n = pcall(self.liveName, id)
-        if ok and type(n) == 'string' and n ~= '' then v = n end
+        if ok and type(n) == 'string' and n ~= '' then
+          v = n
+        end
       end
       nameMemo[id] = v
     end
@@ -49,7 +65,9 @@ function M.new(opts)
 
   local topicMemo = {}
   local function topicFromInfo(infoId, expected)
-    if not infoId or not self.liveTopic then return nil end
+    if not infoId or not self.liveTopic then
+      return nil
+    end
     local key = infoId .. '|' .. (expected or '')
     local v = topicMemo[key]
     if v == nil then
@@ -63,9 +81,13 @@ function M.new(opts)
   --- Replace an English record name in text with the installed game's name for that record.
   local function swapName(text, id)
     local en = self.enNames[id]
-    if type(en) ~= 'string' or en == '' then return text end
+    if type(en) ~= 'string' or en == '' then
+      return text
+    end
     local lv = live(id)
-    if lv and lv ~= en then return plainReplace(text, en, lv) end
+    if lv and lv ~= en then
+      return plainReplace(text, en, lv)
+    end
     return text
   end
 
@@ -78,51 +100,78 @@ function M.new(opts)
         text = plainReplace(text, "'" .. primaryTopic .. "'", "'" .. lv .. "'")
       end
     end
-    return (text:gsub('"([^"]+)"', function(q)
-      local info = topicInfo[q:lower()]
-      local lv = info and topicFromInfo(info, q)
-      if lv and lv ~= q then return '"' .. lv .. '"' end
-      return nil
-    end))
+    return (
+      text:gsub('"([^"]+)"', function(q)
+        local info = topicInfo[q:lower()]
+        local lv = info and topicFromInfo(info, q)
+        if lv and lv ~= q then
+          return '"' .. lv .. '"'
+        end
+        return nil
+      end)
+    )
   end
 
   local function ids(list)
-    if type(list) ~= 'table' then return {} end
+    if type(list) ~= 'table' then
+      return {}
+    end
     return list
   end
 
   --- Translate one objective (or starts.lua entry) in place.
   local function objective(o)
-    if type(o) ~= 'table' then return end
+    if type(o) ~= 'table' then
+      return
+    end
     if type(o.hint) == 'string' and o.hint ~= '' then
       local h = extraHints[o.hint] or hints[o.hint] or o.hint
       -- topics first (exact names from the game's dialogue), then record names
       local info = type(o.src) == 'string' and o.src:match('^info:(.+)$') or nil
       h = swapQuotedTopics(h, type(o.topic) == 'string' and o.topic or nil, info)
-      for _, id in ipairs(ids(o.targets)) do h = swapName(h, id) end
-      if type(o.giver) == 'string' then h = swapName(h, o.giver) end
+      for _, id in ipairs(ids(o.targets)) do
+        h = swapName(h, id)
+      end
+      if type(o.giver) == 'string' then
+        h = swapName(h, o.giver)
+      end
       for _, r in ipairs(ids(o.requires)) do
         if type(r) == 'table' then
-          if type(r.id) == 'string' then h = swapName(h, r.id) end
-          for _, iid in ipairs(ids(r.ids)) do h = swapName(h, iid) end
+          if type(r.id) == 'string' then
+            h = swapName(h, r.id)
+          end
+          for _, iid in ipairs(ids(r.ids)) do
+            h = swapName(h, iid)
+          end
         end
       end
       o.hint = h
     end
     for _, r in ipairs(ids(o.requires)) do
-      if type(r) == 'table' and type(r.text) == 'string' then r.text = reqs[r.text] or r.text end
+      if type(r) == 'table' and type(r.text) == 'string' then
+        r.text = reqs[r.text] or r.text
+      end
     end
     if type(o.notes) == 'table' then
-      for i, n in ipairs(o.notes) do if type(n) == 'string' then o.notes[i] = reqs[n] or n end end
+      for i, n in ipairs(o.notes) do
+        if type(n) == 'string' then
+          o.notes[i] = reqs[n] or n
+        end
+      end
     end
   end
 
   local function stageTable(st)
-    if type(st) ~= 'table' then return end
-    for _, o in ipairs(ids(st.objectives)) do objective(o) end
+    if type(st) ~= 'table' then
+      return
+    end
+    for _, o in ipairs(ids(st.objectives)) do
+      objective(o)
+    end
   end
 
   --- Data.translate hook: (moduleName, module table) -> nil, translates in place.
+  -- selene: allow(high_cyclomatic_complexity)
   function self.translate(name, mod)
     if name == 'quests_index' then
       for _, g in pairs(mod.groups or {}) do
@@ -132,14 +181,18 @@ function M.new(opts)
           -- the installed game's own (translated) journal title wins, so every place shows the same name
           if self.liveTitle and not g.hidden and type(g.ids) == 'table' and g.ids[1] then
             local ok, t = pcall(self.liveTitle, g.ids[1])
-            if ok and type(t) == 'string' and t:find('%S') and t ~= g.name_en then g.name = t end
+            if ok and type(t) == 'string' and t:find('%S') and t ~= g.name_en then
+              g.name = t
+            end
           end
         end
       end
     elseif name:match('^quests%.') then
       for qid, Q in pairs(mod) do
         if type(Q) == 'table' then
-          for _, st in pairs(Q.stages or {}) do stageTable(st) end
+          for _, st in pairs(Q.stages or {}) do
+            stageTable(st)
+          end
           stageTable(Q.start)
           -- Insert already translated objectives after translating the originals.
           local ex = extraSteps[qid]
@@ -149,21 +202,29 @@ function M.new(opts)
               if st and type(st.objectives) == 'table' then
                 for k = #list, 1, -1 do
                   local o = {}
-                  for kk, vv in pairs(list[k]) do o[kk] = vv end
+                  for kk, vv in pairs(list[k]) do
+                    o[kk] = vv
+                  end
                   table.insert(st.objectives, 1, o)
                 end
               end
             end
           end
           local first = Q.start and Q.start.objectives and Q.start.objectives[1]
-          if first and startHints[qid] then first.hint = startHints[qid] end
+          if first and startHints[qid] then
+            first.hint = startHints[qid]
+          end
         end
       end
     elseif name == 'starts' then
       for qid, s in pairs(mod) do
         objective(s)
-        if startHints[qid] and type(s) == 'table' then s.hint = startHints[qid] end
-        if X.startGivers and X.startGivers[qid] and type(s) == 'table' then s.giver = X.startGivers[qid] end
+        if startHints[qid] and type(s) == 'table' then
+          s.hint = startHints[qid]
+        end
+        if X.startGivers and X.startGivers[qid] and type(s) == 'table' then
+          s.giver = X.startGivers[qid]
+        end
         local note = startNotes[qid]
         if note and type(s) == 'table' then
           s.notes = s.notes or {}
@@ -172,7 +233,9 @@ function M.new(opts)
       end
     elseif name == 'places' then
       for _, r in pairs(mod.regions or {}) do
-        if type(r) == 'table' and type(r.name) == 'string' then r.name = regions[r.name] or r.name end
+        if type(r) == 'table' and type(r.name) == 'string' then
+          r.name = regions[r.name] or r.name
+        end
       end
     end
   end

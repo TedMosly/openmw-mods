@@ -20,11 +20,30 @@ if ok then
     local k = C.classify(gid)
     H.ok(C.RANK[k], 'valid category for ' .. gid)
     H.eq(C.classify(gid, g.name), k, 'name is ignored: ' .. gid)
-    if golden[gid] then H.eq(k, golden[gid], 'same category as the English build: ' .. gid); n = n + 1 end
-    if not g.hidden then counts[k] = (counts[k] or 0) + 1 end
+    if golden[gid] then
+      H.eq(k, golden[gid], 'same category as the English build: ' .. gid)
+      n = n + 1
+    end
+    if not g.hidden then
+      counts[k] = (counts[k] or 0) + 1
+    end
   end
   H.ok(n >= 580, 'golden covers the data (' .. n .. ' groups)')
-  for _, k in ipairs({ 'main', 'tribunal', 'bloodmoon', 'houses', 'fighters', 'mages', 'thieves', 'temple', 'cult', 'legion', 'moragtong', 'daedric', 'vampire' }) do
+  for _, k in ipairs({
+    'main',
+    'tribunal',
+    'bloodmoon',
+    'houses',
+    'fighters',
+    'mages',
+    'thieves',
+    'temple',
+    'cult',
+    'legion',
+    'moragtong',
+    'daedric',
+    'vampire',
+  }) do
     H.ok((counts[k] or 0) > 0, 'category populated: ' .. k)
   end
 end
