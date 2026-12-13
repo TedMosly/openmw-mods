@@ -36,8 +36,8 @@ See [Wayfinder development](wayfinder/docs/DEVELOPMENT.md) for rebuilding data a
 1. Start with [en.yaml](wayfinder/mod/l10n/Wayfinder/en.yaml). Edit or add a file alongside it
    using the locale code. Keep the keys, double quotes and placeholders such as `{count}`.
 2. Run `python3 wayfinder/assets/gen_strings.py` and include the generated Lua strings.
-3. For a new UI language, register the table in `wayfinder/mod/scripts/wayfinder/logic/i18n.lua`,
-   wire up selection and add a test. In-game quest and world data have their own
-   [localization contract](wayfinder/docs/DATA_CONTRACT.md).
+3. Add the native data or declare a translation fallback in the locale metadata. Run
+   `uv run tools/write_locales.py` from `wayfinder/` to update both language selectors.
+   Add a detection test and follow the [localization contract](wayfinder/docs/DATA_CONTRACT.md).
 4. Check the settings and journal in OpenMW for clipped labels, missing glyphs and wrong substitutions.
    If you cannot test in game, mention that in the PR.

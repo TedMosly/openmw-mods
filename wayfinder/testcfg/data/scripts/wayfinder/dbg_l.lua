@@ -1,5 +1,4 @@
-local DL = (function() local ok, l = pcall(require, 'scripts.wayfinder.data.locales'); local c = require('openmw.core'); return (c.getGMST('sMonthMorningstar'):find('[\208\209]') and 'ru') or 'en' end)()
--- Scenario L: language-neutral capture run (WF_LANG=en|ru): Fargoth, TR_MHAttack, Bloodmoon, window states, settings language switch.
+-- Scenario L: language-neutral capture run (WF_LANG=en|de|fr|ru): Fargoth, TR_MHAttack, Bloodmoon, window states, settings language switch.
 local L = require('scripts.wayfinder.dbg_lib')
 local function shot(c, n) c.log('QW ' .. c.QuestLog.debugInfo()); c.log('HUD ' .. c.Hud.debugInfo()); c.log('LANG ' .. require('scripts.wayfinder.logic.i18n').lang); c.log('SHOT ' .. n) end
 local function route(c, tag)
@@ -9,14 +8,14 @@ local function route(c, tag)
 end
 local T = function(c) return c.QuestLog.test end
 local function startLong(c)
-  local idx = require('scripts.wayfinder.data.' .. DL .. '.quests_index')
+  local idx = c.state.data:index()
   local list = {}
   for gid, g in pairs(idx.groups) do if g.file and not g.hidden and not g.unobtainable and #g.name > 60 then list[#list + 1] = { gid = gid, jid = g.ids[1], file = g.file, len = #g.name } end end
   table.sort(list, function(a, b) return a.len > b.len end)
   local n = 0
   for _, e in ipairs(list) do
     if n >= 3 then break end
-    local q = require('scripts.wayfinder.data.' .. DL .. '.quests.' .. e.file)[e.jid]
+    local q = c.state.data:quest(e.jid)
     local best
     for stage, st in pairs(q and q.stages or {}) do if not st.no_text and not st.finished and (not best or stage < best) then best = stage end end
     if best then pcall(function() L.quests(c)[e.jid]:addJournalEntry(best) end); n = n + 1; c.log('long quest ' .. e.gid) end
@@ -43,7 +42,7 @@ return { steps = {
   { at = 29.0, name = 'shot', run = function(c) shot(c, 'l04_window_tr_show_all') end },
   { at = 30.5, name = 'doc scroll', run = function(c) T(c).key(c.input.KEY.Tab); for i = 1, 6 do T(c).step('doc', 1); T(c).settle() end; T(c).key(c.input.KEY.Tab) end },
   { at = 32.5, name = 'shot', run = function(c) shot(c, 'l04b_window_doc_scrolled') end },
-  { at = 34.0, name = 'search', run = function(c) c.QuestLog.setSearch(c.I18N_SEARCH or 'кольцо') end },
+  { at = 34.0, name = 'search', run = function(c) c.QuestLog.setSearch(c.I18N_SEARCH or c.state.data:groupInfo('ms_fargothring').name) end },
   { at = 36.5, name = 'shot', run = function(c) shot(c, 'l05_window_search') end },
   { at = 38.0, name = 'clear', run = function(c) c.QuestLog.setSearch(''); c.QuestLog.setGeometry({ x = 20, y = 20, w = 900, h = 700 }) end },
   { at = 40.5, name = 'tooltip', run = function(c) local i = T(c).firstCut(); c.log('first cut row ' .. tostring(i)); if i then T(c).tooltip(i) end end },

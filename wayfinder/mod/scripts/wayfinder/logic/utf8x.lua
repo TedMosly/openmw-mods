@@ -52,19 +52,21 @@ local function encode(cp)
 end
 U.codepoint, U.encode = codepoint, encode
 
+local extraLower = { [0x152] = 0x153, [0x178] = 0xFF, [0x1E9E] = 0xDF }
+local extraUpper = { [0x153] = 0x152, [0xFF] = 0x178 }
 local function lowerCp(cp)
   if cp >= 0x41 and cp <= 0x5A then return cp + 32 end
   if cp >= 0x410 and cp <= 0x42F then return cp + 32 end   -- А-Я
   if cp >= 0x400 and cp <= 0x40F then return cp + 80 end   -- Ѐ-Џ (Ё = 0x401)
   if cp >= 0xC0 and cp <= 0xDE and cp ~= 0xD7 then return cp + 32 end -- Latin-1 capitals
-  return cp
+  return extraLower[cp] or cp
 end
 local function upperCp(cp)
   if cp >= 0x61 and cp <= 0x7A then return cp - 32 end
   if cp >= 0x430 and cp <= 0x44F then return cp - 32 end
   if cp >= 0x450 and cp <= 0x45F then return cp - 80 end
   if cp >= 0xE0 and cp <= 0xFE and cp ~= 0xF7 then return cp - 32 end
-  return cp
+  return extraUpper[cp] or cp
 end
 
 local function mapCase(s, f)
@@ -97,10 +99,13 @@ function U.lowerMemo(s)
   return r
 end
 
--- Russian translations often omit the dots on ё. Fold only for search,
--- never for display, sorting, plugin identifiers or dialogue topics.
+-- Fold only for search. Keep record keys, displayed names and topics intact.
+local folds = { ['ё'] = 'е', ['œ'] = 'oe', ['æ'] = 'ae', ['ß'] = 'ss', ['’'] = "'" }
+for letter, variants in pairs({ a='àáâä', c='ç', e='èéêë', i='ìíîï', o='òóôö', u='ùúûü', y='ÿ' }) do
+  for _, ch in ipairs(U.chars(variants)) do folds[ch] = letter end
+end
 local function searchKey(s)
-  return (U.lower(s):gsub('ё', 'е'))
+  return (U.lower(s):gsub('[\194-\244][\128-\191]*', folds))
 end
 
 function U.contains(s, q) return searchKey(s):find(searchKey(q), 1, true) ~= nil end

@@ -25,7 +25,9 @@ local function loc(id, n)
   return { space = e[1], x = e[2], y = e[3], z = e[4], id = id }
 end
 
+local spaces = dofile("tests/fixtures/locale_names_" .. WF_LOCALE .. ".lua").space
 local function space_pos(space)
+  space = assert(spaces[space], space)
   local list = world.space_nodes[space]
   assert(list and list[1], "no nodes in space " .. space)
   local i = list[1]
@@ -66,7 +68,7 @@ print("== golden routes")
 do
   local from = loc("chargen captain")                -- inside the Census and Excise Office
   local caius = loc("caius cosades")
-  check(from.space == "seyda neen, census and excise office", "chargen captain is in the census office")
+  check(from.space == spaces["seyda neen, census and excise office"], "chargen captain is in the census office")
   local r = router:route(from, { caius }, { allow_travel = true, allow_teleport = true })
   check(r ~= nil, "SN->Caius route exists (travel)")
   if r then
@@ -154,7 +156,7 @@ end
 -- 7. unreachable / odd cases
 do
   local from = loc("caius cosades")
-  local r, why = router:route(from, { { space = "toddtest", x = 0, y = 0, z = 0, id = "todd" } }, ALL)
+  local r, why = router:route(from, { { space = spaces.toddtest, x = 0, y = 0, z = 0, id = "todd" } }, ALL)
   check(r == nil and why, "target in an excluded test cell -> nil + reason (" .. tostring(why) .. ")")
   local r2, why2 = router:route({ space = "no such place", x = 0, y = 0, z = 0 }, { loc("caius cosades") }, ALL)
   check(r2 == nil and why2, "unknown start space -> nil + reason (" .. tostring(why2) .. ")")
@@ -167,10 +169,15 @@ do
   local near = { space = "@ext", x = e.x + 3000, y = e.y, z = e.z, id = "near" }
   local r4 = router:route(e, { near }, ALL)
   check(r4 and #r4.steps == 1 and math.abs(r4.cost - 3000) < 1, "same exterior near target: direct line")
-  -- one-way door: Pelagiad, Ignatius Flaccus' House has only an exit; no door leads in from outside
-  local ig = space_pos("pelagiad, ignatius flaccus' house")
+  -- The Puzzle Canal has one-way exits in every edition. The unused
+  -- Pelagiad house is missing entirely in some localisations.
+  local ig = space_pos("vivec, puzzle canal, level 1")
   local out = router:route(ig, { loc("fargoth") }, ALL)
-  check(out ~= nil, "one-way exit: from inside Ignatius' house you can leave")
+  check(out ~= nil, "one-way exit: can leave the Puzzle Canal")
+  local house = "pelagiad, ignatius flaccus' house"
+  if world.space_nodes[spaces[house]] then
+    check(router:route(space_pos(house), { loc("fargoth") }, ALL) ~= nil, "one-way exit: can leave Ignatius' house")
+  end
   -- start in the open sea far from every node: widened link, flagged, still terminates quickly
   local tt = clock()
   local far_sea = router:route({ space = "@ext", x = 0, y = 900000, z = 0 }, { loc("fargoth") }, ALL)

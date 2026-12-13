@@ -1,0 +1,17 @@
+cells:
+  "Sotha Sil,": "Sotha Sil"
+# English topic and path -> ordered [INFO id, choice number] in this edition.
+# The Mandas dialogue grants journal stage 10 immediately.
+paths:
+  "Arethan Mandas":
+    "Continue": []
+  "Suldreni Salandas":
+    "Continue": [["1122615968128723072", 1]]
+  "Mantle of Woe":
+    "I've been sent your father. Take": [["806130380249905604", 2]]
+  "Report to Caius Cosades":
+    "Yes > Yes": [["26751152351377319357", 1], ["43741759216181215", 3]]
+  "Skull-Crusher":
+    "Continue > Continue > Continue": [["20440153162230210429", 1], ["2280321719426622601", 2], ["1930678221600320481", 3]]
+  "kill me":
+    "Talk > Let him leave town": [["23107196442914627529", 4], ["11710244592898014375", 3]]

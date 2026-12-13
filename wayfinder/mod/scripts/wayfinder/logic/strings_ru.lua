@@ -184,6 +184,8 @@ return {
   en = "English",
   ru = "Русский",
   it = "Italiano",
+  de = "Deutsch",
+  fr = "Français",
   dir_N = "С",
   dir_NE = "СВ",
   dir_E = "В",

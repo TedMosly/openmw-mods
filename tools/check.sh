@@ -11,6 +11,7 @@ git ls-files -z '*.lua' | luajit -e '
 python3 wayfinder/assets/gen_strings.py --check
 
 cd wayfinder
+python3 -m unittest discover -s tests -p "test_*.py"
 luajit tools/check_quests.lua
 luajit - mod/l10n/Wayfinder/*.yaml <<'LUA'
 package.path = './mod/?.lua;' .. package.path

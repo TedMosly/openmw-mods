@@ -61,11 +61,11 @@ def choices_of(script):
     return out
 
 
-MANUAL = os.path.join(ROOT, "overrides", "locale_manual.yaml")
+MANUAL = os.path.join(ROOT, "overrides", f"locale_manual_{LOC}.yaml")
 
 
 def load_manual():
-    """overrides/locale_manual.yaml: topics: {en lower: active}, choices: {en text: active text}. JSON-flow-compatible YAML."""
+    """overrides/locale_manual_<locale>.yaml: topics: {en lower: active}, choices: {en text: active text}. JSON-flow-compatible YAML."""
     if not os.path.exists(MANUAL):
         return {}
     import yaml
@@ -79,6 +79,7 @@ def cell_sig(c):
 
 def build(raw=RAW, ref=RAW_EN):
     man = manifest(raw)
+    manual = load_manual()
     locale = man.get("locale", "en")
     rep = []
     out = {"locale": locale, "cells": {}, "ext_cells": {}, "topics": {}, "choices": {}, "objects": {}, "journal": {},
@@ -98,12 +99,30 @@ def build(raw=RAW, ref=RAW_EN):
     for n, s in asig.items():
         bysig[s].append(n)
     same_name_diff_refs = []
+    for name, mapped in (manual.get("cells") or {}).items():
+        if name in ei and mapped in ai:
+            out["cells"][name] = mapped
+            used.add(mapped)
     for n in ei:
-        if n in ai:
+        if n in ai and n not in out["cells"]:
             if esig[n] == asig[n]:
                 out["cells"][n] = ai[n]["name"]; used.add(n)
             else:
                 same_name_diff_refs.append(n)
+    # Localised masters may retain empty English cells, or move just one
+    # reference. Match the populated cell by a unique majority of placements.
+    def placements(cell):
+        return {(r["id"].lower(), tuple(round(v, 1) for v in r["pos"]))
+                for r in cell["refs"] if not r.get("deleted") and r.get("pos")}
+    index = defaultdict(list)
+    sizes = {}
+    for name, cell in ai.items():
+        if name in used:
+            continue
+        refs = placements(cell)
+        sizes[name] = len(refs)
+        for key in refs:
+            index[key].append(name)
     unmatched_en = []
     for n in ei:
         if n in out["cells"]:
@@ -111,8 +130,14 @@ def build(raw=RAW, ref=RAW_EN):
         cands = [x for x in bysig.get(esig[n], []) if x not in used] if esig[n] else []
         if len(cands) == 1:
             out["cells"][n] = cands[0]; used.add(cands[0])
-        elif n in ai:
-            out["cells"][n] = n; used.add(n)           # same name, reference sets differ (content difference)
+            continue
+        refs = placements(ei[n])
+        scores = Counter(k for r in refs for k in index[r] if k not in used)
+        hits = [k for k, score in scores.items() if score >= 3 and score >= 0.85 * max(len(refs), sizes[k])]
+        match = hits[0] if len(hits) == 1 else (n if n in ai and n not in used else None)
+        if match:
+            out["cells"][n] = match
+            used.add(match)
         else:
             unmatched_en.append((n, len(cands)))
     unmatched_act = [n for n in ai if n not in used]
@@ -208,8 +233,7 @@ def build(raw=RAW, ref=RAW_EN):
         topics.update(res)
         amb.append((how, es, as_, res))
     out["topics"] = {a: act_name[b] for a, b in topics.items()}
-    man_ = load_manual()
-    for a, b in (man_.get("topics") or {}).items():
+    for a, b in (manual.get("topics") or {}).items():
         if b.lower() not in act_name:
             rep.append("  MANUAL topic %r -> %r: no such active topic" % (a, b)); continue
         out["topics"][a.lower()] = act_name[b.lower()]; topics[a.lower()] = b.lower()
@@ -276,9 +300,23 @@ def build(raw=RAW, ref=RAW_EN):
                     if n not in have:
                         n_mis += 1; mismatch.append((i, n, t))
             if rows: chmap[i] = rows
-    for a, b in (load_manual().get("choices") or {}).items():
+    for a, b in (manual.get("choices") or {}).items():
         flat[norm(a)][b] += 1000
         rep.append("  manual choice mapping: %r -> %r" % (a, b))
+    # A translated edition can merge a prompt or change its sequence.
+    # Use exact record text here instead of voting across unrelated speakers.
+    paths = {}
+    for topic, variants in (manual.get("paths") or {}).items():
+        paths[norm(topic)] = {}
+        for path, steps in variants.items():
+            labels = []
+            for info, number in steps:
+                matches = {label for row in ia[info] for n, label in choices_of(row.get("result_script")) if n == number}
+                if len(matches) != 1:
+                    raise ValueError(f"Ambiguous or missing choice {info}/{number} for {topic}")
+                labels.append(matches.pop())
+            paths[norm(topic)][norm(path)] = " > ".join(labels) or False
+    out["paths"] = paths
     out["choices"] = chmap
     out["choice_flat"] = {k: dict(v) for k, v in flat.items()}
     out["choice_by_topic"] = {t: {k: dict(v) for k, v in m.items()} for t, m in by_topic.items()}
@@ -391,6 +429,9 @@ class LocaleMap:
     def choice(self, c, topic_en=None, where=""):
         if self.identity or not c:
             return c
+        paths = self.m["paths"].get(norm(topic_en), {})
+        if norm(c) in paths:
+            return paths[norm(c)]
         parts = [p.strip() for p in c.split(" > ")]
         return " > ".join(self._choice1(p, topic_en, where) for p in parts)
 

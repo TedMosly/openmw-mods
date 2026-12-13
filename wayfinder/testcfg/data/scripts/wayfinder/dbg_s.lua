@@ -10,6 +10,10 @@ return { steps = {
       check(c, rec ~= nil, 'wayfinders_guide record exists')
       check(c, rec and rec.cost == 0, 'wayfinders_guide cost == 0')
       check(c, rec and rec.alwaysSucceedFlag == true, 'wayfinders_guide alwaysSucceedFlag')
+      local i18n = require('scripts.wayfinder.logic.i18n')
+      local sight = c.core.magic.spells.records['wayfinders_sight']
+      check(c, rec and rec.name == i18n.get('guide_spell_name'), 'Guide name matches automatic UI language')
+      check(c, sight and sight.name == i18n.get('spell_name'), 'Sight name matches automatic UI language')
       local spells = c.types.Actor.spells(c.self)
       check(c, spells['wayfinders_guide'] ~= nil, 'player received wayfinders_guide')
       L.start(c, 'a1_1_findspymaster', 1); L.start(c, 'ms_fargothring', 10)

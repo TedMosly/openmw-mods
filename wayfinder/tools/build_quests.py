@@ -121,7 +121,10 @@ def spec_desc(ctx, spec):
     if spec["cls"]:
         return H.spec_class(spec["cls"], ctx.typed["CLAS"].get(spec["cls"], spec["cls"].title()))
     if spec["cell"]:
-        return H.spec_cell(spec["cell"], cdisp(ctx, ctx.interiors.get(spec["cell"], spec["cell"].title())))
+        # Some INFOs still mention an empty English cell in a translated master.
+        key = spec["cell"]
+        name = ctx.mapped_cells.get(key) or ctx.interiors.get(key, key.title())
+        return H.spec_cell(key, cdisp(ctx, name))
     if spec["race"]:
         return H.spec_race(spec["race"], ctx.typed["RACE"].get(spec["race"], spec["race"].title()))
     return H.spec_npc()
@@ -143,17 +146,14 @@ PC_GMST = {"PCLevel": "sLevel", "PCReputation": "sReputation", "PCStrength": "sA
            "PCAcrobatics": "sSkillAcrobatics", "PCLightArmor": "sSkillLightarmor", "PCShortBlade": "sSkillShortblade",
            "PCMarksman": "sSkillMarksman", "PCMerchantile": "sSkillMercantile", "PCSpeechcraft": "sSkillSpeechcraft",
            "PCHandToHand": "sSkillHandtohand"}
-RU_STAT = {"PCHealth": "Здоровье", "PCHealthPercent": "Здоровье %", "PCMagicka": "Магия", "PCFatigue": "Запас сил", "PCGender": "Пол",
-           "PCExpelled": "Изгнан", "PCVampire": "Вампир", "PCWerewolf": "Оборотень", "PCCorprus": "Корпрус",
-           "PCCommonDisease": "Обычная болезнь", "PCBlightDisease": "Мор", "PCCrimeLevel": "Уровень преступности"}
 
 
 def func_label(fn, ctx=None):
     if ctx is not None and ctx.H.locale != "en":
         if fn in PC_GMST and ctx.gmst.get(PC_GMST[fn]):
             return ctx.gmst[PC_GMST[fn]]
-        if fn in RU_STAT:
-            return RU_STAT[fn]
+        if fn in ctx.H.stats:
+            return ctx.H.stats[fn]
     if fn in PC_NAMES: return PC_NAMES[fn]
     s = fn[2:] if fn.startswith("PC") else fn
     return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", s)
@@ -1247,19 +1247,21 @@ def compose_hint(ctx, d):
     H, a, tg = ctx.H, d["action"], d["targets"]
     names = list_names(ctx, tg) if tg else None
     items = [r["id"] for r in d.get("requires", []) if r.get("type") == "item"]
-    if a == "bring" or (a == "talk" and items and False):
-        return H.bring(list_names(ctx, items) if items else "?", names or "?", d["topic"], d["choice"])
-    if a == "talk":
-        return H.talk(names or H.spec_npc(), d["topic"], d["choice"])
-    if a == "kill": return H.kill(names, d.get("count", 1))
-    if a == "activate": return H.activate(names)
-    if a == "equip": return H.equip(names)
-    if a == "get": return H.get(names or "?")
-    if a == "escort": return H.escort(names, cell_name(ctx, d["space"]) if d.get("space") else "")
-    if a == "goto":
-        return H.goto_cell(cell_name(ctx, d["space"])) if d.get("space") and not tg else H.goto_names(names)
-    if a == "wait": return H.wait(None)
-    return H.note()
+    def destination():
+        return cell_name(ctx, d["space"]) if d.get("space") else ""
+
+    render = {
+        "bring": lambda: H.bring(list_names(ctx, items) if items else "?", names or "?", d["topic"], d["choice"]),
+        "talk": lambda: H.talk(names or H.spec_npc(), d["topic"], d["choice"]),
+        "kill": lambda: H.kill(names, d.get("count", 1)),
+        "activate": lambda: H.activate(names),
+        "equip": lambda: H.equip(names),
+        "get": lambda: H.get(names or "?"),
+        "escort": lambda: H.escort(names, destination()),
+        "goto": lambda: H.goto_cell(destination()) if d.get("space") and not tg else H.goto_names(names),
+        "wait": lambda: H.wait(None),
+    }
+    return render.get(a, H.note)()
 
 
 MEMBER_RE = re.compile(r"^Member of (.+?)(?:, rank (.+?)( or higher)?)?$")
@@ -1285,7 +1287,7 @@ def tr_stat(ctx, text, where):
             if act and (rank is not None or not m.group(2)):
                 t = ctx.H.member_of(act["name"] or act["id"], rank)
                 if m.group(2) and not m.group(3):
-                    t = t.replace(" или выше", "")
+                    t = t.removesuffix(ctx.H.higher)
                 return t
     ctx.untranslated_hints.append((where, text))
     return text
@@ -1396,6 +1398,8 @@ def lua_stage(s):
         extra += " unreachable = true,"
     if s.get("no_text"):
         extra += " no_text = true,"
+    if not objs:
+        return "{ finished = %s,%s objectives = {} }" % (lua_val(s["finished"]), extra)
     return "{ finished = %s,%s\n    objectives = {\n      %s\n    } }" % (lua_val(s["finished"]), extra, objs)
 
 
@@ -1437,6 +1441,7 @@ def main():
     ctx.untranslated_hints = []
     ctx.cur_override = "?"
     ctx.lm = LMAP.LocaleMap()
+    ctx.mapped_cells = {key.lower(): name for key, name in ctx.lm.m.get("cells", {}).items()}
     ctx.cel, ctx.typed = W.get("cel", {}), W.get("typed", {})
     for k_ in ("CLAS", "RACE", "REGN"): ctx.typed.setdefault(k_, {})
     ctx.region_names = set(ctx.typed["REGN"]) | {lc(n) for n in ctx.typed["REGN"].values()}
@@ -1700,7 +1705,7 @@ def main():
     print("localisation: %d problems, %d fuzzy, %d untranslated hints (build/reports/locale_report.txt)" % (len(probs), len(set(ctx.lm.fuzzy)), len({h for w, h in untr})))
     if probs:
         for x in probs: print("  PROBLEM:", x)
-        raise SystemExit("override strings without a counterpart in the active language (see above): fix the mapping (overrides/locale_manual.yaml) or the override text")
+        raise SystemExit("override strings without a counterpart in the active language (see above): fix the mapping (overrides/locale_manual_<locale>.yaml) or the override text")
     print("nonexistent-stage setters dropped:", len(nonexistent), "unknown-quest triggers:", len(unknown_quest_triggers))
     print("quests:", len(out_q), "groups:", len(groups), "needed ids:", len(needed), "items:", Counter(cls.values()),
           "reasons:", dict(ctx.reasons), "msgs:", len(report_msgs), "in %.1fs" % (time.time() - t0))

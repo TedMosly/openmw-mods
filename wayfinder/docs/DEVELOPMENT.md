@@ -28,7 +28,13 @@ The script extracts, builds quests, validates, builds the world graph, places an
 and runs the test suites per locale. Reports land in `build/reports/<locale>/`.
 
 Hand-written corrections live in `overrides/` (YAML): `quests.yaml` and `quests.d/` for objectives, `world.yaml` for the route
-graph, `hints_ru.yaml` / `locale_manual.yaml` for translation pairs.
+graph, `hints_<locale>.yaml` for custom text and `locale_manual_<locale>.yaml` for exceptional mappings.
+
+To rebuild German and French together, pass an **extraction-only** config to `tools/build_all.sh --extract --cfg FILE`.
+List the English, German and French `Data Files` directories on separate `data=` lines, followed by one `content=`
+line each for Morrowind.esm, Tribunal.esm and Bloodmoon.esm in that order. The extractor groups the files by
+language. A playing profile should enable just one translation. The Base build does not require Tamriel Rebuilt.
+Review each locale report for missing translations and ambiguous choices before committing the generated Lua.
 
 To build data for a load order with quest mods, point `--cfg` at that `openmw.cfg`. Quests from mods get automatic objectives
 only; expect rough edges.
@@ -45,11 +51,11 @@ forms take a fast path through the same required job.
 
 `testcfg/run.sh` starts OpenMW with a separate config and user-data dir (it never touches your own config or saves).
 `testcfg/capture.sh` runs a scripted scenario on a private Xwayland display and saves screenshots. The configs themselves
-(`testcfg/openmw.cfg`, `testcfg/cfg_ru/`) hold local paths and are not committed — create them with your own `data=` lines plus
+(`testcfg/openmw.cfg`, `testcfg/cfg_<locale>/openmw.cfg`) hold local paths and are not committed — create them with your own `data=` lines plus
 `data=".../wayfinder/mod"`, `data=".../wayfinder/testcfg/data"` and `content=wayfinder_test.omwscripts`.
 
 For non-keyboard tests, use a fresh test profile and set `testcfg/data/scripts/wayfinder/debug_on.lua` to
-`return require('scripts.wayfinder.dbg_s')`. Run `sh testcfg/run.sh 30` and check the log for `scenario S complete`,
+`return require('scripts.wayfinder.dbg_s')`. Run `WF_LANG=fr sh testcfg/run.sh 30` (or use `de`, `ru` or `en`) and check the log for `scenario S complete`,
 no `FAIL:` lines and no script errors. For manual clicks, use `scripts.wayfinder.dbg_seed` instead to start two quests.
 Restore `return nil` after testing.
 

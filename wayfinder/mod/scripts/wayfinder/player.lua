@@ -29,7 +29,7 @@ local I18n = require('scripts.wayfinder.logic.i18n')
 local U8 = require('scripts.wayfinder.logic.utf8x')
 local JournalTitle = require('scripts.wayfinder.logic.journaltitle')
 local Locale = require('scripts.wayfinder.logic.locale')
-local Italian = require('scripts.wayfinder.logic.italian')
+local Translation = require('scripts.wayfinder.logic.translation')
 local okLoc, locales = pcall(require, 'scripts.wayfinder.data.locales')
 if not okLoc or type(locales) ~= 'table' then locales = { default = 'en', available = { 'en' } } end
 local function l10n(key, args) return I18n.get(key, args) end
@@ -53,14 +53,7 @@ local dataChoice, meta = nil, {}
 local dataPrefix = Locale.prefix(locales.default)
 local function chooseData(pref)
   if dataChoice then return dataChoice end
-  local avail, default = locales.available, locales.default
-  local okG, gmst = pcall(core.getGMST, 'sMonthMorningstar')
-  local function loadNames(l)
-    return require(Locale.prefix(l) .. 'names')
-  end
-  dataChoice = Locale.detect({ available = avail, default = default, pref = pref, loadNames = loadNames, live = liveName,
-    gmst = okG and type(gmst) == 'string' and gmst or nil, italian = Italian.isItalian(core.getGMST) })
-  dataChoice.gmst = okG and gmst or ''
+  dataChoice = Locale.choose(locales, pref, core.getGMST, liveName)
   dataPrefix = Locale.prefix(dataChoice.locale)
   local okM, m = pcall(require, dataPrefix .. 'meta')
   meta = okM and type(m) == 'table' and m or {}
@@ -141,13 +134,9 @@ guarded('register settings', function()
       { key = 'guidanceProfile', renderer = 'select', name = 'guidanceProfile', description = 'guidanceProfile_desc',
         default = DEFAULTS.guidanceProfile, argument = { l10n = L10N, items = Profiles.items } },
       { key = 'language', renderer = 'select', name = 'language', description = 'language_desc',
-        default = DEFAULTS.language, argument = { l10n = L10N, items = { 'auto', 'en', 'ru', 'it' } } },
+        default = DEFAULTS.language, argument = { l10n = L10N, items = Locale.items(locales.available) } },
       { key = 'dataLanguage', renderer = 'select', name = 'dataLanguage', description = 'dataLanguage_desc',
-        default = DEFAULTS.dataLanguage, argument = { l10n = L10N, items = (function()
-          local t = { 'auto' }
-          for _, l in ipairs(locales.available) do t[#t + 1] = l end
-          return t
-        end)() } },
+        default = DEFAULTS.dataLanguage, argument = { l10n = L10N, items = Locale.items(locales.available) } },
       boolSetting('enableCompass', DEFAULTS.enableCompass),
       boolSetting('enableMarker', DEFAULTS.enableMarker),
       { key = 'pathMode', renderer = 'select', name = 'pathMode', description = 'pathMode_desc',
@@ -246,7 +235,7 @@ local Topics = require('scripts.wayfinder.logic.topics')
 local topics = Topics.new(function() return core.dialogue.topic.records end,
   function() return types.Player.journal(self).topics end)
 
--- Italian: English data + translation tables; names and topics are read from the installed game.
+-- Translation overlays reuse a native build; names and topics are read from the installed game.
 local dataOpts = { prefix = dataPrefix, live = liveName, preferLive = dataChoice.liveFallback }
 if meta.fallback then
   local okT, trTable = pcall(require, dataPrefix .. 'tr')
@@ -259,16 +248,16 @@ if meta.fallback then
     local rec = core.dialogue.journal.records[qid]
     return rec and rec.questName or nil
   end
-  local it = Italian.new({ tr = okT and trTable or {}, enNames = okN and enNames or {}, liveName = liveName,
+  local overlay = Translation.new({ tr = okT and trTable or {}, enNames = okN and enNames or {}, liveName = liveName,
     liveTopic = liveTopic, liveTitle = liveTitle,
     extra = (function() local ok, x = pcall(require, dataPrefix .. 'extra'); return ok and x or {} end)() })
   dataOpts.fallbackPrefix = Locale.prefix(meta.fallback)
-  dataOpts.translate = it.translate
+  dataOpts.translate = overlay.translate
   if not okT then log('translation table missing: ' .. tostring(trTable)) end
 end
 local data = Data.new(dataOpts)
 local resolver = Resolver.new(data)
-resolver.altPlaces = require('scripts.wayfinder.data.actor_places')
+resolver.altPlaces = data:load('actor_places')
 -- Use installed titles for indexed mainland quests and started records outside the index.
 local state = State.new({
   data = data, autoSwitch = function() return cfg.autoSwitch end,
@@ -507,7 +496,7 @@ local function resolveGroup(group, space)
       if t - (searchAsked[id] or -1e9) > ASK_EVERY then
         searchAsked[id] = t
         dbg('asking global search for ' .. tostring(id))
-        core.sendGlobalEvent('WayfinderFindActor', { player = self, id = id })
+        core.sendGlobalEvent('WayfinderFindActor', { player = self, id = id, locale = meta.fallback or dataChoice.locale })
       end
     end
     resolver.wantSearch = nil
@@ -1125,7 +1114,7 @@ local function checkEncoding(now)
     m = ok and type(m) == 'string' and m or ''
     local kind
     if dataChoice and dataChoice.reason == 'mojibake' or Space.looksLikeMojibake(m) then kind = 'mojibake'
-    elseif meta.locale == 'ru' and m ~= '' and not U8.hasCyrillic(m) then kind = 'locale' end
+    elseif meta.encoding == 'win1251' and m ~= '' and not U8.hasCyrillic(m) then kind = 'locale' end
     if kind then
       encKind = kind
       log('ENCODING-MISMATCH (' .. kind .. ') gmst=' .. m .. ' meta.locale=' .. tostring(meta.locale) .. ' meta.encoding=' .. tostring(meta.encoding))

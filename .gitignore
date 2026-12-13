@@ -9,6 +9,7 @@ __pycache__/
 # In-engine test harness: local configs, saves, logs, screenshots (contain local paths)
 */testcfg/*
 !*/testcfg/run.sh
+!*/testcfg/profile.sh
 !*/testcfg/capture.sh
 !*/testcfg/grab.py
 !*/testcfg/click.py

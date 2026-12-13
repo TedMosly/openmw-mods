@@ -15,7 +15,9 @@ def _unquote(v):
 def parse_cfg(path):
     """Return dict(data=[...], content=[...], encoding=str|None) of an openmw.cfg (later data dirs win)."""
     out = {"data": [], "content": [], "encoding": None}
-    for line in open(path, encoding="utf-8", errors="replace"):
+    with open(path, encoding="utf-8", errors="replace") as stream:
+        lines = stream.readlines()
+    for line in lines:
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
@@ -93,7 +95,39 @@ def detect_encoding(path, limit=6000):
     return enc, {"strings": cnt, "strings_with_high_bytes": high_strings, "mostly_cyrillic_strings": cyr_strings}
 
 
-LOCALE_OF_ENC = {"win1251": "ru"}      # detected encoding -> locale code (anything else is English)
+# Encoding alone cannot distinguish Western editions. All three official
+# masters have this GMST, even the expansions with very few settings.
+MARKERS = {
+    "snewgame": {"New Game": "en", "Neues Spiel": "de", "Nouvelle partie": "fr"},
+    "smaximumsavegamemessage": {
+        "You have reached": "en", "Maximale Anzahl": "de",
+        "Le nombre de": "fr", "Vous avez atteint": "fr",
+    },
+}
+
+
+def detect_locale(path, encoding):
+    if encoding == "win1251":
+        return "ru"
+    with open(path, "rb") as stream:
+        while header := stream.read(16):
+            size = struct.unpack_from("<I", header, 4)[0]
+            if header[:4] != b"GMST":
+                stream.seek(size, 1)
+                continue
+            body = stream.read(size)
+            fields = {}
+            offset = 0
+            while offset + 8 <= size:
+                tag, length = struct.unpack_from("<4sI", body, offset)
+                offset += 8
+                fields[tag] = body[offset:offset + length].rstrip(b"\0").decode(ENC_NAMES[encoding], "replace")
+                offset += length
+            for prefix, locale in MARKERS.get(fields.get(b"NAME", "").lower(), {}).items():
+                if fields.get(b"STRV", "").startswith(prefix):
+                    return locale
+    return None  # a plugin may have no language markers
+
 
 
 def _list_dir_ci(d, name):
@@ -111,16 +145,22 @@ def discover(cfg_path=DEFAULT_CFG):
     """Find every language the openmw.cfg load order can provide.
     Returns (locales, active, cfg) where locales = { code: { "data": [dirs], "plugins": [names], "files": {name: path} } } and
     active = the locale the ENGINE would load (last data dir wins per file). A locale needs all its content files; for each file the
-    LAST data dir holding a copy that decodes as that locale is used. English = copies detected as win1252."""
+    LAST data dir holding a copy that decodes as that locale is used. Unmarked plugins inherit their directory language."""
     cfg = parse_cfg(cfg_path)
     content = [c for c in cfg["content"] if c.lower().endswith((".esm", ".esp", ".omwaddon"))]
     cands = {}
+    directories = {}
     for name in content:
         for d in cfg["data"]:
             p = _list_dir_ci(d, name)
             if p:
                 enc, _ = detect_encoding(p)
-                cands.setdefault(name, []).append((d, p, LOCALE_OF_ENC.get(enc, "en")))
+                lang = detect_locale(p, enc)
+                if lang:
+                    directories.setdefault(d, lang)
+                cands.setdefault(name, []).append((d, p, lang))
+    for name, entries in cands.items():
+        cands[name] = [(d, p, lang or directories.get(d, "en")) for d, p, lang in entries]
     codes = []
     for name, l in cands.items():
         for _, _, code in l:

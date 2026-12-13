@@ -2,6 +2,12 @@
 
 All notable changes to Wayfinder. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+- Added German and French support for Morrowind, Tribunal and Bloodmoon, including localized quest hints, dialogue choices, place names, routes, spells and settings.
+- Both language selectors use the installed locale list. Automatic selection uses the game’s content language.
+- Quest search accepts unaccented names, including `Caius Cosades` for `Caïus Cosadès` and `ss` for `ß`.
+
 ## [2.0.0] - 2026-12-12
 
 **Wayfinder 2.0.0 · From Balmora to the mainland**

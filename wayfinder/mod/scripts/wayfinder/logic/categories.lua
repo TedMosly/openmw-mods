@@ -16,6 +16,13 @@ local NAME_PREFIX = {
   ['fighters guild'] = 'fighters', ['mages guild'] = 'mages', ['thieves guild'] = 'thieves',
   ['temple'] = 'temple', ['imperial cult'] = 'cult', ['imperial legion'] = 'legion',
   ['morag tong'] = 'moragtong', ['east empire company'] = 'company',
+  ['haus redoran'] = 'houses', ['haus hlaalu'] = 'houses', ['haus telvanni'] = 'houses',
+  ['kriegergilde'] = 'fighters', ['magiergilde'] = 'mages', ['diebesgilde'] = 'thieves',
+  ['tempel'] = 'temple', ['kaiserlicher kult'] = 'cult', ['kaiserliche legion'] = 'legion',
+  ['ost-kaiserliche händlergilde'] = 'company',
+  ['maison rédoran'] = 'houses', ['maison hlaalu'] = 'houses', ['maison telvanni'] = 'houses',
+  ['guilde des guerriers'] = 'fighters', ['guilde des mages'] = 'mages', ['guilde des voleurs'] = 'thieves',
+  ['culte impérial'] = 'cult', ['légion impériale'] = 'legion', ["compagnie de l'empire oriental"] = 'company',
   -- Russian localisation (names as shown by the official translation; ids stay the primary signal)
   ['гильдия бойцов'] = 'fighters', ['гильдия магов'] = 'mages', ['гильдия воров'] = 'thieves',
   ['храм'] = 'temple', ['имперский культ'] = 'cult', ['имперский легион'] = 'legion',
@@ -42,7 +49,7 @@ local ID_PREFIX = {
 function M.stripPrefix(name, catKey, catLabel)
   local prefix, rest = (name or ''):match('^([^:]+):%s*(.+)$')
   if not prefix then return name end
-  local p = U.lower(prefix)
+  local p = U.lower(prefix):gsub('%s+$', '')
   if (NAME_PREFIX[p] and NAME_PREFIX[p] == catKey) or (catLabel and p == U.lower(catLabel)) then return rest end
   return name
 end

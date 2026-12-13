@@ -38,6 +38,15 @@ Choose a profile under **Options → Scripts → Wayfinder**. Return to **Custom
 | ![A trail through the Skaal village](docs/media/skaal.webp) | ![Explorer in Port Telvannis](docs/media/explorer.webp) |
 | ![Fold the route down to one stop](docs/media/fold.webp) | ![Choose a guidance profile](docs/media/profiles.webp) |
 
+## Languages in the development build
+
+The Base build in this repository supports English, German, French and Russian game data. Italian uses a translation overlay on the English data. The 2.0.0 downloads below predate these additions.
+
+Use the same language for all three masters. Set `encoding=win1252` for German or French and leave both Wayfinder language settings on **Auto**. To change the interface independently, change **Language**. Restart OpenMW after changing **Game data language**. The settings page follows OpenMW’s preferred locale.
+
+- **Deutsch** · Für die deutsche Ausgabe unter **Optionen → Skripte → Wayfinder** die **Sprache der Spieldaten** auf **Automatisch** lassen. Mit **K** öffnet Ihr das Aufgabenfenster.
+- **Français** · Pour l’édition française, laissez **Langue des données du jeu** sur **Automatique** dans **Options → Scripts → Wayfinder**. Appuyez sur **K** pour ouvrir le journal des quêtes.
+
 ## Install one edition
 
 Base indexes 495 entries. Each mainland edition indexes 1,523. Some quests are mutually exclusive.

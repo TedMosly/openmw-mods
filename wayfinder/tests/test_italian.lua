@@ -1,6 +1,6 @@
 local H = dofile('tests/helper.lua')
 local Data = require('scripts.wayfinder.logic.data')
-local Italian = require('scripts.wayfinder.logic.italian')
+local Italian = require('scripts.wayfinder.logic.translation')
 local Locale = require('scripts.wayfinder.logic.locale')
 local I18n = require('scripts.wayfinder.logic.i18n')
 local State = require('scripts.wayfinder.logic.state')
@@ -14,8 +14,7 @@ local translator = Italian.new({ tr = tr, extra = extra, enNames = require(en ..
 local data = Data.new({ prefix = it, fallbackPrefix = en, translate = translator.translate })
 local default = Data.new({prefix=en})
 local markers = { sCancel = 'Annulla' }
-H.ok(Italian.isItalian(function(id) return markers[id] end), 'Italian game settings')
-H.eq(Locale.detect({available={'en','it'}, italian=true}).locale, 'it')
+H.eq(Locale.detect({available={'en','it'}, getGMST=function(id) return markers[id] end}).locale, 'it')
 H.eq(I18n.configure('auto', 'it'), 'it')
 H.eq(I18n.configure('ru', 'it'), 'ru', 'explicit UI selection')
 local yaml = {}

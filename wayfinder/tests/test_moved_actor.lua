@@ -97,7 +97,7 @@ H.eq(items[1].stale, nil, 'missing puzzle box is not a missing actor')
 H.eq(r.wantSearch, nil)
 
 local farm = 'fg_alofsfarm'
-space = 'ashunartes, shrine'
+space = require('fixtures.locale_names_' .. H.locale).space['ashunartes, shrine']
 local derived = r:resolve({id = farm, started = {farm}}, ctx({
   space = space, liveSpace = space, live = function() end,
   stageOf = function(id) if id == farm then return 30, true, false end return 0 end,

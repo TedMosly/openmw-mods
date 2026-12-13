@@ -10,7 +10,7 @@
 # Usage: tools/build_all.sh [--extract] [--only <locale>] [--cfg FILE]
 #   (no option)    reuse the existing extracts build/raw_<locale>, rebuild all locales
 #   --extract      re-read the game data of all locales (slow, ~40 s)
-#   --only LOCALE  build one locale (e.g. en, ru)
+#   --only LOCALE  build one locale (en, de, fr, ru)
 #   --cfg FILE     another openmw.cfg (default ~/.config/openmw/openmw.cfg)
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -68,7 +68,12 @@ luajit tools/check_quests.lua || rc=1
 for l in "${todo[@]}"; do
   fail=0; res=""
   for t in tests/test_*.lua; do
-    out=$(WF_LOCALE="$l" luajit "$t" 2>&1 | tail -1)
+    if ! out=$(WF_LOCALE="$l" luajit "$t" 2>&1); then
+      echo "$out" >&2
+      fail=$((fail+1))
+      continue
+    fi
+    out=${out##*$'\n'}
     case "$out" in *" 0 failed"*) ;; *) fail=$((fail+1)); res+=$'\n      '"$t: $out" ;; esac
   done
   summary[$l]="lua suites: $fail failing$res"

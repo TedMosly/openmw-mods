@@ -1,4 +1,3 @@
-local DL = (function() local ok, l = pcall(require, 'scripts.wayfinder.data.locales'); local c = require('openmw.core'); return (c.getGMST('sMonthMorningstar'):find('[\208\209]') and 'ru') or 'en' end)()
 -- Scenario H: visual capture. Holds each UI state ~3 s and prints "SHOT <name>".
 local L = require('scripts.wayfinder.dbg_lib')
 local steps, t = {}, 0
@@ -25,7 +24,7 @@ local function face(c, dist)
 end
 local started = {}
 local function startMany(c, n)
-  local idx = require('scripts.wayfinder.data.' .. DL .. '.quests_index')
+  local idx = c.state.data:index()
   local ids = {}
   for gid, g in pairs(idx.groups) do if not g.hidden and g.file then ids[#ids + 1] = gid end end
   table.sort(ids)
@@ -33,8 +32,7 @@ local function startMany(c, n)
   for _, gid in ipairs(ids) do
     if cnt >= n then break end
     local g = idx.groups[gid]; local jid = g.ids[1]
-    local ok, q = pcall(require, 'scripts.wayfinder.data.' .. DL .. '.quests.' .. g.file)
-    local qq = ok and q[jid]
+    local qq = c.state.data:quest(jid)
     if qq and not started[jid] then
       local best
       for stage, st in pairs(qq.stages) do if not st.no_text and not st.finished and (not best or stage < best) then best = stage end end

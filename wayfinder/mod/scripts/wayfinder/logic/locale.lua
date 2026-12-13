@@ -1,6 +1,5 @@
--- Game-data locale detection (pure Lua, no engine access): the data language is read from the GAME, not from OpenMW's UI
--- locale. Each shipped locale carries names.lua (lowercase record id -> display name); the live engine name of a few probe
--- records is compared with every locale's entry and the locale with the most matches wins. Works for any future locale.
+-- Content language is independent of OpenMW's preferred UI language.
+-- Prefer distinctive game settings, then compare live record names.
 local Space = require('scripts.wayfinder.logic.space')
 
 local M = {}
@@ -25,22 +24,60 @@ function M.score(names, live, ids)
   return m, p
 end
 
---- o = { available = {...}, default = 'en', pref = 'auto'|locale, loadNames = function(locale) -> table|nil,
----       live = function(id) -> string|nil, gmst = string|nil, ids = {...}? }
---- @return { locale, reason = 'setting'|'probe'|'default'|'mojibake', scores = {[loc]=n}, probed, liveFallback }
+-- Identical proper names are common across editions. Check distinctive game
+-- settings before reading the larger name tables, in both LOAD and PLAYER.
+local markers = {
+  de = { sMonthMorningstar = 'Morgenstern', sNewGame = 'Neues Spiel', sClose = 'Schließen' },
+  fr = { sMonthMorningstar = 'primétoile', sNewGame = 'Nouvelle partie', sClose = 'Fermer' },
+  ru = { sMonthMorningstar = 'Месяц Утренней Звезды', sNewGame = 'Новая', sClose = { ['Закр'] = true, ['Закрыть'] = true } },
+  it = { sMonthFrostfall = 'Gelata', sCancel = 'Annulla', sClose = 'Chiudi', sYes = { ['Sì'] = true, Si = true } },
+}
+
+function M.items(available)
+  local items = { 'auto' }
+  for _, code in ipairs(available) do items[#items + 1] = code end
+  return items
+end
+
+local function settingsLocale(available, get)
+  if not get then return end
+  local best, high = nil, 0
+  for _, code in ipairs(available) do
+    local score = 0
+    for key, expected in pairs(markers[code] or {}) do
+      local ok, value = pcall(get, key)
+      if ok and (value == expected or type(expected) == 'table' and expected[value]) then score = score + 1 end
+    end
+    if score > high then best, high = code, score
+    elseif score == high then best = nil end
+  end
+  return best
+end
+
+function M.choose(locales, pref, getGMST, live)
+  local ok, text = pcall(getGMST, 'sMonthMorningstar')
+  local gmst = ok and type(text) == 'string' and text or ''
+  local result = M.detect({ available = locales.available, default = locales.default, pref = pref,
+    gmst = gmst, getGMST = getGMST, live = live,
+    loadNames = function(code) return require(M.prefix(code) .. 'names') end })
+  result.gmst = gmst
+  return result
+end
+
 function M.detect(o)
   local avail, default = o.available or { 'en' }, o.default or 'en'
-  local function has(l) for _, a in ipairs(avail) do if a == l then return true end end end
-  if o.pref and o.pref ~= 'auto' and has(o.pref) then
-    return { locale = o.pref, reason = 'setting', scores = {}, probed = 0, liveFallback = (o.pref == 'it') }
+  local function selected(code, reason)
+    local ok, meta = pcall(require, M.prefix(code) .. 'meta')
+    return { locale = code, reason = reason, scores = {}, probed = 0, liveFallback = ok and meta.fallback ~= nil }
+  end
+  for _, code in ipairs(avail) do
+    if o.pref == code then return selected(code, 'setting') end
   end
   if o.gmst and Space.looksLikeMojibake(o.gmst) then
     return { locale = default, reason = 'mojibake', scores = {}, probed = 0, liveFallback = true }
   end
-  -- Italian game: same record names as the English one (the probe ties), so it is recognised from game settings.
-  if o.italian and has('it') then
-    return { locale = 'it', reason = 'gmst-it', scores = {}, probed = 0, liveFallback = true }
-  end
+  local detected = settingsLocale(avail, o.getGMST)
+  if detected then return selected(detected, 'gmst-' .. detected) end
   local scores, best, bestN, probed = {}, nil, 0, 0
   for _, l in ipairs(avail) do
     local ok, names = pcall(o.loadNames, l)

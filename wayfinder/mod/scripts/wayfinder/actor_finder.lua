@@ -3,7 +3,15 @@
 -- getAll loads an inactive cell, so only query documented quest destinations.
 local world = require('openmw.world')
 local types = require('openmw.types')
-local places = require('scripts.wayfinder.data.actor_places')
+local locales = require('scripts.wayfinder.data.locales')
+local Locale = require('scripts.wayfinder.logic.locale')
+local placesByLocale = {}
+for _, code in ipairs(locales.available) do
+  local prefix = Locale.prefix(code)
+  if not require(prefix .. 'meta').fallback then
+    placesByLocale[code] = require(prefix .. 'actor_places')
+  end
+end
 
 local recent, cursor, capacity = {}, 1, 1024
 local function remember(actor)
@@ -21,7 +29,7 @@ local function describe(actor, id)
   }
 end
 
-local function find(id)
+local function find(id, places)
   local fallback
   local function consider(actor)
     local ok, result = pcall(describe, actor, id)
@@ -61,7 +69,7 @@ return {
     WayfinderFindActor = function(req)
       if type(req) ~= 'table' or type(req.id) ~= 'string' or req.player ~= world.players[1] then return end
       local id = req.id:lower()
-      local ok, result = pcall(find, id)
+      local ok, result = pcall(find, id, placesByLocale[req.locale] or placesByLocale[locales.default])
       req.player:sendEvent('WayfinderActorFound', ok and result or { id = id, found = false })
     end,
   },

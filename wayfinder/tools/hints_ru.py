@@ -22,6 +22,10 @@ import re
 
 class Ru:
     locale = "ru"
+    higher = " или выше"
+    stats = {"PCHealth": "Здоровье", "PCHealthPercent": "Здоровье %", "PCMagicka": "Магия", "PCFatigue": "Запас сил", "PCGender": "Пол",
+           "PCExpelled": "Изгнан", "PCVampire": "Вампир", "PCWerewolf": "Оборотень", "PCCorprus": "Корпрус",
+           "PCCommonDisease": "Обычная болезнь", "PCBlightDisease": "Мор", "PCCrimeLevel": "Уровень преступности"}
     VVARDENFELL = "Вварденфелл"
     OUTSIDE = "снаружи"
 

@@ -526,7 +526,7 @@ def main():
               "(garbled names, different cell/topic strings). Set encoding=%s in openmw.cfg." % (cfg_enc, a.plugins[0], main_enc, main_enc))
     if len(encs) > 1:
         print("WARNING: content files use different encodings:", encs)
-    locale = "ru" if main_enc == "win1251" else "en"
+    locale = loadorder.detect_locale(paths[0][1], main_enc) or "en"
     if a.out is None:
         a.out = os.path.join(BUILD, "raw_" + locale)
     os.makedirs(a.out, exist_ok=True)

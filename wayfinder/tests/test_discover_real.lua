@@ -17,13 +17,15 @@ local disc = Discover.new({ data = data, state = st, places = pl })
 H.ok(disc:enabled(), 'discover enabled')
 
 -- Fargoth's ring: unstarted, available, in Seyda Neen, start objective talks to fargoth
+local census = require('fixtures.locale_names_' .. H.locale).space['seyda neen, census and excise office']
+local startArea = assert(pl:areaOf(census), 'census office area')
 local f = st:unstartedGroup('ms_fargothring')
 H.ok(f, 'fargoth ring unstarted'); H.eq(f.status, 'available', 'fargoth available')
-H.eq(starts.ms_fargothring.area, 'a:seyda neen', 'start area')
-H.eq(pl:areaName('a:seyda neen') ~= nil and pl:areaName('a:seyda neen') ~= '', true, 'area has a name')
-H.eq(disc:placeOf(f), 'a:seyda neen', 'placeOf')
+H.eq(starts.ms_fargothring.area, startArea, 'start area')
+H.eq(pl:areaName(startArea) ~= nil and pl:areaName(startArea) ~= '', true, 'area has a name')
+H.eq(disc:placeOf(f), startArea, 'placeOf')
 local ids = {}
-for _, g in ipairs(disc:hereUnstarted('a:seyda neen', true)) do ids[g.id] = true end
+for _, g in ipairs(disc:hereUnstarted(startArea, true)) do ids[g.id] = true end
 H.ok(ids.ms_fargothring, 'listed as available in Seyda Neen')
 H.ok(st:select('ms_fargothring'), 'selectable')
 local ctx = { space = '@ext', from = { space = '@ext', x = 0, y = 0, z = 0 }, stageOf = function(id) return st:stageOf(id) end, count = function() return 0 end }
