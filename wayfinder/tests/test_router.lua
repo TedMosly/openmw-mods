@@ -286,6 +286,11 @@ do
   check(r1 and r2, "synthetic: enter room A")
   check(r1 and r2 and r1.cost - r2.cost == 1500 + 50 * 40, "locked door: penalty 1500 + 40*level, removed by key (" .. tostring(r1 and r2 and r1.cost - r2.cost) .. ")")
   check(r1 and r1.steps[1].lock and r1.steps[1].lock.key == "k", "lock table is passed through on the step")
+  -- a door found missing in game (opts.blocked) is never used; nothing else changes
+  local rb = R:route(from, { tgt }, { has_item = function(id) return id == "k" end, blocked = { [1] = true } })
+  check(rb == nil, "blocked door: room A has no other way in")
+  local rx = R:route(from, { { space = "@ext", x = 5000, y = 0, z = 0, id = "x" } }, { blocked = { [1] = true } })
+  check(rx and #steps_of(rx, "door") == 0, "blocked door: exterior route unaffected")
   -- one-way: from inside A the only exit is the back door (node 5 -> 6)
   local r3 = R:route({ space = "a", x = 0, y = 0, z = 0 }, { { space = "@ext", x = 5000, y = 0, z = 0, id = "x" } }, {})
   check(r3 and r3.steps[1].ref == "d2", "one-way exit is taken from inside")

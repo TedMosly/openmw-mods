@@ -390,6 +390,28 @@ local liveTargetPos
 local foundActors, searchAsked = {}, {}
 local ASK_EVERY = 60
 local refreshFound = {}  -- ids whose last answer is old enough to ask again
+-- door nodes the route used but that are missing or disabled in the game (a building not built yet, a door a script
+-- hides): the router leaves them out for this session
+local blockedDoors = {}
+local DOOR_CHECK_RANGE, DOOR_MATCH = 3000, 250
+--- When the next waypoint is a door close enough to be loaded, check that an enabled door stands there.
+-- Returns true when the door is missing (and records it).
+local function checkRouteDoor(wp, from)
+  if not wp or wp.kind ~= 'door' or not wp.node or blockedDoors[wp.node] then return false end
+  if wp.space ~= from.space then return false end
+  local dx, dy = wp.x - from.x, wp.y - from.y
+  if from.space == '@ext' and dx * dx + dy * dy > DOOR_CHECK_RANGE * DOOR_CHECK_RANGE then return false end
+  for _, d in ipairs(nearby.doors) do
+    local ok, here = pcall(function()
+      local p = d.position
+      local ex, ey, ez = p.x - wp.x, p.y - wp.y, p.z - (wp.z or p.z)
+      return ex * ex + ey * ey + ez * ez < DOOR_MATCH * DOOR_MATCH and d.enabled ~= false
+    end)
+    if not ok or here then return false end -- unreadable: assume the door is there
+  end
+  blockedDoors[wp.node] = true
+  return true
+end
 local deadChanged = false
 local relevantDead = {}  -- recordIds required dead by the current objectives
 
@@ -580,9 +602,15 @@ local function refreshNav(now, force)
   end
   local recomputed = nav:update(from, {
     sig = sig, objectives = cur.objectives, secondary = secondary, force = force or drift,
-    settings = { allow_travel = cfg.allowTravel, allow_teleport = cfg.allowTeleport },
+    settings = { allow_travel = cfg.allowTravel, allow_teleport = cfg.allowTeleport, blocked = blockedDoors },
     hasItem = function(id) return countItem(id) > 0 end,
   })
+  -- the route leads through a door that isn't in the game right now: leave it out and route again next refresh
+  if nav.primary and checkRouteDoor(nav.primary.wp, from) then
+    dbg(string.format('door missing in game, left out of routes: node %s (%s)', tostring(nav.primary.wp.node),
+      tostring(nav.primary.wp.label)))
+    settingsRev = settingsRev + 1 -- part of the route signature: the next refresh routes again without that door
+  end
   if recomputed then
     dots.key = nil
     if debugFlag then

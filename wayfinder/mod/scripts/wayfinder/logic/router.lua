@@ -8,6 +8,7 @@
 -- from    = { space=, x=, y=, z= }
 -- targets = { { space=, x=, y=, z=, id=<anything> }, ... }
 -- opts    = { allow_travel=true, allow_teleport=true, has_item=function(id) -> bool,
+--             blocked={ [node]=true } (door nodes not usable: missing or disabled in game),
 --             max_expansions=N, walk_waypoints=false (also emit exterior "walk" steps for road nodes),
 --             lock_base=1500, lock_per_level=40 (cost penalty added when leaving through a locked door
 --             without owning its key), direct_max=8000 }
@@ -123,6 +124,7 @@ function Router:start(from, targets, opts)
     max_exp = opts.max_expansions or 400000,
     allow_travel = opts.allow_travel ~= false, allow_teleport = opts.allow_teleport ~= false,
     has_item = opts.has_item or function() return false end,
+    blocked = opts.blocked,
     lock_base = opts.lock_base or 1500, lock_per_level = opts.lock_per_level or 40,
     tspace = {}, tlinks = {}, far = false,
   }
@@ -263,6 +265,8 @@ function Router:route_step(st, budget)
             local req = edge_req and edge_req[u] and edge_req[u][k]
             if req and not has_item(req) then ok = false end
           end
+          -- a door the player found missing or disabled in the game (e.g. a building not built yet)
+          if ok and kind == "door" and st.blocked and st.blocked[u] then ok = false end
           if ok then
             relax(st, e[i], d + e[i + 1] + (kind == "door" and lock_pen or 0), u, kind, k)
           end
