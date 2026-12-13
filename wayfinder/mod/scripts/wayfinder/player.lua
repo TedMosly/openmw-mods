@@ -388,7 +388,8 @@ local live = { index = {}, at = -100, space = nil, sig = '' }
 local liveTargetPos
 -- Where moved quest actors are now, from the global search (actor_finder.lua): id -> { space, x, y, z, at, ... }
 local foundActors, searchAsked = {}, {}
-local FOUND_TTL, ASK_EVERY = 90, 60
+local ASK_EVERY = 60
+local refreshFound = {}  -- ids whose last answer is old enough to ask again
 local deadChanged = false
 local relevantDead = {}  -- recordIds required dead by the current objectives
 
@@ -460,8 +461,10 @@ local function makeCtx(space)
     live = function(id) return live.index[id] end,
     liveSpace = live.space,
     found = function(id)
+      -- the last answer stays in use until a newer one arrives (no gap where the old spot comes back);
+      -- once it is older than ASK_EVERY a fresh search is requested
       local f = foundActors[id]
-      if f and core.getRealTime() - f.at > FOUND_TTL then foundActors[id] = nil; return nil end
+      if f and core.getRealTime() - f.at > ASK_EVERY then refreshFound[id] = true end
       return f
     end,
     isLocked = function(id)
@@ -500,6 +503,11 @@ local function resolveGroup(group, now, space, forceScan)
     list, items = resolver:resolve(group, ctx)
   end
   -- actors missing from their spot: ask the global script where they are (at most once a minute per actor)
+  for id in pairs(refreshFound) do
+    resolver.wantSearch = resolver.wantSearch or {}
+    resolver.wantSearch[id] = true
+  end
+  refreshFound = {}
   if resolver.wantSearch then
     local t = core.getRealTime()
     for id in pairs(resolver.wantSearch) do
@@ -946,8 +954,14 @@ end
 
 liveTargetPos = function(p, wp)
   local ids = {}
-  if p.route and p.route.target and p.route.target.id then ids[#ids + 1] = p.route.target.id end
-  for _, id in ipairs(p.objective and p.objective.liveIds or {}) do ids[#ids + 1] = id end
+  local tgt = p.route and p.route.target
+  if tgt and tgt.holder then
+    -- an item carried by an actor or kept in a container: follow the holder, never another loose copy of the item
+    ids[1] = tgt.holder
+  else
+    if tgt and tgt.id then ids[#ids + 1] = tgt.id end
+    for _, id in ipairs(p.objective and p.objective.liveIds or {}) do ids[#ids + 1] = id end
+  end
   local bx, by, bz, bd
   for _, id in ipairs(ids) do
     for _, e in ipairs(live.index[id] or {}) do

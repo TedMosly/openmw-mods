@@ -9,6 +9,8 @@ local Resolver = {}
 Resolver.__index = Resolver
 
 local MAX_CANDIDATES = 48
+-- an exterior actor this close to the player is in a loaded cell (cells are 8192 units, the active grid is 3x3)
+local LOADED_RADIUS = 6000
 
 function Resolver.new(data)
   return setmetatable({ data = data }, Resolver)
@@ -75,7 +77,13 @@ function Resolver:candidates(ids, ctx)
           -- where the actor is now: asked to the global search (player.lua sends the request, ctx.found answers)
           self.wantSearch = self.wantSearch or {}
           local f = ctx.found and ctx.found(tid)
+          -- the answer points at the place the player is in, yet the live scan doesn't see the actor: the answer is out
+          -- of date. In an exterior only the cells around the player are loaded, so that holds only when it is close.
           local inThere = f and f.space == ctx.space and ctx.liveSpace == ctx.space
+          if inThere and type(f.space) == 'string' and f.space:sub(1, 1) == '@' then
+            local fr = ctx.from
+            inThere = fr and f.x and ((f.x - fr.x) ^ 2 + (f.y - fr.y) ^ 2) < LOADED_RADIUS * LOADED_RADIUS or false
+          end
           if f and f.space and not f.disabled and not f.dead and not inThere then
             out[#out + 1] = { space = f.space, x = f.x, y = f.y, z = f.z, id = tid, found = true }
           else

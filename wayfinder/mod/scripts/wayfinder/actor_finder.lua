@@ -24,7 +24,8 @@ local function status(obj)
 end
 
 local function answer(player, id, obj)
-  if not player or not player:isValid() then return end
+  local okV, valid = pcall(function() return player and player:isValid() end)
+  if not okV or not valid then return end
   if not obj then
     player:sendEvent('WayfinderActorFound', { id = id, found = false })
     return
@@ -102,7 +103,9 @@ return {
       if not job then
         local req = table.remove(queue, 1)
         if not req then return end
-        job = start(req)
+        local okS, j = pcall(start, req)
+        if not okS then answer(req.player, req.id, nil); return end
+        job = j
         if not job then return end
       end
       local ok, finished = pcall(step, job)
