@@ -63,6 +63,12 @@ function Data:starts()
       for _, x in ipairs(e.gates or {}) do g[#g + 1] = x end
       for _, x in ipairs(fx.gates or {}) do g[#g + 1] = x end
       e.gates = g
+      if fx.requireGlobals then
+        local r = {}
+        for _, v in ipairs(e.requireGlobals or {}) do r[#r + 1] = v end
+        for _, v in ipairs(fx.requireGlobals) do r[#r + 1] = v end
+        e.requireGlobals = r
+      end
       if fx.excludedBy then
         local x = {}
         for _, v in ipairs(e.excludedBy or {}) do x[#x + 1] = v end

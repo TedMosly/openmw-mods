@@ -1104,6 +1104,7 @@ liveTargetPos = function(p, wp)
   return bx, by, bz
 end
 
+local globalsRead = { next = 0, names = nil }
 local stepText = { route = nil, lines = {} }
 local function hudView()
   local p = nav and nav.primary
@@ -1298,6 +1299,17 @@ local function tick()
       core.sendGlobalEvent('WayfinderReadFactions', self)
     end
   end
+  -- mwscript globals that gate some quest starts (data/start_fixes.lua): read every 5 s through globals.lua
+  if now >= globalsRead.next then
+    globalsRead.next = now + 5
+    if globalsRead.names == nil then
+      local ok, names = pcall(function() return state:globalNames() end)
+      globalsRead.names = ok and names or {}
+    end
+    if #globalsRead.names > 0 then
+      core.sendGlobalEvent('WayfinderGetGlobals', { player = self, names = globalsRead.names })
+    end
+  end
   checkEncoding(now)
   ensureSpell(now)
   pollSpell(now)
@@ -1397,6 +1409,15 @@ return {
         pendingForce = true
         settingsRev = settingsRev + 1
       end
+    end,
+    WayfinderGlobals = function(d)
+      guarded('WayfinderGlobals', function()
+        if type(d) == 'table' and state:setGlobals(d.values) then
+          dbg('globals changed: quest offers updated')
+          pendingForce = true
+          settingsRev = settingsRev + 1
+        end
+      end)
     end,
     WayfinderFactions = function(d)
       if factionStats and (factionStats.tribes ~= d.tribes or factionStats.votes ~= d.votes) then

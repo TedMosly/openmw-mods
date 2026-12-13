@@ -220,6 +220,33 @@ local function gateName(self, id)
   return n
 end
 
+--- Values of mwscript globals read in game ({ name = number }). Returns true when something changed.
+function State:setGlobals(values)
+  if type(values) ~= 'table' then return false end
+  self.globals = self.globals or {}
+  local changed = false
+  for k, v in pairs(values) do
+    if type(k) == 'string' and type(v) == 'number' and self.globals[k] ~= v then
+      self.globals[k] = v
+      changed = true
+    end
+  end
+  if changed then self.rev = (self.rev or 0) + 1 end
+  return changed
+end
+
+--- Names of the mwscript globals some start entry depends on.
+function State:globalNames()
+  local seen, out = {}, {}
+  for _, s in pairs(self:startsMap() or {}) do
+    for _, r in ipairs(type(s) == 'table' and s.requireGlobals or {}) do
+      if type(r.global) == 'string' and not seen[r.global] then seen[r.global] = true; out[#out + 1] = r.global end
+    end
+  end
+  table.sort(out)
+  return out
+end
+
 --- Pseudo-groups `{ id, name, started = <all ids>, unstarted = true, status = 'available'|'locked', locked = { {id,name} } }`
 -- for every group of starts.lua with no started id. Sorted by name; rebuilt when the state revision changes.
 function State:unstartedGroups()
@@ -229,6 +256,11 @@ function State:unstartedGroups()
   for gid, s in pairs(starts or {}) do
     -- excludedBy: alternative quests; once one of them has started, this one can no longer be started
     local excluded = false
+    -- mwscript globals the starting dialogue requires: not met -> not offered; not read yet -> no effect
+    for _, r in ipairs(s.requireGlobals or {}) do
+      local v = self.globals and self.globals[r.global]
+      if v ~= nil and not compare(r.op or '>=', v, r.value or 0) then excluded = true; break end
+    end
     for _, x in ipairs(s.excludedBy or {}) do
       if type(x) == 'table' then
         -- a journal condition: { id, op, value }

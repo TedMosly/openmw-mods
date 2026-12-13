@@ -50,4 +50,29 @@ H.ok(hasOwn and hasFix, 'co_10 keeps its generated gate and gets the choice gate
 local n = #data:starts().co_10.gates
 H.eq(#data:starts().co_10.gates, n, 'fixes merged once')
 
+-- mwscript globals (requireGlobals): unknown -> as before; not met -> not offered; met -> offered as usual
+local function statusG(quests, globals)
+  local st = State.new({ data = data })
+  st:resync(quests)
+  if globals then st:setGlobals(globals) end
+  local out = {}
+  for _, gg in ipairs(st:unstartedGroups()) do out[gg.id] = gg.status end
+  return out, st
+end
+local base = statusG({})
+H.ok(base.va_vamphunter ~= nil and base.va_vampcountess ~= nil, 'globals not read yet: vampire quests listed as before')
+local sg, stg = statusG({}, { vampclan = 0, freedslavescounter = 3, skaalattack = 0, colonystate = 0 })
+H.eq(sg.va_vamphunter, nil, 'not a vampire: Aundae quest hidden')
+H.eq(sg.va_vampcountess, nil, 'not a vampire: Berne quest hidden')
+H.eq(sg.ms_jobashaabolitionist, nil, '3 slaves freed: abolitionist quest hidden')
+H.eq(sg.bm_skaalattack, nil, 'Skaal attack not under way: hidden')
+sg = statusG({}, { vampclan = 2, freedslavescounter = 31 })
+H.eq(sg.va_vamphunter, nil, 'Berne vampire: Aundae quest hidden')
+H.ok(sg.va_vampcountess ~= nil, 'Berne vampire: Berne quest listed')
+H.ok(sg.ms_jobashaabolitionist ~= nil, '31 slaves freed: abolitionist quest listed')
+local names = stg:globalNames()
+H.eq(table.concat(names, ','), 'colonystate,freedslavescounter,skaalattack,vampclan', 'globals the player script asks for')
+H.eq(stg:setGlobals({ vampclan = 0 }), false, 'same value: no change, no revision bump')
+H.eq(stg:setGlobals({ vampclan = 1 }), true, 'new value: change reported')
+
 H.done('test_start_fixes')
