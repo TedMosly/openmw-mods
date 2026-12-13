@@ -60,6 +60,11 @@ local function indexedName(self, info)
   if info.mainland and self.journalTitle and not info.hidden then
     return self.journalTitle(info.ids[1]) or info.name
   end
+  -- Translated data (Italian): the installed game's own quest title wins when it is translated (differs from English).
+  if info.name_en and self.journalTitle and not info.hidden then
+    local ok, t = pcall(self.journalTitle, info.ids[1])
+    if ok and type(t) == 'string' and t:find('%S') and t ~= info.name_en then return t end
+  end
   return info.name
 end
 
@@ -222,7 +227,12 @@ function State:unstartedGroups()
   local list, map = {}, {}
   local starts = self:startsMap()
   for gid, s in pairs(starts or {}) do
-    if not self.groups[gid] then
+    -- excludedBy: alternative quests; once one of them has started, this one can no longer be started
+    local excluded = false
+    for _, xid in ipairs(s.excludedBy or {}) do
+      if (self:stageOf(xid) or 0) > 0 then excluded = true; break end
+    end
+    if not self.groups[gid] and not excluded then
       local info = self:_groupInfo(gid)
       local name = indexedName(self, info)
       if not name or name == '' then name = Text.humanize(gid) end

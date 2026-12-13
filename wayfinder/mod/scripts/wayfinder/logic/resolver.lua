@@ -60,7 +60,34 @@ function Resolver:candidates(ids, ctx)
           skip = true
         end
       end
-      if not skip then out[#out + 1] = c end
+      if not skip then
+        -- In an interior every actor is loaded: a quest actor missing from the cell the player is in has moved away
+        -- (or was disabled by a script). The old placement is kept but marked, and known later places are added.
+        self.goneFrom = self.goneFrom or {}
+        local gk = tid .. '|' .. tostring(c.space)
+        local here = ctx.live and ctx.liveSpace and ctx.liveSpace == ctx.space and c.space == ctx.space
+        if here and live and #live > 0 then self.goneFrom[gk] = nil end
+        if here and not c.holder and type(c.space) == 'string' and c.space:sub(1, 1) ~= '@' and not (live and #live > 0) then
+          self.goneFrom[gk] = true -- remembered for this session, so the route stays right after leaving the cell
+        end
+        if self.goneFrom[gk] and not (live and #live > 0) then
+          c.stale = true
+          -- where the actor is now: asked to the global search (player.lua sends the request, ctx.found answers)
+          self.wantSearch = self.wantSearch or {}
+          local f = ctx.found and ctx.found(tid)
+          local inThere = f and f.space == ctx.space and ctx.liveSpace == ctx.space
+          if f and f.space and not f.disabled and not f.dead and not inThere then
+            out[#out + 1] = { space = f.space, x = f.x, y = f.y, z = f.z, id = tid, found = true }
+          else
+            if f and f.dead then c.foundState = 'dead' elseif f and f.disabled then c.foundState = 'away' end
+            if not f or inThere then self.wantSearch[tid] = true end
+            for _, sp in ipairs(self.altPlaces and self.altPlaces[tid] or {}) do
+              if sp ~= c.space then out[#out + 1] = { space = sp, space_only = true, id = tid, alt = true } end
+            end
+          end
+        end
+        out[#out + 1] = c
+      end
     end
   end
   if #out > MAX_CANDIDATES then
@@ -112,6 +139,9 @@ function Resolver:resolve(group, ctx)
   local tr = ctx.tr or I18n.get
   if not group then return list, items end
   local startFound = false
+  -- Steps hidden only because another quest must progress first: listed at the end as "After <quest>: <step>"
+  -- so the player knows why the step is not available (see lockedNote below).
+  local lockedSteps, shownHints = {}, {}
   local customId, customSteps = Factions.resolve(self.data, group, ctx, tr)
   for _, id in ipairs(customId and {customId} or group.started or {}) do
     local stage, started, finished
@@ -174,6 +204,8 @@ function Resolver:resolve(group, ctx)
           blocked = true
         end
         local missing = {}
+        local preBlocked = blocked
+        local lockReq, journalOther = nil, false
         local reqs = obj.requires or {}
         local key = id .. ':' .. tostring(usedStage) .. ':' .. (obj.stepKey or i)
         local done = ctx.manual and ctx.manual(key) or false
@@ -199,7 +231,12 @@ function Resolver:resolve(group, ctx)
             if have ~= nil and have < need and not done then missing[#missing + 1] = { kind = 'gold', req = req, have = have, need = need } end
           elseif req.type == 'journal' and ctx.stageOf then
             local cur = ctx.stageOf(req.id)
-            if not compare(req.op or '>=', cur or 0, req.value or 0) then blocked = true end
+            if not compare(req.op or '>=', cur or 0, req.value or 0) then
+              blocked = true
+              local op, val = req.op or '>=', req.value or 0
+              local needsProgress = op == '>=' or op == '>' or (op == '==' and val > 0)
+              if req.id ~= id and needsProgress and not lockReq then lockReq = req else journalOther = true end
+            end
           end
         end
         -- explicit prerequisite objective: hide once the matching requirement of its parent is met
@@ -226,7 +263,13 @@ function Resolver:resolve(group, ctx)
           local pkey = id .. ':' .. tostring(usedStage) .. ':' .. obj.prereq_of
           if matched and (not unmet or (ctx.manual and ctx.manual(pkey))) then hide = true end
         end
+        if blocked and not preBlocked and lockReq and not journalOther and not group.unstarted
+            and type(obj.hint) == 'string' and obj.hint ~= '' then
+          lockedSteps[#lockedSteps + 1] = { quest = id, stage = stage, stageUsed = usedStage, idx = i, req = lockReq,
+            hint = obj.hint, action = obj.action, key = key }
+        end
         if not blocked and not hide then
+          if type(obj.hint) == 'string' then shownHints[obj.hint] = true end
           local entry = {
             quest = id, stage = stage, stageUsed = usedStage, rank = obj.rank or i, action = obj.action or 'note', idx = i,
             hint = obj.hint or '', confidence = obj.confidence or 0, topic = obj.topic or nil, choice = obj.choice or nil,
@@ -261,7 +304,46 @@ function Resolver:resolve(group, ctx)
               }
             end
           end
+          -- A step whose dialogue topic the player has not heard yet: say so (the topic may still come up in that talk).
+          if obj.action == 'talk' and obj.topic and ctx.topicKnown and type(obj.src) == 'string' then
+            local infoId = obj.src:match('^info:(.+)$')
+            if infoId and ctx.topicKnown(infoId) == false then
+              entry.topicLocked = true
+              entry.hint = ((entry.hint or ''):gsub('%.$', '')) .. ' ' .. tr('hint_topic_locked') .. '.'
+            end
+          end
           if keepTarget then entry.deadId = keepTarget end
+          -- the actor is not where the data puts it: drop that spot when another place is known, and say so
+          if #targets > 0 then
+            local fresh, anyStale = {}, false
+            for _, t in ipairs(targets) do
+              if t.stale then anyStale = true else fresh[#fresh + 1] = t end
+            end
+            if anyStale then
+              if #fresh > 0 then targets = fresh end
+              -- keep looking for the actor itself: the replacement place may be only a cell, not a person
+              entry.liveIds = obj.targets
+              local foundAt, fstate
+              for _, t in ipairs(targets) do if t.found then foundAt = t.space; break end end
+              if not foundAt then
+                for _, t in ipairs(targets) do if t.foundState then fstate = t.foundState; break end end
+              end
+              local note
+              if fstate == 'dead' then
+                note = tr('hint_actor_dead')
+              elseif fstate == 'away' then
+                note = tr('hint_actor_away')
+              elseif foundAt then
+                local w = self.data and self.data.world and self.data:world()
+                local sp = w and w.spaces and w.spaces[foundAt]
+                local place = foundAt == '@ext' and tr('place_outdoors') or (sp and sp.name) or foundAt
+                note = tr('hint_actor_found', { place = place })
+              else
+                note = tr('hint_actor_moved')
+              end
+              entry.hint = ((entry.hint or ''):gsub('%.$', '')) .. ' ' .. note .. '.'
+            end
+          end
           entry.targets = targets
           -- A script can spawn a quest actor with no placement in the ESM.
           -- Retain its record ID for the nearby scan until it comes into range.
@@ -356,7 +438,28 @@ function Resolver:resolve(group, ctx)
         end
       end
       for _, rest in pairs(byParent) do for _, e in ipairs(rest) do out[#out + 1] = e end end -- parent missing/hidden
+      -- an unheard topic is only noted, never reordered: the NPC the step names often introduces the topic himself
       for _, e in ipairs(out) do list[#list + 1] = e end
+    end
+  end
+  -- Locked steps go last (never ahead of a step that is available now) and have no marker.
+  local seenLocked = {}
+  for _, l in ipairs(lockedSteps) do
+    if not shownHints[l.hint] and not seenLocked[l.hint] then
+      seenLocked[l.hint] = true
+      local gid = self.data and self.data:groupOf(l.req.id)
+      local info = gid and self.data:groupInfo(gid)
+      local title = info and info.name
+      -- the blocking quest is part of this group: its own steps are already in the list, the note would repeat them
+      if gid and gid == group.id then title = nil end
+      if title and title ~= '' then
+        local step = l.hint:gsub('%.$', '')
+        list[#list + 1] = {
+          quest = l.quest, stage = l.stage, stageUsed = l.stageUsed, rank = 1000 + l.idx, idx = l.idx,
+          action = 'note', hint = tr('hint_locked_after', { quest = title, step = step }), confidence = 0,
+          requires = {}, any = false, targets = {}, locked = true, key = l.key .. ':locked',
+        }
+      end
     end
   end
   return list, items

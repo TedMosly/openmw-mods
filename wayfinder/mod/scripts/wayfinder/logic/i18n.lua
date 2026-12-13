@@ -7,6 +7,7 @@ local I = { lang = 'en', pref = 'auto', metaLocale = nil }
 local tables = {
   en = require('scripts.wayfinder.logic.strings_en'),
   ru = require('scripts.wayfinder.logic.strings_ru'),
+  it = require('scripts.wayfinder.logic.strings_it'),
 }
 I.tables = tables
 
@@ -19,11 +20,11 @@ local function apply()
   }
 end
 
---- pref: 'auto' | 'en' | 'ru'; metaLocale: data/meta.lua locale ('ru' | 'en' | nil).
+--- pref: 'auto' | 'en' | 'ru' | 'it'; metaLocale: data/meta.lua locale ('ru' | 'en' | 'it' | nil).
 function I.configure(pref, metaLocale)
   I.pref, I.metaLocale = pref or 'auto', metaLocale
   local lang = I.pref
-  if lang ~= 'en' and lang ~= 'ru' then lang = metaLocale or 'en' end
+  if lang ~= 'en' and lang ~= 'ru' and lang ~= 'it' then lang = metaLocale or 'en' end
   if not tables[lang] then lang = 'en' end
   I.lang = lang
   apply()

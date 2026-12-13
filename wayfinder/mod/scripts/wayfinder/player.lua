@@ -29,6 +29,7 @@ local I18n = require('scripts.wayfinder.logic.i18n')
 local U8 = require('scripts.wayfinder.logic.utf8x')
 local JournalTitle = require('scripts.wayfinder.logic.journaltitle')
 local Locale = require('scripts.wayfinder.logic.locale')
+local Italian = require('scripts.wayfinder.logic.italian')
 local okLoc, locales = pcall(require, 'scripts.wayfinder.data.locales')
 if not okLoc or type(locales) ~= 'table' then locales = { default = 'en', available = { 'en' } } end
 local function l10n(key, args) return I18n.get(key, args) end
@@ -58,7 +59,7 @@ local function chooseData(pref)
     return require(Locale.prefix(l) .. 'names')
   end
   dataChoice = Locale.detect({ available = avail, default = default, pref = pref, loadNames = loadNames, live = liveName,
-    gmst = okG and type(gmst) == 'string' and gmst or nil })
+    gmst = okG and type(gmst) == 'string' and gmst or nil, italian = Italian.isItalian(core.getGMST) })
   dataChoice.gmst = okG and gmst or ''
   dataPrefix = Locale.prefix(dataChoice.locale)
   local okM, m = pcall(require, dataPrefix .. 'meta')
@@ -140,7 +141,7 @@ guarded('register settings', function()
       { key = 'guidanceProfile', renderer = 'select', name = 'guidanceProfile', description = 'guidanceProfile_desc',
         default = DEFAULTS.guidanceProfile, argument = { l10n = L10N, items = Profiles.items } },
       { key = 'language', renderer = 'select', name = 'language', description = 'language_desc',
-        default = DEFAULTS.language, argument = { l10n = L10N, items = { 'auto', 'en', 'ru' } } },
+        default = DEFAULTS.language, argument = { l10n = L10N, items = { 'auto', 'en', 'ru', 'it' } } },
       { key = 'dataLanguage', renderer = 'select', name = 'dataLanguage', description = 'dataLanguage_desc',
         default = DEFAULTS.dataLanguage, argument = { l10n = L10N, items = (function()
           local t = { 'auto' }
@@ -241,8 +242,94 @@ guarded('register triggers', function()
 end)
 
 -- ------------------------------------------------------------------ core objects
-local data = Data.new({ prefix = dataPrefix, live = liveName, preferLive = dataChoice.liveFallback })
+-- Dialogue topic of an INFO id in the installed game: { name = display name, id = record id }. Built once, lazily.
+local topicByInfo = nil
+local function topicOfInfo(infoId)
+  if topicByInfo == nil then
+    topicByInfo = {}
+    local ok, err = pcall(function()
+      local recs = core.dialogue.topic.records
+      for i = 1, #recs do
+        pcall(function()
+          local rec = recs[i]
+          local t = { name = rec.name or rec.id, id = rec.id }
+          local infos = rec.infos
+          if infos then
+            for j = 1, #infos do
+              local info = infos[j]
+              if info and info.id ~= nil then topicByInfo[tostring(info.id)] = t end
+            end
+          end
+        end)
+      end
+    end)
+    if not ok then log('topic names unavailable: ' .. tostring(err)) end
+  end
+  return topicByInfo[tostring(infoId)]
+end
+--- Whether the player already knows the dialogue topic of an INFO: true/false, nil when it cannot be told.
+-- Known topics are read from the player's journal at most every 2 seconds. If the engine gives no topics at all
+-- (older OpenMW, or a different API shape), the answer is nil and nothing is flagged.
+local knownSet, knownAt = nil, -100
+local function knownTopics()
+  local now = core.getRealTime()
+  if knownSet ~= nil and now - knownAt < 2 then return knownSet end
+  knownAt = now
+  local set, n = {}, 0
+  local function add(t)
+    if t == nil then return end
+    local okI, id = pcall(function() return t.id or t.name end)
+    if okI and type(id) == 'string' and id ~= '' then set[string.lower(id)] = true; n = n + 1 end
+  end
+  pcall(function()
+    local topics = types.Player.journal(self).topics
+    for i = 1, #topics do add(topics[i]) end
+  end)
+  if n == 0 then
+    pcall(function()
+      for k, t in pairs(types.Player.journal(self).topics) do
+        if type(k) == 'string' then set[string.lower(k)] = true; n = n + 1 else add(t) end
+      end
+    end)
+  end
+  knownSet = n > 0 and set or false
+  return knownSet
+end
+local function topicKnown(infoId)
+  local t = infoId and topicOfInfo(infoId)
+  if not t or type(t.id) ~= 'string' then return nil end
+  local set = knownTopics()
+  if not set then return nil end
+  return set[string.lower(t.id)] == true
+end
+
+-- Italian: English data + translation tables; names and topics are read from the installed game.
+local dataOpts = { prefix = dataPrefix, live = liveName, preferLive = dataChoice.liveFallback }
+if meta.fallback then
+  local okT, trTable = pcall(require, dataPrefix .. 'tr')
+  local okN, enNames = pcall(require, Locale.prefix(meta.fallback) .. 'names')
+  local function liveTopic(infoId)
+    local t = topicOfInfo(infoId)
+    return t and t.name or nil
+  end
+  local function liveTitle(qid)
+    local rec = core.dialogue.journal.records[qid]
+    return rec and rec.questName or nil
+  end
+  local it = Italian.new({ tr = okT and trTable or {}, enNames = okN and enNames or {}, liveName = liveName,
+    liveTopic = liveTopic, liveTitle = liveTitle,
+    extra = (function() local ok, x = pcall(require, dataPrefix .. 'extra'); return ok and x or {} end)() })
+  dataOpts.fallbackPrefix = Locale.prefix(meta.fallback)
+  dataOpts.translate = it.translate
+  if not okT then log('translation table missing: ' .. tostring(trTable)) end
+end
+local data = Data.new(dataOpts)
 local resolver = Resolver.new(data)
+-- places where a quest actor is known to go later (data/<locale>/extra.lua altPlaces), used when it is not at its spot
+do
+  local okX, X = pcall(require, dataPrefix .. 'extra')
+  if okX and type(X) == 'table' and type(X.altPlaces) == 'table' then resolver.altPlaces = X.altPlaces end
+end
 -- Use installed titles for indexed mainland quests and started records outside the index.
 local state = State.new({
   data = data, autoSwitch = function() return cfg.autoSwitch end,
@@ -298,6 +385,10 @@ local function countItem(id)
 end
 
 local live = { index = {}, at = -100, space = nil, sig = '' }
+local liveTargetPos
+-- Where moved quest actors are now, from the global search (actor_finder.lua): id -> { space, x, y, z, at, ... }
+local foundActors, searchAsked = {}, {}
+local FOUND_TTL, ASK_EVERY = 90, 60
 local deadChanged = false
 local relevantDead = {}  -- recordIds required dead by the current objectives
 
@@ -361,11 +452,18 @@ local function makeCtx(space)
     space = space, from = playerFrom(), factions = factionStats,
     atBeacon = beacon and beacon.atBeacon, absolonHostile = absolonHostile,
     stageOf = function(id) return state:stageOf(id) end,
+    topicKnown = topicKnown,
     count = countItem, tr = l10n,
     dead = function(id) return state:killCount(id) end,
     gold = function() return countItem('gold_001') end,
     manual = function(key) return state:isManual(key) end,
     live = function(id) return live.index[id] end,
+    liveSpace = live.space,
+    found = function(id)
+      local f = foundActors[id]
+      if f and core.getRealTime() - f.at > FOUND_TTL then foundActors[id] = nil; return nil end
+      return f
+    end,
     isLocked = function(id)
       for _, door in ipairs(nearby.doors) do
         if door.recordId == id then return types.Lockable.isLocked(door) end
@@ -398,7 +496,20 @@ local function resolveGroup(group, now, space, forceScan)
       changed = scanLive(wanted, now, space)
     end
     ctx.live = saveLive
+    ctx.liveSpace = live.space
     list, items = resolver:resolve(group, ctx)
+  end
+  -- actors missing from their spot: ask the global script where they are (at most once a minute per actor)
+  if resolver.wantSearch then
+    local t = core.getRealTime()
+    for id in pairs(resolver.wantSearch) do
+      if t - (searchAsked[id] or -1e9) > ASK_EVERY then
+        searchAsked[id] = t
+        dbg('asking global search for ' .. tostring(id))
+        core.sendGlobalEvent('WayfinderFindActor', { player = self, id = id })
+      end
+    end
+    resolver.wantSearch = nil
   end
   return list, items, changed
 end
@@ -451,8 +562,16 @@ local function refreshNav(now, force)
   end
   local sig = table.concat({ state.rev, Resolver.signature(cur.objectives), inv, settingsRev,
                              tostring(cfg.allowTravel), tostring(cfg.allowTeleport), #secondary }, '|')
+  -- the routed actor walked away from where the route ends (more than ~4 m): build the route again
+  local drift = false
+  local pr = nav.primary
+  if not force and pr and pr.route and pr.route.target and pr.route.target.x and live.space == from.space
+      and pr.route.target.space == from.space then
+    local lx, ly = liveTargetPos(pr, pr.route.target)
+    if lx and Compass.dist2d(lx, ly, pr.route.target.x, pr.route.target.y) > 300 then drift = true end
+  end
   local recomputed = nav:update(from, {
-    sig = sig, objectives = cur.objectives, secondary = secondary, force = force,
+    sig = sig, objectives = cur.objectives, secondary = secondary, force = force or drift,
     settings = { allow_travel = cfg.allowTravel, allow_teleport = cfg.allowTeleport },
     hasItem = function(id) return countItem(id) > 0 end,
   })
@@ -810,6 +929,41 @@ local startReal = nil
 local hudAccum = 0
 local hudBuilt = false
 
+-- Current position of the routed actor/object, read every frame from the engine object (the scan is a 2 s snapshot).
+-- Among several copies of the same record, the one nearest to the routed point is used.
+local function livePosOf(entry)
+  local o = entry.actor
+  if o then
+    local ok, pos = pcall(function()
+      if o.isValid and not o:isValid() then return nil end
+      if o.enabled == false then return nil end
+      return o.position
+    end)
+    if ok and pos then return pos.x, pos.y, pos.z end
+  end
+  return entry.x, entry.y, entry.z
+end
+
+liveTargetPos = function(p, wp)
+  local ids = {}
+  if p.route and p.route.target and p.route.target.id then ids[#ids + 1] = p.route.target.id end
+  for _, id in ipairs(p.objective and p.objective.liveIds or {}) do ids[#ids + 1] = id end
+  local bx, by, bz, bd
+  for _, id in ipairs(ids) do
+    for _, e in ipairs(live.index[id] or {}) do
+      local x, y, z = livePosOf(e)
+      if x then
+        -- distance from the snapshot point the route was built on: picks the copy the route meant
+        local dx, dy = (e.x or x) - wp.x, (e.y or y) - wp.y
+        local d = dx * dx + dy * dy
+        if not bd or d < bd then bx, by, bz, bd = x, y, z, d end
+      end
+    end
+    if bx then break end
+  end
+  return bx, by, bz
+end
+
 local function hudView()
   local p = nav and nav.primary
   local wp = p and p.wp
@@ -823,9 +977,9 @@ local function hudView()
   }
   if wp then
     local w = { x = wp.x, y = wp.y, z = wp.z, kind = wp.kind, label = wp.label, final = wp.final }
-    if wp.final and p.route.target and live.index[p.route.target.id] and live.space == wp.space then
-      local lp = live.index[p.route.target.id][1]
-      if lp then w.x, w.y, w.z = lp.x, lp.y, lp.z end
+    if wp.final and live.space == wp.space then
+      local lx, ly, lz = liveTargetPos(p, wp)
+      if lx then w.x, w.y, w.z = lx, ly, lz end
     end
     view.wp = w
     -- the nav keeps the objective it routed for; progress text (n/N) changes without a new route, so read the fresh entry
@@ -1100,6 +1254,21 @@ return {
         pendingForce = true
         settingsRev = settingsRev + 1
       end
+    end,
+    WayfinderActorFound = function(d)
+      guarded('WayfinderActorFound', function()
+        if type(d) ~= 'table' or type(d.id) ~= 'string' then return end
+        local id = d.id:lower()
+        if d.found then
+          foundActors[id] = { space = Space.of({ isExterior = d.isExterior, name = d.name }, data:world()),
+            x = d.x, y = d.y, z = d.z, disabled = d.disabled, dead = d.dead, at = core.getRealTime() }
+        else
+          foundActors[id] = { none = true, at = core.getRealTime() }
+        end
+        dbg(string.format('global search: %s -> %s', id, d.found and tostring(foundActors[id].space) or 'not found'))
+        pendingForce = true
+        settingsRev = settingsRev + 1
+      end)
     end,
     WayfinderDied = function(d)
       guarded('WayfinderDied', function()

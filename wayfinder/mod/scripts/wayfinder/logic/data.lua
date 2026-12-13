@@ -10,6 +10,10 @@ function Data.new(opts)
   self.live = opts.live            -- function(id) -> live engine name (used when preferLive)
   self.preferLive = opts.preferLive
   self.require = opts.require or require
+  -- Optional: modules missing from this locale are read from fallbackPrefix, then passed to translate(name, mod)
+  -- (used by the Italian locale, which ships translations instead of a separate data build).
+  self.fallbackPrefix = opts.fallbackPrefix
+  self.translate = opts.translate
   self.cache = {}
   self.errors = {}
   return self
@@ -19,6 +23,13 @@ function Data:load(name)
   local c = self.cache[name]
   if c ~= nil then return c or nil end
   local ok, mod = pcall(self.require, self.prefix .. name)
+  if (not ok or type(mod) ~= 'table') and self.fallbackPrefix then
+    ok, mod = pcall(self.require, self.fallbackPrefix .. name)
+    if ok and type(mod) == 'table' and self.translate then
+      local okT, err = pcall(self.translate, name, mod)
+      if not okT then self.errors[name .. ':translate'] = tostring(err) end
+    end
+  end
   if ok and type(mod) == 'table' then
     self.cache[name] = mod
     return mod

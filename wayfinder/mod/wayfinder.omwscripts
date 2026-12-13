@@ -4,3 +4,4 @@ MENU: scripts/wayfinder/menu.lua
 PLAYER: scripts/wayfinder/player.lua
 NPC,CREATURE: scripts/wayfinder/actor.lua
 GLOBAL: scripts/wayfinder/faction_globals.lua
+GLOBAL: scripts/wayfinder/actor_finder.lua

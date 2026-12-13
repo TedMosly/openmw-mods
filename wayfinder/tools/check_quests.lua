@@ -5,7 +5,12 @@ local dirs = {}
 for i = 1, #arg do dirs[#dirs + 1] = arg[i] end
 if #dirs == 0 then
   local L = dofile(base .. "/locales.lua")
-  for _, l in ipairs(L.available) do dirs[#dirs + 1] = base .. "/" .. l end
+  for _, l in ipairs(L.available) do
+    -- a locale without its own generated data (meta.fallback) reuses another one's files: nothing to load here
+    local f = io.open(base .. "/" .. l .. "/quests_index.lua", "r")
+    if f then f:close(); dirs[#dirs + 1] = base .. "/" .. l
+    else print(string.format("skip [%s/%s]: no generated data (uses its fallback locale)", base, l)) end
+  end
 end
 local failed = 0
 for _, dir in ipairs(dirs) do
