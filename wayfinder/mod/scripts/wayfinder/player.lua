@@ -1006,6 +1006,7 @@ liveTargetPos = function(p, wp)
   return bx, by, bz
 end
 
+local stepText = { route = nil, lines = {} }
 local function hudView()
   local p = nav and nav.primary
   local wp = p and p.wp
@@ -1019,6 +1020,15 @@ local function hudView()
   }
   if wp then
     local w = { x = wp.x, y = wp.y, z = wp.z, kind = wp.kind, label = wp.label, final = wp.final }
+    -- the HUD line names the step ("Enter X", "Leave towards X", "Boat to X"), not just X: a bare name read as
+    -- "you are here" or "the objective is there". Described once per route, not per frame.
+    if not wp.final and wp.index then
+      if stepText.route ~= p.route then
+        stepText.route = p.route
+        stepText.lines = nav:describe(p.route) or {}
+      end
+      w.place = stepText.lines[wp.index]
+    end
     if wp.final and live.space == wp.space then
       local lx, ly, lz = liveTargetPos(p, wp)
       if lx then w.x, w.y, w.z = lx, ly, lz end

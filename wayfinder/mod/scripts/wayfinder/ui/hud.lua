@@ -331,7 +331,7 @@ function Hud.update(view)
     if view.noRoute then
       suffix = '  [' .. (view.noRouteText or 'No route found') .. ']'
     elseif wp and P then
-      if not wp.final then place = Text.safe(wp.label or '') end
+      if not wp.final then place = Text.safe(wp.place or wp.label or '') end
       if not view.showMarker then suffix = '  [' .. Compass.formatDistance(Compass.dist3d(P, wp), view.units) .. ']' end
     end
     local maxW = math.floor(width * .84)
