@@ -391,26 +391,67 @@ local foundActors, searchAsked = {}, {}
 local ASK_EVERY = 60
 local refreshFound = {}  -- ids whose last answer is old enough to ask again
 -- door nodes the route used but that are missing or disabled in the game (a building not built yet, a door a script
--- hides): the router leaves them out for this session
-local blockedDoors = {}
-local DOOR_CHECK_RANGE, DOOR_MATCH = 3000, 250
---- When the next waypoint is a door close enough to be loaded, check that an enabled door stands there.
--- Returns true when the door is missing (and records it).
-local function checkRouteDoor(wp, from)
-  if not wp or wp.kind ~= 'door' or not wp.node or blockedDoors[wp.node] then return false end
-  if wp.space ~= from.space then return false end
-  local dx, dy = wp.x - from.x, wp.y - from.y
-  if from.space == '@ext' and dx * dx + dy * dy > DOOR_CHECK_RANGE * DOOR_CHECK_RANGE then return false end
+-- hides): the router leaves them out. A door counts as missing only after two checks at least DOOR_CONFIRM seconds
+-- apart in the same place, never while no door at all is loaded around the player, and it is taken back as soon
+-- as the player is near it again and it is there (the building got built).
+local blockedDoors = {}      -- node -> { space, x, y, z }
+local doorSuspect = {}       -- node -> { at, space } first time the door was not seen
+local DOOR_CHECK_RANGE, DOOR_MATCH, DOOR_MOVED, DOOR_CONFIRM = 3000, 250, 2000, 2
+--- Is an enabled door standing at that node? true / false, nil when it can't be told (nothing loaded, unreadable).
+local function doorPresent(node, x, y, z)
+  local w = data:world()
+  local ref = w and w.node_ref and w.node_ref[node]
+  ref = type(ref) == 'string' and ref:lower() or nil
+  local any = false
   for _, d in ipairs(nearby.doors) do
+    any = true
     local ok, here = pcall(function()
+      if d.enabled == false then return false end
       local p = d.position
-      local ex, ey, ez = p.x - wp.x, p.y - wp.y, p.z - (wp.z or p.z)
-      return ex * ex + ey * ey + ez * ez < DOOR_MATCH * DOOR_MATCH and d.enabled ~= false
+      local ex, ey, ez = p.x - x, p.y - y, p.z - (z or p.z)
+      local d2 = ex * ex + ey * ey + ez * ez
+      if d2 < DOOR_MATCH * DOOR_MATCH then return true end
+      -- the same door moved by another mod
+      return ref ~= nil and d2 < DOOR_MOVED * DOOR_MOVED and d.recordId == ref
     end)
-    if not ok or here then return false end -- unreadable: assume the door is there
+    if not ok then return nil end
+    if here then return true end
   end
-  blockedDoors[wp.node] = true
+  if not any then return nil end
+  return false
+end
+local function nearEnough(space, x, y, from)
+  if space ~= from.space then return false end
+  if from.space ~= '@ext' then return true end
+  local dx, dy = x - from.x, y - from.y
+  return dx * dx + dy * dy <= DOOR_CHECK_RANGE * DOOR_CHECK_RANGE
+end
+--- Returns true when the route's door was just confirmed missing (and records it).
+local function checkRouteDoor(wp, from, now)
+  if not wp or wp.kind ~= 'door' or not wp.node or blockedDoors[wp.node] then return false end
+  if not nearEnough(wp.space, wp.x, wp.y, from) then return false end
+  local present = doorPresent(wp.node, wp.x, wp.y, wp.z)
+  if present ~= false then doorSuspect[wp.node] = nil; return false end
+  local s0 = doorSuspect[wp.node]
+  if not s0 or s0.space ~= from.space then
+    doorSuspect[wp.node] = { at = now, space = from.space }
+    return false
+  end
+  if now - s0.at < DOOR_CONFIRM then return false end
+  doorSuspect[wp.node] = nil
+  blockedDoors[wp.node] = { space = wp.space, x = wp.x, y = wp.y, z = wp.z }
   return true
+end
+--- Take back left-out doors that are there now. Returns true when one was taken back.
+local function healDoors(from)
+  local healed = false
+  for node, b in pairs(blockedDoors) do
+    if nearEnough(b.space, b.x, b.y, from) and doorPresent(node, b.x, b.y, b.z) == true then
+      blockedDoors[node] = nil
+      healed = true
+    end
+  end
+  return healed
 end
 
 -- Interiors are routed as if every point could be walked to, but many cells are split (tower floors reached by
@@ -418,11 +459,13 @@ end
 -- player is in, the navmesh is asked whether it can be walked to; if not, that node is left out until the player
 -- leaves the cell, and the route is built again. Only a clear answer counts: a partial path that ends far from it.
 local unreachable, unreachSpace, unreachChecked, unreachGaveUp = {}, nil, {}, false
-local UNREACH_END = 400
+local unreachSuspect = {}  -- node -> time of the first "can't walk there" answer
+-- the navmesh is built in the background after entering a cell: an answer counts only when it repeats later on
+local UNREACH_END, UNREACH_CONFIRM = 400, 3
 local routeBlocked = setmetatable({}, { __index = function(_, k) return blockedDoors[k] or unreachable[k] end })
-local function checkReachable(wp, from)
+local function checkReachable(wp, from, now)
   if from.space ~= unreachSpace then
-    unreachable, unreachChecked, unreachSpace, unreachGaveUp = {}, {}, from.space, false
+    unreachable, unreachChecked, unreachSpace, unreachGaveUp, unreachSuspect = {}, {}, from.space, false, {}
   end
   if unreachGaveUp or from.space == '@ext' or not wp or wp.final or not wp.node or wp.space ~= from.space then
     return false
@@ -436,11 +479,21 @@ local function checkReachable(wp, from)
   local FS = nearby.FIND_PATH_STATUS
   -- navmesh not ready yet, or no polygon near a point: no answer, ask again at the next refresh
   if status ~= FS.Success and status ~= FS.PartialPath then return false end
+  local far = false
+  if status == FS.PartialPath and path and #path > 0 then
+    local last = path[#path]
+    local dx, dy = last.x - wp.x, last.y - wp.y
+    far = dx * dx + dy * dy >= UNREACH_END * UNREACH_END
+  end
+  if not far then
+    unreachChecked[wp.node] = true -- walkable: settled for this visit
+    unreachSuspect[wp.node] = nil
+    return false
+  end
+  local t0 = unreachSuspect[wp.node]
+  if not t0 then unreachSuspect[wp.node] = now; return false end
+  if now - t0 < UNREACH_CONFIRM then return false end
   unreachChecked[wp.node] = true
-  if status ~= FS.PartialPath or not path or #path == 0 then return false end
-  local last = path[#path]
-  local dx, dy = last.x - wp.x, last.y - wp.y
-  if dx * dx + dy * dy < UNREACH_END * UNREACH_END then return false end
   unreachable[wp.node] = true
   return true
 end
@@ -634,15 +687,19 @@ local function refreshNav(now, force)
   end
   local recomputed = nav:update(from, {
     sig = sig, objectives = cur.objectives, secondary = secondary, force = force or drift,
-    settings = { allow_travel = cfg.allowTravel, allow_teleport = cfg.allowTeleport, blocked = routeBlocked },
+    settings = { allow_travel = cfg.allowTravel, allow_teleport = cfg.allowTeleport,
+      blocked = (next(blockedDoors) ~= nil or next(unreachable) ~= nil) and routeBlocked or nil },
     hasItem = function(id) return countItem(id) > 0 end,
   })
   -- the route leads through a door that isn't in the game right now: leave it out and route again next refresh
-  if nav.primary and checkRouteDoor(nav.primary.wp, from) then
+  if next(blockedDoors) ~= nil and healDoors(from) then
+    dbg('a left-out door is in the game again: routing with it')
+    settingsRev = settingsRev + 1
+  elseif nav.primary and checkRouteDoor(nav.primary.wp, from, now) then
     dbg(string.format('door missing in game, left out of routes: node %s (%s)', tostring(nav.primary.wp.node),
       tostring(nav.primary.wp.label)))
     settingsRev = settingsRev + 1 -- part of the route signature: the next refresh routes again without that door
-  elseif nav.primary and checkReachable(nav.primary.wp, from) then
+  elseif nav.primary and checkReachable(nav.primary.wp, from, now) then
     dbg(string.format('waypoint out of walking reach in %s, left out: node %s (%s)', tostring(from.space),
       tostring(nav.primary.wp.node), tostring(nav.primary.wp.label)))
     settingsRev = settingsRev + 1
