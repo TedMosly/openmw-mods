@@ -1,9 +1,13 @@
 """Run Wayfinder scenarios in fresh OpenMW profiles. Requires local testcfg configs."""
 
+from __future__ import annotations
+
 import argparse
+import asyncio
 import os
 import re
-import subprocess
+import shutil
+import sys
 import tempfile
 from pathlib import Path
 
@@ -18,15 +22,15 @@ ERROR = re.compile(
 )
 
 
-def validate(log, locale, scenario):
+def validate(log: str, locale: str, scenario: str) -> tuple[int, list[str]]:
+    """Check language selection, assertion counts and engine shutdown."""
     failures = [line for line in log.splitlines() if ERROR.search(line)]
-    for marker in (
+    markers = (
         f"[Wayfinder] load: spell language={locale} ",
         f"[Wayfinder] scenario {scenario.upper()} complete",
         "Quitting peacefully.",
-    ):
-        if log.count(marker) != 1:
-            failures.append(f"Expected exactly one {marker}")
+    )
+    failures.extend(f"Expected exactly one {marker}" for marker in markers if log.count(marker) != 1)
     detected = re.findall(r"\[Wayfinder\] data locale=(\w+) .*? ui=(\w+) ", log)
     if detected != [(locale, locale)]:
         failures.append(f"Wrong data/UI detection for {locale}: {detected}")
@@ -39,7 +43,8 @@ def validate(log, locale, scenario):
     return passed, failures
 
 
-def profile(folder, locale, scenario, mod):
+def profile(folder: Path, locale: str, scenario: str, mod: Path) -> None:
+    """Prepare a fresh scenario profile with isolated data directories."""
     cfg = TEST if locale == "en" else TEST / ("cfg_" + locale)
     template = (cfg / "openmw.cfg").read_text()
     lines = []
@@ -47,7 +52,8 @@ def profile(folder, locale, scenario, mod):
         key, _, value = line.partition("=")
         key, value = key.strip().lower(), value.strip().strip('"')
         if key in {"config", "user-data", "data-local"}:
-            raise ValueError(f"Redirect in {cfg}/openmw.cfg would break isolation")
+            msg = f"Redirect in {cfg}/openmw.cfg would break isolation"
+            raise ValueError(msg)
         if key == "data" and any((Path(value).expanduser() / name).is_file() for name in PLUGINS):
             continue
         if key == "content" and value.lower() in PLUGINS:
@@ -74,7 +80,8 @@ steps[#steps+1] = {at=steps[#steps].at+0.5, name='quit', run=function(c) c.core.
     (config / "settings.cfg").write_bytes((cfg / "settings.cfg").read_bytes())
 
 
-def run(folder, locale, scenario, mod, timeout):
+def run(folder: Path, locale: str, scenario: str, mod: Path, timeout: int) -> tuple[int, list[str]]:
+    """Launch one scenario and collect its assertion count and failures."""
     profile(folder, locale, scenario, mod)
     env = dict(
         os.environ,
@@ -85,7 +92,6 @@ def run(folder, locale, scenario, mod, timeout):
         ALSOFT_DRIVERS="null",
     )
     cmd = [
-        "openmw",
         "--replace=config",
         f"--config={folder / 'config'}",
         f"--user-data={folder / 'user'}",
@@ -96,20 +102,39 @@ def run(folder, locale, scenario, mod, timeout):
         "--no-sound",
     ]
     log = folder / "run.log"
-    with log.open("w") as out:
-        try:
-            result = subprocess.run(
-                cmd, check=False, env=env, timeout=timeout, stdout=out, stderr=subprocess.STDOUT
-            )
-        except subprocess.TimeoutExpired:
-            return 0, [f"Timeout after {timeout}s"]
+    try:
+        status = asyncio.run(asyncio.wait_for(_launch(cmd, env, log), timeout))
+    except TimeoutError:
+        return 0, [f"Timeout after {timeout}s"]
     count, failures = validate(log.read_text(errors="replace"), locale, scenario)
-    if result.returncode:
-        failures.append(f"OpenMW exited with status {result.returncode}")
+    if status:
+        failures.append(f"OpenMW exited with status {status}")
     return count, failures
 
 
-def main():
+def _openmw() -> Path:
+    executable = shutil.which("openmw")
+    if executable is None:
+        msg = "OpenMW not found on PATH"
+        raise FileNotFoundError(msg)
+    return Path(executable).absolute()
+
+
+async def _launch(cmd: list[str], env: dict[str, str], log: Path) -> int:
+    with log.open("wb") as out:
+        proc = await asyncio.create_subprocess_exec(
+            _openmw(), *cmd, env=env, stdout=out, stderr=asyncio.subprocess.STDOUT
+        )
+        try:
+            return await proc.wait()
+        finally:
+            if proc.returncode is None:
+                proc.kill()
+                await proc.wait()
+
+
+def main() -> int:
+    """Run the requested scenarios for each selected language."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("languages", nargs="*", default=list(LANGUAGES))
     parser.add_argument("--scenario", choices=SCENARIOS, action="append")
@@ -121,7 +146,8 @@ def main():
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
     dest = Path(tempfile.mkdtemp(prefix="openmw-", dir=build))
-    print(dest, flush=True)
+    sys.stdout.write(str(dest) + "\n")
+    sys.stdout.flush()
     bad = False
     for locale in dict.fromkeys(args.languages):
         if locale not in LANGUAGES:
@@ -129,7 +155,8 @@ def main():
         for scenario in dict.fromkeys(args.scenario or SCENARIOS):
             name = f"{locale}-{scenario}"
             count, failures = run(dest / name, locale, scenario, args.mod.resolve(), args.timeout)
-            print(name, count, "passed", *failures, sep=" ", flush=True)
+            sys.stdout.write(" ".join([str(name), str(count), "passed", *map(str, failures)]) + "\n")
+            sys.stdout.flush()
             bad |= bool(failures)
     return int(bad)
 

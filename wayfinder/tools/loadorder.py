@@ -1,30 +1,45 @@
-"""Resolve the OpenMW load order (openmw.cfg data=/content=/encoding=) and detect the text encoding of ESM files."""
+"""Resolve OpenMW data directories, load order and plugin text encoding."""
 
-import os
+from __future__ import annotations
+
 import struct
-from typing import TypedDict
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, TypedDict
 
-DEFAULT_CFG = os.path.expanduser("~/.config/openmw/openmw.cfg")
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+Record = dict[str, Any]
+
+QUOTES = 2
+HIGH_BIT = 0x80
+CYRILLIC_START = 0xC0
+MIN_CYRILLIC_BYTES = 3
+MIN_CYRILLIC_STRINGS = 20
+
+DEFAULT_CFG = str(Path("~/.config/openmw/openmw.cfg").expanduser())
 ENC_NAMES = {"win1250": "cp1250", "win1251": "cp1251", "win1252": "cp1252"}
 
 
-def _unquote(v):
+def _unquote(v: str) -> str:
     v = v.strip()
-    if len(v) >= 2 and v[0] == '"' and v[-1] == '"':
+    if len(v) >= QUOTES and v[0] == '"' and v[-1] == '"':
         v = v[1:-1]
     return v
 
 
 class Config(TypedDict):
+    """Data directories, enabled content and encoding from OpenMW."""
+
     data: list[str]
     content: list[str]
     encoding: str | None
 
 
-def parse_cfg(path: str) -> Config:
+def parse_cfg(path: str | Path) -> Config:
     """Return dict(data=[...], content=[...], encoding=str|None) of an openmw.cfg (later data dirs win)."""
     out: Config = {"data": [], "content": [], "encoding": None}
-    with open(path, encoding="utf-8", errors="replace") as stream:
+    with Path(path).open(encoding="utf-8", errors="replace") as stream:
         lines = stream.readlines()
     for raw_line in lines:
         line = raw_line.strip()
@@ -33,7 +48,7 @@ def parse_cfg(path: str) -> Config:
         k, v = line.split("=", 1)
         k, v = k.strip(), _unquote(v)
         if k == "data":
-            out["data"].append(os.path.expanduser(v))
+            out["data"].append(str(Path(v).expanduser()))
         elif k == "content":
             out["content"].append(v)
         elif k == "encoding":
@@ -41,24 +56,20 @@ def parse_cfg(path: str) -> Config:
     return out
 
 
-def find_file(datadirs, name):
+def find_file(datadirs: Sequence[str], name: str) -> str | None:
     """LAST data dir containing `name` (case-insensitive match); returns full path or None."""
-    low = name.lower()
-    for d in reversed(datadirs):
-        try:
-            for f in os.listdir(d):
-                if f.lower() == low:
-                    return os.path.join(d, f)
-        except OSError:
-            pass
-    return None
+    return next((path for d in reversed(datadirs) if (path := _list_dir_ci(d, name)) is not None), None)
 
 
-def resolve(cfg_path=DEFAULT_CFG, data=None, plugins=None):
+def resolve(
+    cfg_path: str | Path = DEFAULT_CFG, data: list[str] | None = None, plugins: list[str] | None = None
+) -> tuple[list[tuple[str, str]], Config]:
     """-> (paths: [(name, fullpath)], cfg dict). Explicit --data / --plugins override the cfg values."""
+    data = [] if data is None else data
+    plugins = [] if plugins is None else plugins
     cfg: Config = (
         parse_cfg(cfg_path)
-        if (os.path.exists(cfg_path) and (not data or not plugins))
+        if (Path(cfg_path).exists() and (not data or not plugins))
         else {"data": [], "content": [], "encoding": None}
     )
     datadirs = list(data) if data else cfg["data"]
@@ -70,17 +81,22 @@ def resolve(cfg_path=DEFAULT_CFG, data=None, plugins=None):
     paths = []
     for c in content:
         p = find_file(datadirs, c)
-        if not p:
-            raise SystemExit("content file %s not found in data dirs %s" % (c, datadirs))
+        if p is None:
+            msg = f"content file {c} not found in data dirs {datadirs}"
+            raise SystemExit(msg)
         paths.append((c, p))
     return paths, cfg
 
 
-def detect_encoding(path, limit=6000):
-    """Auto detection: look at NPC_ FNAM, CELL NAME, DIAL NAME and INFO NAME strings; cp1251 when many strings are mostly made of
-    bytes 0xC0..0xFF (Cyrillic letters). English text only has the odd accented letter. -> (encoding, details)
+def detect_encoding(path: str | Path, limit: int = 6000) -> tuple[str, Record]:
+    """Estimate the encoding from the distribution of text bytes.
+
+    Auto detection: look at NPC_ FNAM, CELL NAME, DIAL NAME and INFO NAME strings; cp1251 when many
+    strings are mostly made of
+    bytes 0xC0..0xFF (Cyrillic letters). English text only has the odd accented letter. -> (encoding,
+    details).
     """
-    with open(path, "rb") as f:
+    with Path(path).open("rb") as f:
         data = f.read()
     pos, n = 0, len(data)
     total = cnt = cyr_strings = high_strings = 0
@@ -100,16 +116,18 @@ def detect_encoding(path, limit=6000):
                     s = body[p + 8 : p + 8 + ss].split(b"\0")[0]
                     cnt += 1
                     total += 1
-                    hb = [b for b in s if b >= 0x80]
+                    hb = [b for b in s if b >= HIGH_BIT]
                     if hb:
                         high_strings += 1
-                        if sum(1 for b in hb if b >= 0xC0) >= 3 and len(hb) >= 0.5 * len(s):
+                        if sum(1 for b in hb if b >= CYRILLIC_START) >= MIN_CYRILLIC_BYTES and len(
+                            hb
+                        ) >= 0.5 * len(s):
                             cyr_strings += 1
                     if typ != b"NPC_":
                         break  # first NAME of CELL/DIAL only (later NAMEs in CELL are refs)
                 p += 8 + ss
         pos += 16 + size
-    enc = "win1251" if cyr_strings >= 20 else "win1252"
+    enc = "win1251" if cyr_strings >= MIN_CYRILLIC_STRINGS else "win1252"
     return enc, {
         "strings": cnt,
         "strings_with_high_bytes": high_strings,
@@ -130,10 +148,11 @@ MARKERS = {
 }
 
 
-def detect_locale(path, encoding):
+def detect_locale(path: str | Path, encoding: str) -> str | None:
+    """Identify the edition from its encoding and localized records."""
     if encoding == "win1251":
         return "ru"
-    with open(path, "rb") as stream:
+    with Path(path).open("rb") as stream:
         while header := stream.read(16):
             size = struct.unpack_from("<I", header, 4)[0]
             if header[:4] != b"GMST":
@@ -155,38 +174,47 @@ def detect_locale(path, encoding):
     return None  # a plugin may have no language markers
 
 
-def _list_dir_ci(d, name):
+def _list_dir_ci(d: str, name: str) -> str | None:
     low = name.lower()
     try:
-        for f in os.listdir(d):
+        for f in [entry.name for entry in Path(d).iterdir()]:
             if f.lower() == low:
-                return os.path.join(d, f)
+                return str(Path(d) / f)
     except OSError:
-        pass
+        return None
     return None
 
 
-def discover(cfg_path=DEFAULT_CFG):
-    """Find every language the openmw.cfg load order can provide.
-    Returns (locales, active, cfg) where locales = { code: { "data": [dirs], "plugins": [names], "files": {name: path} } } and
-    active = the locale the ENGINE would load (last data dir wins per file). A locale needs all its content files; for each file the
-    LAST data dir holding a copy that decodes as that locale is used. Unmarked plugins inherit their directory language.
-    """
-    cfg = parse_cfg(cfg_path)
-    content = [c for c in cfg["content"] if c.lower().endswith((".esm", ".esp", ".omwaddon"))]
+def _edition_candidates(content: list[str], cfg: Config) -> Record:
     cands = {}
     directories = {}
     for name in content:
         for d in cfg["data"]:
             p = _list_dir_ci(d, name)
-            if p:
+            if p is not None:
                 enc, _ = detect_encoding(p)
                 lang = detect_locale(p, enc)
-                if lang:
+                if lang is not None and lang:
                     directories.setdefault(d, lang)
                 cands.setdefault(name, []).append((d, p, lang))
     for name, entries in cands.items():
         cands[name] = [(d, p, lang or directories.get(d, "en")) for d, p, lang in entries]
+    return cands
+
+
+def discover(cfg_path: str | Path = DEFAULT_CFG) -> tuple[dict[str, Record], str | None, Config]:
+    """Find every language the OpenMW load order can provide.
+
+    Returns (locales, active, cfg) where locales = { code: { "data": [dirs], "plugins": [names], "files":
+    {name: path} } } and
+    active = the locale the ENGINE would load (last data dir wins per file). A locale needs all its
+    content files; for each file the
+    LAST data dir holding a copy that decodes as that locale is used. Unmarked plugins inherit their
+    directory language.
+    """
+    cfg = parse_cfg(cfg_path)
+    content = [c for c in cfg["content"] if c.lower().endswith((".esm", ".esp", ".omwaddon"))]
+    cands = _edition_candidates(content, cfg)
     codes = []
     for entries in cands.values():
         for _, _, code in entries:

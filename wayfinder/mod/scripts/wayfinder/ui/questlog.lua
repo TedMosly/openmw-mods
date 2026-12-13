@@ -757,8 +757,144 @@ local function para(text, w, color, extra)
   return label(text, { wrap = true, size = v2(w, Measure.height(text, w, FS)), color = color, pos = extra })
 end
 
+local function startDetails(g, info, disc, section, textBlock)
+  -- status, then where the quest starts
+  if g.status == 'locked' then
+    local names = {}
+    for _, l in ipairs(g.locked or {}) do
+      names[#names + 1] = l.name
+    end
+    textBlock(D.l10n('log_locked_after', { list = table.concat(names, ', ') }), C.warn)
+  else
+    local hasNotes = info and info.notes and #info.notes > 0
+    textBlock(
+      D.l10n(hasNotes and 'log_available_if' or (g.mainland and 'log_mainland_start' or 'log_available_now')),
+      C.header
+    )
+  end
+  section(D.l10n('log_sec_where'))
+  local P = disc and disc.places
+  local any = false
+  if info and P then
+    local an = P:areaName(info.area)
+    if an then
+      local rn = P:regionName(P:regionOf(info.area))
+      local line = rn and rn ~= an and (an .. ' - ' .. rn) or an
+      textBlock(D.l10n('log_where_area', { area = line }))
+      any = true
+    end
+    local W = disc.data:world()
+    local sp = info.space
+    if sp and sp ~= '@ext' then
+      local sn = W and W.spaces and W.spaces[sp] and W.spaces[sp].name
+      textBlock(D.l10n('log_where_cell', { cell = sn or sp }))
+      any = true
+    end
+    if info.giver then
+      local gname = disc.data:name(info.giver) or Text.humanize(info.giver)
+      textBlock(D.l10n('log_where_giver', { name = gname }))
+      any = true
+    end
+  end
+  if not any then
+    textBlock(D.l10n('log_where_unknown'), C.disabled)
+  end
+end
+
+local function startNotes(g, info, section, textBlock)
+  local notes = {}
+  for _, n in ipairs(info and info.notes or {}) do
+    notes[#notes + 1] = D.l10n('log_note_stats', { text = Text.stripMarkup(n) })
+  end
+  local cat = Cats.forGroup(g)
+  if cat == 'houses' then
+    notes[#notes + 1] = D.l10n('log_note_houses')
+  elseif cat == 'vampire' then
+    notes[#notes + 1] = D.l10n('log_note_vampire')
+  end
+  if #notes > 0 then
+    section(D.l10n('log_sec_notes'))
+    for _, n in ipairs(notes) do
+      textBlock(n, C.normal)
+    end
+  end
+end
+
+local function routeBlocks(g, objectives, section, add, w)
+  -- route
+  local hasTargets = false
+  for _, o in ipairs(objectives) do
+    if o.targets and #o.targets > 0 then
+      hasTargets = true
+      break
+    end
+  end
+  if hasTargets then
+    local r = S.docRoute or { lines = {} }
+    local count = #r.lines
+    local closed = count > 1 and S.routeClosed[g.id]
+    local function toggleRoute()
+      S.routeClosed[g.id] = not closed or nil
+      setDocument(true)
+    end
+    section(
+      D.l10n('log_route') .. (count > 1 and (' (' .. count .. ')') or ''),
+      count > 1 and toggleRoute or nil,
+      closed
+    )
+    if r.none then
+      add(LH + 6, function()
+        return {
+          content = ui.content({
+            label(D.l10n('log_route_none'), { pos = v2(DOC_M, 2), size = v2(w, LH), color = C.warn }),
+          }),
+        }
+      end)
+    else
+      if r.relaxed then
+        local t = D.l10n('log_route_relaxed')
+        local h = Measure.height(t, w, FS) + 4
+        add(h, function()
+          return { content = ui.content({ para(t, w, C.warn, v2(DOC_M, 2)) }) }
+        end)
+      end
+      for n, line in ipairs(r.lines) do
+        if closed and n > 1 then
+          break
+        end
+        local t = Text.safe(line)
+        local h = Measure.height(t, w - 42, FS) + 6
+        add(h, function()
+          local y = math.floor(LH / 2) + 2
+          local x = DOC_M + 6
+          local items = {}
+          if n > 1 then
+            items[#items + 1] = solid(C.normal, 0.55, v2(x, 0), v2(1, y))
+          end
+          if n < count and not closed then
+            items[#items + 1] = solid(C.normal, 0.55, v2(x, y), v2(1, h - y))
+          end
+          local size = n == 1 and 16 or 10
+          items[#items + 1] = ornament(
+            'marker',
+            n == 1 and C.gold or C.normal,
+            1,
+            v2(x - size / 2, y - size / 2),
+            v2(size, size)
+          )
+          items[#items + 1] = label(
+            tostring(n),
+            { pos = v2(DOC_M + 14, 3), size = v2(24, LH), alignH = ui.ALIGNMENT.Center, color = C.disabled }
+          )
+          items[#items + 1] = para(t, w - 42, n == 1 and C.pressed or C.header, v2(DOC_M + 42, 3))
+          return { content = ui.content(items) }
+        end)
+      end
+    end
+  end
+end
+
 --- Document blocks for a group: array of { h=, build=function(width)->layout }.
--- selene: allow(high_cyclomatic_complexity)
 local function docBlocks(g)
   local blocks = {}
   local function add(h, fn)
@@ -851,49 +987,7 @@ local function docBlocks(g)
     end)
   end
   if g.unstarted then
-    -- status, then where the quest starts
-    if g.status == 'locked' then
-      local names = {}
-      for _, l in ipairs(g.locked or {}) do
-        names[#names + 1] = l.name
-      end
-      textBlock(D.l10n('log_locked_after', { list = table.concat(names, ', ') }), C.warn)
-    else
-      local hasNotes = info and info.notes and #info.notes > 0
-      textBlock(
-        D.l10n(
-          hasNotes and 'log_available_if' or (g.mainland and 'log_mainland_start' or 'log_available_now')
-        ),
-        C.header
-      )
-    end
-    section(D.l10n('log_sec_where'))
-    local P = disc and disc.places
-    local any = false
-    if info and P then
-      local an = P:areaName(info.area)
-      if an then
-        local rn = P:regionName(P:regionOf(info.area))
-        local line = rn and rn ~= an and (an .. ' - ' .. rn) or an
-        textBlock(D.l10n('log_where_area', { area = line }))
-        any = true
-      end
-      local W = disc.data:world()
-      local sp = info.space
-      if sp and sp ~= '@ext' then
-        local sn = W and W.spaces and W.spaces[sp] and W.spaces[sp].name
-        textBlock(D.l10n('log_where_cell', { cell = sn or sp }))
-        any = true
-      end
-      if info.giver then
-        local gname = disc.data:name(info.giver) or Text.humanize(info.giver)
-        textBlock(D.l10n('log_where_giver', { name = gname }))
-        any = true
-      end
-    end
-    if not any then
-      textBlock(D.l10n('log_where_unknown'), C.disabled)
-    end
+    startDetails(g, info, disc, section, textBlock)
   end
 
   -- objectives: "Current objective" (rank 1 + its prerequisites as sub-lines), then collapsed alternatives
@@ -1046,96 +1140,9 @@ local function docBlocks(g)
   end
 
   if g.unstarted then
-    local notes = {}
-    for _, n in ipairs(info and info.notes or {}) do
-      notes[#notes + 1] = D.l10n('log_note_stats', { text = Text.stripMarkup(n) })
-    end
-    local cat = Cats.forGroup(g)
-    if cat == 'houses' then
-      notes[#notes + 1] = D.l10n('log_note_houses')
-    elseif cat == 'vampire' then
-      notes[#notes + 1] = D.l10n('log_note_vampire')
-    end
-    if #notes > 0 then
-      section(D.l10n('log_sec_notes'))
-      for _, n in ipairs(notes) do
-        textBlock(n, C.normal)
-      end
-    end
+    startNotes(g, info, section, textBlock)
   end
-
-  -- route
-  local hasTargets = false
-  for _, o in ipairs(objectives) do
-    if o.targets and #o.targets > 0 then
-      hasTargets = true
-      break
-    end
-  end
-  if hasTargets then
-    local r = S.docRoute or { lines = {} }
-    local count = #r.lines
-    local closed = count > 1 and S.routeClosed[g.id]
-    local function toggleRoute()
-      S.routeClosed[g.id] = not closed or nil
-      setDocument(true)
-    end
-    section(
-      D.l10n('log_route') .. (count > 1 and (' (' .. count .. ')') or ''),
-      count > 1 and toggleRoute or nil,
-      closed
-    )
-    if r.none then
-      add(LH + 6, function()
-        return {
-          content = ui.content({
-            label(D.l10n('log_route_none'), { pos = v2(DOC_M, 2), size = v2(w, LH), color = C.warn }),
-          }),
-        }
-      end)
-    else
-      if r.relaxed then
-        local t = D.l10n('log_route_relaxed')
-        local h = Measure.height(t, w, FS) + 4
-        add(h, function()
-          return { content = ui.content({ para(t, w, C.warn, v2(DOC_M, 2)) }) }
-        end)
-      end
-      for n, line in ipairs(r.lines) do
-        if closed and n > 1 then
-          break
-        end
-        local t = Text.safe(line)
-        local h = Measure.height(t, w - 42, FS) + 6
-        add(h, function()
-          local y = math.floor(LH / 2) + 2
-          local x = DOC_M + 6
-          local items = {}
-          if n > 1 then
-            items[#items + 1] = solid(C.normal, 0.55, v2(x, 0), v2(1, y))
-          end
-          if n < count and not closed then
-            items[#items + 1] = solid(C.normal, 0.55, v2(x, y), v2(1, h - y))
-          end
-          local size = n == 1 and 16 or 10
-          items[#items + 1] = ornament(
-            'marker',
-            n == 1 and C.gold or C.normal,
-            1,
-            v2(x - size / 2, y - size / 2),
-            v2(size, size)
-          )
-          items[#items + 1] = label(
-            tostring(n),
-            { pos = v2(DOC_M + 14, 3), size = v2(24, LH), alignH = ui.ALIGNMENT.Center, color = C.disabled }
-          )
-          items[#items + 1] = para(t, w - 42, n == 1 and C.pressed or C.header, v2(DOC_M + 42, 3))
-          return { content = ui.content(items) }
-        end)
-      end
-    end
-  end
-
+  routeBlocks(g, objectives, section, add, w)
   if g.unstarted then
     return blocks
   end

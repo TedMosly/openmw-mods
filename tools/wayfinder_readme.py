@@ -1,10 +1,13 @@
 """Prepare the player guides for a release archive without bundling the media."""
 
+from __future__ import annotations
+
 import sys
 from pathlib import Path
 
 
-def prepare(folder, version, edition):
+def prepare(folder: Path, version: str, edition: str) -> None:
+    """Rewrite guide links for the tagged release and the selected edition."""
     tag = f"wayfinder-v{version}"
     repo = "volcmen/openmw-mods"
     docs = f"https://github.com/{repo}/blob/{tag}/wayfinder/docs/"

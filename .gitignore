@@ -13,6 +13,7 @@ __pycache__/
 !*/testcfg/capture.sh
 !*/testcfg/grab.py
 !*/testcfg/click.py
+!*/testcfg/__init__.py
 !*/testcfg/data/
 */testcfg/data/scripts/**/debug_on.lua.bak
 

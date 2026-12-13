@@ -803,7 +803,55 @@ end
 
 local lastResolve = { rev = -1, space = nil, inv = '', settings = -1, live = '' }
 
--- selene: allow(high_cyclomatic_complexity)
+local function logNavigation(navigation, group, liveChanged)
+  local p = navigation.primary
+  dbg(
+    string.format(
+      'nav: group=%s objectives=%d primary=%s route=%s wp=%s',
+      group and group.id or 'none',
+      #cur.objectives,
+      p and (p.objective.key .. ' [' .. (p.objective.hint or '') .. ']') or 'none',
+      p and (navigation:describe(p.route)[1] or '?') or 'none',
+      p
+          and p.wp
+          and string.format(
+            '%s %.0f,%.0f,%.0f final=%s',
+            p.wp.kind or '?',
+            p.wp.x,
+            p.wp.y,
+            p.wp.z,
+            tostring(p.wp.final)
+          )
+        or 'none'
+    )
+  )
+  local nl = 0
+  for _ in pairs(live.index) do
+    nl = nl + 1
+  end
+  dbg(
+    string.format(
+      '  live index: %d ids found nearby (space %s), liveChanged=%s',
+      nl,
+      tostring(live.space),
+      tostring(liveChanged)
+    )
+  )
+  for i, o in ipairs(cur.objectives) do
+    dbg(
+      string.format(
+        '  objective %d: %s/%s action=%s targets=%d hint=%s',
+        i,
+        o.quest,
+        tostring(o.stage),
+        o.action,
+        #(o.targets or {}),
+        o.hint or ''
+      )
+    )
+  end
+end
+
 local function refreshNav(now, force)
   if not nav then
     return
@@ -892,52 +940,7 @@ local function refreshNav(now, force)
   if recomputed then
     dots.key = nil
     if debugFlag then
-      local p = nav.primary
-      dbg(
-        string.format(
-          'nav: group=%s objectives=%d primary=%s route=%s wp=%s',
-          group and group.id or 'none',
-          #cur.objectives,
-          p and (p.objective.key .. ' [' .. (p.objective.hint or '') .. ']') or 'none',
-          p and (nav:describe(p.route)[1] or '?') or 'none',
-          p
-              and p.wp
-              and string.format(
-                '%s %.0f,%.0f,%.0f final=%s',
-                p.wp.kind or '?',
-                p.wp.x,
-                p.wp.y,
-                p.wp.z,
-                tostring(p.wp.final)
-              )
-            or 'none'
-        )
-      )
-      local nl = 0
-      for _ in pairs(live.index) do
-        nl = nl + 1
-      end
-      dbg(
-        string.format(
-          '  live index: %d ids found nearby (space %s), liveChanged=%s',
-          nl,
-          tostring(live.space),
-          tostring(liveChanged)
-        )
-      )
-      for i, o in ipairs(cur.objectives) do
-        dbg(
-          string.format(
-            '  objective %d: %s/%s action=%s targets=%d hint=%s',
-            i,
-            o.quest,
-            tostring(o.stage),
-            o.action,
-            #(o.targets or {}),
-            o.hint or ''
-          )
-        )
-      end
+      logNavigation(nav, group, liveChanged)
     end
   end
 end
@@ -1504,7 +1507,28 @@ end
 
 local globalsRead = { next = 0, names = nil }
 local stepText = { route = nil, lines = {} }
--- selene: allow(high_cyclomatic_complexity)
+local function missingWaypointHint(view, p)
+  local anyTargets = false
+  for _, o in ipairs(cur.objectives) do
+    if o.targets and #o.targets > 0 then
+      anyTargets = true
+      view.noRoute = not p
+      view.hint = (o.hint ~= '' and o.hint) or o.targetName or ''
+      break
+    end
+  end
+  if not anyTargets then
+    -- nothing to walk to (wait / note objectives): show the hint, not "No route found"
+    for _, o in ipairs(cur.objectives) do
+      if not o.derived then
+        view.hint = o.hint or ''
+        break
+      end
+    end
+  end
+  view.noRouteText = l10n('hud_no_route')
+end
+
 local function hudView()
   local p = nav and nav.primary
   local wp = p and p.wp
@@ -1553,25 +1577,7 @@ local function hudView()
     end
   end
   if not wp and cur.group then
-    local anyTargets = false
-    for _, o in ipairs(cur.objectives) do
-      if o.targets and #o.targets > 0 then
-        anyTargets = true
-        view.noRoute = not p
-        view.hint = (o.hint ~= '' and o.hint) or o.targetName or ''
-        break
-      end
-    end
-    if not anyTargets then
-      -- nothing to walk to (wait / note objectives): show the hint, not "No route found"
-      for _, o in ipairs(cur.objectives) do
-        if not o.derived then
-          view.hint = o.hint or ''
-          break
-        end
-      end
-    end
-    view.noRouteText = l10n('hud_no_route')
+    missingWaypointHint(view, p)
   end
   if cur.group then
     -- rank-1 wait/note text comes first even when the marker follows a later objective

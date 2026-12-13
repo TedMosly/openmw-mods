@@ -28,8 +28,87 @@ if #dirs == 0 then
   assert(#dirs > 0, 'no generated locales')
 end
 local failed = 0
+local function checkPlaces(dir, idx, ACT, err)
+  -- places.lua / starts.lua (docs/DATA_CONTRACT.md, "Quest discovery"); skipped when env WF_SKIP_PLACES is set (build order)
+  if not os.getenv('WF_SKIP_PLACES') then
+    local okp, P = pcall(dofile, dir .. '/places.lua')
+    local oks, S = pcall(dofile, dir .. '/starts.lua')
+    if not okp then
+      err('places', 'load failed: %s', tostring(P))
+    end
+    if not oks then
+      err('starts', 'load failed: %s', tostring(S))
+    end
+    if okp then
+      for _, f in ipairs({ 'regions', 'areas', 'space_area', 'cell_area' }) do
+        if type(P[f]) ~= 'table' or next(P[f]) == nil then
+          err('places', '%s missing/empty', f)
+        end
+      end
+      for k, a in pairs(P.areas or {}) do
+        if type(a.name) ~= 'string' or not (a.region == false or P.regions[a.region]) then
+          err('places', 'area %s', k)
+        end
+      end
+      for k, a in pairs(P.space_area or {}) do
+        if not P.areas[a] then
+          err('places', 'space_area %s -> %s', k, tostring(a))
+        end
+      end
+      for k, a in pairs(P.cell_area or {}) do
+        if not P.areas[a] then
+          err('places', 'cell_area %s -> %s', k, tostring(a))
+        end
+      end
+    end
+    if okp and oks then
+      local ns = 0
+      for gid, e in pairs(S) do
+        ns = ns + 1
+        if not idx.groups[gid] or idx.groups[gid].hidden then
+          err('starts', '%s not a visible group', gid)
+        end
+        if not (e.area == false or P.areas[e.area]) then
+          err('starts', '%s area %s', gid, tostring(e.area))
+        end
+        for _, a in ipairs(e.areas) do
+          if not P.areas[a] then
+            err('starts', '%s areas %s', gid, tostring(a))
+          end
+        end
+        if
+          type(e.cat) ~= 'string'
+          or type(e.gates) ~= 'table'
+          or type(e.notes) ~= 'table'
+          or type(e.hint) ~= 'string'
+          or not ACT[e.action]
+          or type(e.any) ~= 'boolean'
+        then
+          err('starts', '%s shape', gid)
+        end
+        for _, g in ipairs(e.gates) do
+          if not idx.quest_group[g.id] or type(g.value) ~= 'number' then
+            err('starts', '%s gate', gid)
+          end
+        end
+      end
+      print(string.format(
+        'places/starts [%s]: %d areas, %d starts',
+        dir,
+        (function()
+          local n = 0
+          for _ in pairs(P.areas) do
+            n = n + 1
+          end
+          return n
+        end)(),
+        ns
+      ))
+    end
+  end
+end
+
 for _, path in ipairs(dirs) do
-  -- selene: allow(high_cyclomatic_complexity)
   local function run(dir)
     local ACT = {
       talk = 1,
@@ -146,83 +225,7 @@ for _, path in ipairs(dirs) do
         err('index', 'quest %s not in any group', id)
       end
     end
-    -- places.lua / starts.lua (docs/DATA_CONTRACT.md, "Quest discovery"); skipped when env WF_SKIP_PLACES is set (build order)
-    if not os.getenv('WF_SKIP_PLACES') then
-      local okp, P = pcall(dofile, dir .. '/places.lua')
-      local oks, S = pcall(dofile, dir .. '/starts.lua')
-      if not okp then
-        err('places', 'load failed: %s', tostring(P))
-      end
-      if not oks then
-        err('starts', 'load failed: %s', tostring(S))
-      end
-      if okp then
-        for _, f in ipairs({ 'regions', 'areas', 'space_area', 'cell_area' }) do
-          if type(P[f]) ~= 'table' or next(P[f]) == nil then
-            err('places', '%s missing/empty', f)
-          end
-        end
-        for k, a in pairs(P.areas or {}) do
-          if type(a.name) ~= 'string' or not (a.region == false or P.regions[a.region]) then
-            err('places', 'area %s', k)
-          end
-        end
-        for k, a in pairs(P.space_area or {}) do
-          if not P.areas[a] then
-            err('places', 'space_area %s -> %s', k, tostring(a))
-          end
-        end
-        for k, a in pairs(P.cell_area or {}) do
-          if not P.areas[a] then
-            err('places', 'cell_area %s -> %s', k, tostring(a))
-          end
-        end
-      end
-      if okp and oks then
-        local ns = 0
-        for gid, e in pairs(S) do
-          ns = ns + 1
-          if not idx.groups[gid] or idx.groups[gid].hidden then
-            err('starts', '%s not a visible group', gid)
-          end
-          if not (e.area == false or P.areas[e.area]) then
-            err('starts', '%s area %s', gid, tostring(e.area))
-          end
-          for _, a in ipairs(e.areas) do
-            if not P.areas[a] then
-              err('starts', '%s areas %s', gid, tostring(a))
-            end
-          end
-          if
-            type(e.cat) ~= 'string'
-            or type(e.gates) ~= 'table'
-            or type(e.notes) ~= 'table'
-            or type(e.hint) ~= 'string'
-            or not ACT[e.action]
-            or type(e.any) ~= 'boolean'
-          then
-            err('starts', '%s shape', gid)
-          end
-          for _, g in ipairs(e.gates) do
-            if not idx.quest_group[g.id] or type(g.value) ~= 'number' then
-              err('starts', '%s gate', gid)
-            end
-          end
-        end
-        print(string.format(
-          'places/starts [%s]: %d areas, %d starts',
-          dir,
-          (function()
-            local n = 0
-            for _ in pairs(P.areas) do
-              n = n + 1
-            end
-            return n
-          end)(),
-          ns
-        ))
-      end
-    end
+    checkPlaces(dir, idx, ACT, err)
     print(
       string.format(
         'luajit load test [' .. dir .. ']: %d quest packs, %d stages, %d objectives, %d errors',

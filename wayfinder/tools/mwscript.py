@@ -16,14 +16,25 @@ Cond = dict(k=kind, name=..., ref=..., op=..., val=..., fn=...)
           distance, aipackagedone, aipackage, timer, buttons, var (generic variable / unknown function)
 """
 
+from __future__ import annotations
+
+import re
 import sys
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+Record = dict[str, Any]
+
+QUOTES = 2
+JOURNAL_ARGS = 2
 
 if sys.version_info >= (3, 12):
     from typing import override
 else:
     from typing_extensions import override
 
-import re
 
 NUM = re.compile(r"^[+-]?\d+(\.\d+)?$")
 LINE_RE = re.compile(
@@ -53,7 +64,8 @@ FUNC_KIND = {
 }
 
 
-def strip_comment(line):
+def strip_comment(line: str) -> str:
+    """Strip comments outside string literals."""
     inq = False
     for i, ch in enumerate(line):
         if ch == '"':
@@ -63,48 +75,52 @@ def strip_comment(line):
     return line
 
 
-def tokens(s):
+def tokens(s: str) -> list[str]:
+    """Split a command into arguments while preserving quoted strings."""
     return [t[1:-1] if t.startswith('"') else t for t in TOK_RE.findall(s)]
 
 
-def _unq(s):
+def _unq(s: str | None) -> str | None:
     if s is None:
         return None
     s = s.strip()
-    if len(s) >= 2 and s[0] == '"' and s[-1] == '"':
+    if len(s) >= QUOTES and s[0] == '"' and s[-1] == '"':
         s = s[1:-1]
     return s.lower()
 
 
 class Event:
+    """One script command with its target and enclosing conditions."""
+
     __slots__ = ("args", "cmd", "guards", "line", "ref")
 
-    def __init__(self, cmd, ref, args, guards, line):
+    def __init__(self, cmd: str, ref: str | None, args: list[str], guards: list[Record], line: str) -> None:
+        """Store the command and its source line."""
         self.cmd, self.ref, self.args, self.guards, self.line = cmd, ref, args, guards, line
 
     @override
-    def __repr__(self):
-        return "Event(%s,%s,%s,%d guards)" % (self.cmd, self.ref, self.args, len(self.guards))
+    def __repr__(self) -> str:
+        return f"Event({self.cmd!s},{self.ref!s},{self.args!s},{len(self.guards)} guards)"
 
 
 class Script:
-    def __init__(self):
-        self.events = []
+    """Parsed commands, aliases and variable assignments."""
+
+    def __init__(self) -> None:
+        """Start an empty script index."""
+        self.events: list[Event] = []
         self.aliases = {}
         self.assigns = {}
         self.commands = set()
-        self.var_assign_guarded = {}  # var -> True when set to 1 inside a guarded block (DoOnce flag candidates)
+        # var -> True when set to 1 inside a guarded block (DoOnce flag candidates)
+        self.var_assign_guarded = {}
 
-    def journal_events(self):
+    def journal_events(self) -> list[Event]:
+        """Select commands that advance the journal."""
         return [e for e in self.events if e.cmd == "journal"]
 
 
-def parse_cond(text, script=None):
-    """Parse the text inside if( ... ) into a Cond dict (un-negated)."""
-    t = text.strip()
-    while t.startswith("(") and t.endswith(")"):
-        t = t[1:-1].strip()
-    # operator outside quotes
+def _find_operator(t: str) -> tuple[str | None, int]:
     inq, op, pos = False, None, -1
     i = 0
     while i < len(t):
@@ -117,9 +133,13 @@ def parse_cond(text, script=None):
         elif not inq:
             m = OP_RE.match(t, i)
             if m:
-                op, pos = m.group(1), i
+                op, pos = str(m.group(1)), i
                 break
         i += 1
+    return op, pos
+
+
+def _operands(t: str, op: str | None, pos: int) -> tuple[str, str, str]:
     if op is not None:
         lhs, rhs = t[:pos].strip(), t[pos + len(op) :].strip()
         if op == "=":
@@ -136,6 +156,17 @@ def parse_cond(text, script=None):
     while lhs.startswith("(") and lhs.endswith(")"):
         lhs = lhs[1:-1].strip()
     lhs = lhs.rstrip(")").strip() if lhs.count(")") > lhs.count("(") else lhs
+    return lhs, rhs, op
+
+
+def parse_cond(text: str, script: Script | None = None) -> Record:
+    """Parse the text inside if( ... ) into a Cond dict (un-negated)."""
+    t = text.strip()
+    while t.startswith("(") and t.endswith(")"):
+        t = t[1:-1].strip()
+    # operator outside quotes
+    op, pos = _find_operator(t)
+    lhs, rhs, op = _operands(t, op, pos)
     m = LINE_RE.match(lhs)
     if not m:
         return {
@@ -159,36 +190,84 @@ def parse_cond(text, script=None):
             c.update(k="var", name=fn)
         return c
     c["k"] = k
-    if k == "journal" or k == "item":
+    if k in {"journal", "item"}:
         c["name"] = c["args"][0] if c["args"] else None
     elif k == "dead":
         c["name"] = c["args"][0] if c["args"] else ref
-    elif k == "pccell" or k == "distance":
+    elif k in {"pccell", "distance"}:
         c["name"] = c["args"][0] if c["args"] else None
     else:
         c["name"] = ref or (c["args"][0] if c["args"] else None)
     return c
 
 
-def negate(c):
+def negate(c: Record) -> Record:
+    """Invert a condition for an alternative branch."""
     d = dict(c)
     d["op"] = NEG.get(c["op"], c["op"])
     return d
 
 
-def parse_script(text):
-    sc = Script()
-    # frames: {"prev": [cond,...], "cur": cond|None}
-    stack = []
+def _assign(sc: Script, stack: list[Record], rest: str) -> None:
+    mm = re.match(r"^\s*([\w\.\"]+)\s+to\s+(.*)$", rest.strip(), re.IGNORECASE | re.DOTALL)
+    if mm:
+        var = mm.group(1).strip('"').lower()
+        expr = mm.group(2).strip()
+        em = LINE_RE.match(expr)
+        if em and em.group("cmd").lower() == "getjournalindex":
+            a = tokens(em.group("rest"))
+            if a:
+                sc.aliases[var] = a[0].lower()
+        elif NUM.match(expr):
+            sc.assigns.setdefault(var, set()).add(int(float(expr)))
+            if stack and float(expr) == 1:
+                sc.var_assign_guarded[var] = True
+        else:
+            sc.assigns.setdefault(var, set()).add(None)
 
-    def guards():
-        g = []
-        for f in stack:
-            for p in f["prev"]:
-                g.append(negate(p))
+
+def _branch(sc: Script, stack: list[Record], cmd: str, rest: str) -> bool:
+    if cmd in ("if", "while"):
+        c = parse_cond(rest, sc)
+        stack.append({"prev": [], "cur": c})
+        sc.commands.add(c["fn"])
+        return True
+    if cmd == "elseif":
+        if stack:
+            f = stack[-1]
             if f["cur"] is not None:
-                g.append(f["cur"])
-        return g
+                f["prev"].append(f["cur"])
+            f["cur"] = parse_cond(rest, sc)
+            sc.commands.add(f["cur"]["fn"])
+        return True
+    if cmd == "else":
+        if stack:
+            f = stack[-1]
+            if f["cur"] is not None:
+                f["prev"].append(f["cur"])
+            f["cur"] = None
+        return True
+    if cmd in ("endif", "endwhile"):
+        if stack:
+            stack.pop()
+        return True
+    return False
+
+
+def _guards(stack: list[Record]) -> list[Record]:
+    g = []
+    for f in stack:
+        g.extend(negate(p) for p in f["prev"])
+        if f["cur"] is not None:
+            g.append(f["cur"])
+    return g
+
+
+def parse_script(text: str) -> Script:
+    """Parse script commands and track their enclosing branches."""
+    sc = Script()
+    # Each frame keeps previous branch conditions and the current guard.
+    stack = []
 
     for raw in text.replace("\r", "\n").split("\n"):
         line = strip_comment(raw).strip()
@@ -203,62 +282,26 @@ def parse_script(text):
         if cmd in ("begin", "end", "short", "long", "float", "scriptname"):
             continue
         sc.commands.add(cmd)
-        if cmd in ("if", "while"):
-            c = parse_cond(rest, sc)
-            stack.append({"prev": [], "cur": c})
-            sc.commands.add(c["fn"])
-            continue
-        if cmd == "elseif":
-            if stack:
-                f = stack[-1]
-                if f["cur"] is not None:
-                    f["prev"].append(f["cur"])
-                f["cur"] = parse_cond(rest, sc)
-                sc.commands.add(f["cur"]["fn"])
-            continue
-        if cmd == "else":
-            if stack:
-                f = stack[-1]
-                if f["cur"] is not None:
-                    f["prev"].append(f["cur"])
-                f["cur"] = None
-            continue
-        if cmd in ("endif", "endwhile"):
-            if stack:
-                stack.pop()
+        if _branch(sc, stack, cmd, rest):
             continue
         if cmd == "set":
-            mm = re.match(r"^\s*([\w\.\"]+)\s+to\s+(.*)$", rest.strip(), re.IGNORECASE | re.DOTALL)
-            if mm:
-                var = mm.group(1).strip('"').lower()
-                expr = mm.group(2).strip()
-                em = LINE_RE.match(expr)
-                if em and em.group("cmd").lower() == "getjournalindex":
-                    a = tokens(em.group("rest"))
-                    if a:
-                        sc.aliases[var] = a[0].lower()
-                elif NUM.match(expr):
-                    sc.assigns.setdefault(var, set()).add(int(float(expr)))
-                    if stack and float(expr) == 1:
-                        sc.var_assign_guarded[var] = True
-                else:
-                    sc.assigns.setdefault(var, set()).add(None)
+            _assign(sc, stack, rest)
             continue
-        if cmd in ("return",):
+        if cmd == "return":
             continue
         args = tokens(rest)
-        sc.events.append(Event(cmd, ref, args, guards(), line))
+        sc.events.append(Event(cmd, ref, args, _guards(stack), line))
     # normalise journal events: ("Journal", quest, index)
     for e in sc.events:
-        if e.cmd == "journal" and len(e.args) >= 2:
+        if e.cmd == "journal" and len(e.args) >= JOURNAL_ARGS:
             e.args = [e.args[0].lower(), e.args[1]]
     return sc
 
 
-def journal_calls(script):
+def journal_calls(script: Script) -> Iterator[tuple[str, int | None, str | None, Event]]:
     """Yield (quest_id_lower, index_int_or_None, var_name_or_None, event)."""
     for e in script.events:
-        if e.cmd != "journal" or len(e.args) < 2:
+        if e.cmd != "journal" or len(e.args) < JOURNAL_ARGS:
             continue
         q, i = e.args[0], e.args[1]
         if NUM.match(i):
@@ -267,13 +310,11 @@ def journal_calls(script):
             yield q, None, i.lower(), e
 
 
-def choices(script):
+def choices(script: Script) -> list[tuple[str, int]]:
     """Return list of (text, number) for every Choice command in the script."""
     out = []
     for e in script.events:
         if e.cmd == "choice":
             a = e.args
-            for i in range(0, len(a) - 1, 2):
-                if NUM.match(a[i + 1]):
-                    out.append((a[i], int(float(a[i + 1]))))
+            out.extend((a[i], int(float(a[i + 1]))) for i in range(0, len(a) - 1, 2) if NUM.match(a[i + 1]))
     return out

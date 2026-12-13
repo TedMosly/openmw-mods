@@ -4,15 +4,20 @@ Run python tools/check_translation.py path/to/original.esm path/to/translated.es
 Checks structure, not translation quality. Does not distribute text or write game files.
 """
 
+from __future__ import annotations
+
 import argparse
 import re
 import struct
 from collections import Counter
+from typing import Any
 
+from console import report
 from tes3 import read_records
 
 
-def journals(path, encoding):
+def journals(path: str, encoding: str) -> tuple[Any, ...]:
+    """Collect journal stage flags and titles from a plugin."""
     groups, titles = {}, {}
     group = None
     for kind, _, fields in read_records(path):
@@ -32,7 +37,8 @@ def journals(path, encoding):
     return groups, titles
 
 
-def main():
+def main() -> int:
+    """Compare journal structure between original and translated plugins."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("original")
     parser.add_argument("russian")
@@ -40,17 +46,19 @@ def main():
     en, en_names = journals(args.original, "cp1252")
     ru, ru_names = journals(args.russian, "cp1251")
     changed = {k for k in en.keys() & ru.keys() if en[k] != ru[k]}
-    print("Journal records EN / RU:", len(en), len(ru))
-    print("INFO records EN / RU:", *(sum(sum(c.values()) for c in x.values()) for x in (en, ru)))
-    print("Named records EN / RU:", len(en_names), len(ru_names))
-    print("RU names containing Cyrillic:", sum(bool(re.search("[А-Яа-яЁё]", n)) for n in ru_names.values()))
+    report("Journal records EN / RU:", len(en), len(ru))
+    report("INFO records EN / RU:", *(sum(sum(c.values()) for c in x.values()) for x in (en, ru)))
+    report("Named records EN / RU:", len(en_names), len(ru_names))
+    report(
+        "RU names containing Cyrillic:", sum(bool(re.search("[\u0410-Яа-яЁё]", n)) for n in ru_names.values())
+    )
     for caption, keys in [
         ("Missing", en.keys() - ru.keys()),
         ("Extra", ru.keys() - en.keys()),
         ("Stage or flag changes", changed),
         ("Title ID changes", en_names.keys() ^ ru_names.keys()),
     ]:
-        print(caption, len(keys), *sorted(keys)[:10])
+        report(caption, len(keys), *sorted(keys)[:10])
     return int(en != ru or en_names.keys() != ru_names.keys())
 
 

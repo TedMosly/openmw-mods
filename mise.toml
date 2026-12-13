@@ -28,10 +28,6 @@ run = ["prek run --all-files --stage pre-push", "mise run lua-check"]
 description = "Check Wayfinder runtime modules with LuaLS"
 run = 'lua-language-server --check="$PWD/wayfinder/mod" --configpath="$PWD/tools/luarc.json" --checklevel=Warning --logpath="$PWD/wayfinder/build/luals"'
 
-[tasks.prune]
-description = "Remove resolved Ruff findings from the baseline"
-run = "python3 tools/ruff_gate.py --prune"
-
 [tasks.test]
 description = "Run the Python and Lua suites and verify generated data"
 run = "./tools/check.sh"

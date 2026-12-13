@@ -31,6 +31,7 @@ mise run setup
 ```
 
 Setup installs locked Python dependencies and registers prek for this repository.
+The development tools require Python 3.11 or newer for Pillow 13. mise supplies the pinned version.
 Git must be able to find mise. The hooks use local executables and never run tests,
 build archives, download dependencies or rewrite staged files.
 
@@ -59,13 +60,11 @@ mise run check
 `check` runs both and builds and verifies a temporary player archive. CI also checks
 the PR head commit. After a tool or dependency update, rerun `mise install` and `mise run setup`.
 
-Ruff enables ALL with two docstring conflicts resolved and trailing commas handled
-by the formatter. `tools/ruff-baseline.txt` tracks pre-existing findings by file, rule,
-message and source fingerprint. New occurrences fail, even in an existing file.
-After resolving findings, run `mise run prune` and stage the smaller baseline.
-Use `mise exec -- ruff check` to see the full backlog. ty treats all rules as errors.
-Selene denies all Lua 5.1 lints. Local comments mark the existing complexity
-exceptions. Generated world tables and golden fixtures skip Lua formatting and linting.
+Ruff uses `ALL` with the exclusions listed in `pyproject.toml`.
+Both hooks run `ruff check` over the whole project.
+Every finding fails the check. ty treats all rules as errors.
+Selene denies all Lua 5.1 lints, including high cyclomatic complexity.
+Generated world tables and golden fixtures skip Lua formatting and linting.
 LuaJIT parses every tracked Lua file in the test run.
 
 Manual lint and CI also run `mise run lua-check`. LuaLS checks Wayfinder runtime

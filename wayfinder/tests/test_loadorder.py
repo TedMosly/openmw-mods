@@ -1,15 +1,27 @@
 """Exercise edition discovery with tiny synthetic TES3 records, without game files."""
 
+from __future__ import annotations
+
 import struct
 import tempfile
 import unittest
 from pathlib import Path
 
+from hamcrest import (
+    assert_that,
+    equal_to,
+    has_key,
+    is_not,
+    none,
+)
+
 from tools import loadorder
 
 
-def gmst(key, value):
-    def field(tag, text):
+def gmst(key: str, value: str) -> bytes:
+    """Encode a game setting in a minimal TES3 record."""
+
+    def field(tag: bytes, text: str) -> bytes:
         raw = text.encode("cp1252") + b"\0"
         return struct.pack("<4sI", tag, len(raw)) + raw
 
@@ -18,7 +30,10 @@ def gmst(key, value):
 
 
 class Editions(unittest.TestCase):
-    def test_shared_encoding_and_load_order(self):
+    """Language edition detection across data directories."""
+
+    def test_shared_encoding_and_load_order(self) -> None:
+        """Resolve editions sharing an encoding in plugin order."""
         samples = {
             "en": ("New Game", "You have reached the limit"),
             "de": ("Neues Spiel", "Maximale Anzahl gespeicherter Spiele"),
@@ -38,12 +53,12 @@ class Editions(unittest.TestCase):
             lines.extend(["content=Morrowind.esm", "content=Tribunal.esm", "content=extra.esp"])
             config.write_text("\n".join(lines), encoding="utf-8")
             found, active, _ = loadorder.discover(config)
-            self.assertEqual(set(found), set(samples))
-            self.assertEqual(active, "fr")
+            assert_that(set(found), equal_to(set(samples)))
+            assert_that(active, equal_to("fr"))
             for code, entry in found.items():
-                self.assertEqual({Path(x).parent.name for x in entry["files"].values()}, {code})
+                assert_that({Path(x).parent.name for x in entry["files"].values()}, equal_to({code}))
             # A mixed set of masters is not a complete edition.
             (root / "fr/Tribunal.esm").write_bytes(gmst("sMaximumSaveGameMessage", samples["de"][1]))
             found, active, _ = loadorder.discover(config)
-            self.assertNotIn("fr", found)
-            self.assertIsNone(active)
+            assert_that(found, is_not(has_key("fr")))
+            assert_that(active, none())

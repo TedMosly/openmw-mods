@@ -171,22 +171,25 @@ function M.new(opts)
   end
 
   --- Data.translate hook: (moduleName, module table) -> nil, translates in place.
-  -- selene: allow(high_cyclomatic_complexity)
-  function self.translate(name, mod)
-    if name == 'quests_index' then
-      for _, g in pairs(mod.groups or {}) do
-        if type(g) == 'table' and type(g.name) == 'string' and not g.name_en then
-          g.name_en = g.name
-          g.name = quests[g.name] or g.name
-          -- the installed game's own (translated) journal title wins, so every place shows the same name
-          if self.liveTitle and not g.hidden and type(g.ids) == 'table' and g.ids[1] then
-            local ok, t = pcall(self.liveTitle, g.ids[1])
-            if ok and type(t) == 'string' and t:find('%S') and t ~= g.name_en then
-              g.name = t
-            end
+  local function translateIndex(mod)
+    for _, g in pairs(mod.groups or {}) do
+      if type(g) == 'table' and type(g.name) == 'string' and not g.name_en then
+        g.name_en = g.name
+        g.name = quests[g.name] or g.name
+        -- the installed game's own (translated) journal title wins, so every place shows the same name
+        if self.liveTitle and not g.hidden and type(g.ids) == 'table' and g.ids[1] then
+          local ok, t = pcall(self.liveTitle, g.ids[1])
+          if ok and type(t) == 'string' and t:find('%S') and t ~= g.name_en then
+            g.name = t
           end
         end
       end
+    end
+  end
+
+  function self.translate(name, mod)
+    if name == 'quests_index' then
+      translateIndex(mod)
     elseif name:match('^quests%.') then
       for qid, Q in pairs(mod) do
         if type(Q) == 'table' then

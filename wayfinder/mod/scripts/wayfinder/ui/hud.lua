@@ -305,32 +305,165 @@ local function project(p, cpos, fwd)
   return x * S.layerSize.x / S.screen.x, y * S.layerSize.y / S.screen.y, v.z
 end
 
---[[ view = {
-  hudVisible = bool, showCompass, showMarker, showDots, showSecondary = bool, widthPct = number, units = 'meters'...,
-  player = {x,y,z}, wp = {x,y,z,kind,label,final} | nil, title = string|nil, hint = string|nil,
-  secondary = { {x,y,z} ... }, dots = { {x,y,z} ... },
-} ]]
--- selene: allow(high_cyclomatic_complexity)
-function Hud.update(view)
-  if not S.el then
-    return
+local function updateTicks(yaw, barW, pad, mid)
+  local ticks = Compass.ticks(yaw, SPAN, barW, 15)
+  local ti, li = 0, 0
+  for _, t in ipairs(ticks) do
+    if t.kind == 'minor' or t.kind == 'inter' or t.kind == 'cardinal' then
+      ti = ti + 1
+      local tk = S.ticks[ti]
+      if tk then
+        tk.props.visible = true
+        tk.props.position = v2(pad + t.x, mid)
+        tk.props.size = v2(t.kind == 'cardinal' and 2 or 1, t.kind == 'minor' and 4 or 7)
+        tk.props.alpha = Compass.edgeFade(t.x, barW) * ((t.kind == 'minor') and 0.7 or 1)
+      end
+    end
+    if t.label then
+      li = li + 1
+      local lb = S.labels[li]
+      if lb then
+        lb.props.visible = true
+        lb.props.text = Compass.dirNames[t.label] or t.label
+        lb.props.textSize = (t.kind == 'cardinal') and (FS + 2) or FS
+        lb.props.textColor = (t.label == 'N') and S.colPrimary
+          or ((t.kind == 'cardinal') and S.colHeader or S.colNormal)
+        lb.props.position = v2(pad + t.x, mid * 0.46)
+        lb.props.alpha = Compass.edgeFade(t.x, barW)
+      end
+    end
   end
-  refreshMetrics()
-  if not view.hudVisible then
-    hideAll()
-    S.el:update()
-    return
+  for i = ti + 1, TICKS do
+    S.ticks[i].props.visible = false
   end
-  local cpos = camera.getPosition()
-  local f = camera.viewportToWorldVector(v2(0.5, 0.5))
-  local fl = math.sqrt(f.x * f.x + f.y * f.y + f.z * f.z)
-  if fl < 1e-6 then
-    return
+  for i = li + 1, LABELS do
+    S.labels[i].props.visible = false
   end
-  local fx, fy, fz = f.x / fl, f.y / fl, f.z / fl
-  local yaw = Compass.yawOfVector(fx, fy)
-  view.debugYaw = yaw
+end
 
+local function updatePrimary(view, cpos, yaw, barW, pad, mid)
+  local P = view.player
+  local wp = view.wp
+  S.caretUp.props.visible, S.caretDown.props.visible = false, false
+  if wp then
+    local rel = Compass.relative(Compass.bearing(cpos.x, cpos.y, wp.x, wp.y), yaw)
+    local x, _off, a = Compass.place(rel, SPAN, barW, 0.5)
+    x = clamp(x, 13, barW - 13)
+    S.dbg.compassX, S.dbg.rel = x, rel
+    local pm = S.primary.props
+    pm.visible = true
+    pm.position = v2(pad + x, mid)
+    pm.alpha = a
+    local door = (wp.kind == 'door')
+    local trav = (wp.kind == 'travel' or wp.kind == 'teleport')
+    pm.resource = trav and tex.travel or (door and tex.door or tex.marker)
+    pm.color = (door or trav) and S.colDoor or S.colPrimary
+    local dz = wp.z - (P and P.z or cpos.z)
+    local horiz = Compass.dist2d(P and P.x or cpos.x, P and P.y or cpos.y, wp.x, wp.y)
+    local vert = Compass.vertical(dz, horiz)
+    local caret = v2(pad + x + (x > barW - 28 and -16 or 16), mid)
+    if vert == 'up' then
+      S.caretUp.props.visible = true
+      S.caretUp.props.position = caret
+      S.caretUp.props.alpha = a
+    elseif vert == 'down' then
+      S.caretDown.props.visible = true
+      S.caretDown.props.position = caret
+      S.caretDown.props.alpha = a
+    end
+  else
+    S.primary.props.visible = false
+  end
+end
+
+local function updateSecondary(view, cpos, yaw, barW, pad, mid)
+  local wp = view.wp
+  local sn = 0
+  if view.showSecondary then
+    for _, sp in ipairs(view.secondary or {}) do
+      if sn == SECONDARY then
+        break
+      end
+      local rel = Compass.relative(Compass.bearing(cpos.x, cpos.y, sp.x, sp.y), yaw)
+      local x, _, a = Compass.place(rel, SPAN, barW, 0.35)
+      x = pad + clamp(x, 9, barW - 9)
+      -- Give the selected bearing and its elevation cue priority.
+      local clear = not wp or math.abs(x - S.primary.props.position.x) > 25
+      for j = 1, sn do
+        if math.abs(x - S.secondary[j].props.position.x) < 13 then
+          clear = false
+        end
+      end
+      if clear then
+        sn = sn + 1
+        local m = S.secondary[sn].props
+        m.visible, m.position, m.alpha = true, v2(x, mid), 0.8 * a
+      end
+    end
+  end
+  for i = sn + 1, SECONDARY do
+    S.secondary[i].props.visible = false
+  end
+end
+
+local function updateCaption(view, width, center, barW)
+  local P, wp = view.player, view.wp
+
+  local suffix, place = '', ''
+  if view.noRoute then
+    suffix = '  [' .. (view.noRouteText or 'No route found') .. ']'
+  elseif wp and P then
+    if not wp.final then
+      place = Text.safe(wp.place or wp.label or '')
+    end
+    if not view.showMarker then
+      suffix = '  [' .. Compass.formatDistance(Compass.dist3d(P, wp), view.units) .. ']'
+    end
+  end
+  local maxW = math.floor(width * 0.84)
+  local lineW = maxW - (view.hintIcon and 40 or 0)
+  local title = S.title.props
+  title.text = Measure.truncate(Text.safe(view.title or ''), maxW, FS + 1)
+  title.visible, title.position = title.text ~= '', v2(center, BAR_H + 2)
+  local y = BAR_H + 2 + (title.visible and LINE_H or 0)
+  local hint = view.hint or ''
+  local kind = wp and wp.kind
+  local cap = S.caption
+  if
+    not cap
+    or cap.width ~= lineW
+    or cap.kind ~= kind
+    or cap.place ~= place
+    or cap.hint ~= hint
+    or cap.suffix ~= suffix
+  then
+    local line = Caption.fit(place, Text.safe(hint), suffix, lineW, FS, kind)
+    cap = {
+      kind = kind,
+      place = place,
+      hint = hint,
+      suffix = suffix,
+      width = lineW,
+      line = line,
+      lines = line ~= '' and Measure.lines(line, lineW, FS) or 0,
+    }
+    S.caption = cap
+  end
+  local line, lines = cap.line, cap.lines
+  local body = S.line.props
+  body.visible, body.text = lines > 0, line
+  body.position, body.size = v2(center, y), v2(lineW, MAX_HINT_LINES * LINE_H)
+  local hi = S.hintIcon.props
+  hi.visible = view.hintIcon ~= nil and lines > 0
+  if hi.visible then
+    hi.resource = view.hintIcon == 'wait' and tex.wait or tex.note
+    hi.position = v2(center - math.min(lineW, Measure.width(line, FS)) / 2 - 4, y + 1)
+  end
+  local backingW = (title.visible or lines > 0) and width or barW
+  S.back.size = v2(backingW, y + lines * LINE_H + 10)
+end
+
+local function updateCompass(view, cpos, yaw)
   -- compass -----------------------------------------------------------------
   local barW = math.floor(clamp(S.layerSize.x * (view.widthPct or 45) / 100, 240, 1100))
   S.barW = barW
@@ -348,153 +481,14 @@ function Hud.update(view)
     S.left.position, S.right.position = v2(pad + 17, mid), v2(width - pad - 17, mid)
     S.left.size, S.right.size = v2(34, 17), v2(34, 17)
     S.needle.position = v2(center, 4)
-    local ticks = Compass.ticks(yaw, SPAN, barW, 15)
-    local ti, li = 0, 0
-    for _, t in ipairs(ticks) do
-      if t.kind == 'minor' or t.kind == 'inter' or t.kind == 'cardinal' then
-        ti = ti + 1
-        local tk = S.ticks[ti]
-        if tk then
-          tk.props.visible = true
-          tk.props.position = v2(pad + t.x, mid)
-          tk.props.size = v2(t.kind == 'cardinal' and 2 or 1, t.kind == 'minor' and 4 or 7)
-          tk.props.alpha = Compass.edgeFade(t.x, barW) * ((t.kind == 'minor') and 0.7 or 1)
-        end
-      end
-      if t.label then
-        li = li + 1
-        local lb = S.labels[li]
-        if lb then
-          lb.props.visible = true
-          lb.props.text = Compass.dirNames[t.label] or t.label
-          lb.props.textSize = (t.kind == 'cardinal') and (FS + 2) or FS
-          lb.props.textColor = (t.label == 'N') and S.colPrimary
-            or ((t.kind == 'cardinal') and S.colHeader or S.colNormal)
-          lb.props.position = v2(pad + t.x, mid * 0.46)
-          lb.props.alpha = Compass.edgeFade(t.x, barW)
-        end
-      end
-    end
-    for i = ti + 1, TICKS do
-      S.ticks[i].props.visible = false
-    end
-    for i = li + 1, LABELS do
-      S.labels[i].props.visible = false
-    end
-
-    local P = view.player
-    local wp = view.wp
-    S.caretUp.props.visible, S.caretDown.props.visible = false, false
-    if wp then
-      local rel = Compass.relative(Compass.bearing(cpos.x, cpos.y, wp.x, wp.y), yaw)
-      local x, _off, a = Compass.place(rel, SPAN, barW, 0.5)
-      x = clamp(x, 13, barW - 13)
-      S.dbg.compassX, S.dbg.rel = x, rel
-      local pm = S.primary.props
-      pm.visible = true
-      pm.position = v2(pad + x, mid)
-      pm.alpha = a
-      local door = (wp.kind == 'door')
-      local trav = (wp.kind == 'travel' or wp.kind == 'teleport')
-      pm.resource = trav and tex.travel or (door and tex.door or tex.marker)
-      pm.color = (door or trav) and S.colDoor or S.colPrimary
-      local dz = wp.z - (P and P.z or cpos.z)
-      local horiz = Compass.dist2d(P and P.x or cpos.x, P and P.y or cpos.y, wp.x, wp.y)
-      local vert = Compass.vertical(dz, horiz)
-      local caret = v2(pad + x + (x > barW - 28 and -16 or 16), mid)
-      if vert == 'up' then
-        S.caretUp.props.visible = true
-        S.caretUp.props.position = caret
-        S.caretUp.props.alpha = a
-      elseif vert == 'down' then
-        S.caretDown.props.visible = true
-        S.caretDown.props.position = caret
-        S.caretDown.props.alpha = a
-      end
-    else
-      S.primary.props.visible = false
-    end
-    local sn = 0
-    if view.showSecondary then
-      for _, sp in ipairs(view.secondary or {}) do
-        if sn == SECONDARY then
-          break
-        end
-        local rel = Compass.relative(Compass.bearing(cpos.x, cpos.y, sp.x, sp.y), yaw)
-        local x, _, a = Compass.place(rel, SPAN, barW, 0.35)
-        x = pad + clamp(x, 9, barW - 9)
-        -- Give the selected bearing and its elevation cue priority.
-        local clear = not wp or math.abs(x - S.primary.props.position.x) > 25
-        for j = 1, sn do
-          if math.abs(x - S.secondary[j].props.position.x) < 13 then
-            clear = false
-          end
-        end
-        if clear then
-          sn = sn + 1
-          local m = S.secondary[sn].props
-          m.visible, m.position, m.alpha = true, v2(x, mid), 0.8 * a
-        end
-      end
-    end
-    for i = sn + 1, SECONDARY do
-      S.secondary[i].props.visible = false
-    end
-
-    local suffix, place = '', ''
-    if view.noRoute then
-      suffix = '  [' .. (view.noRouteText or 'No route found') .. ']'
-    elseif wp and P then
-      if not wp.final then
-        place = Text.safe(wp.place or wp.label or '')
-      end
-      if not view.showMarker then
-        suffix = '  [' .. Compass.formatDistance(Compass.dist3d(P, wp), view.units) .. ']'
-      end
-    end
-    local maxW = math.floor(width * 0.84)
-    local lineW = maxW - (view.hintIcon and 40 or 0)
-    local title = S.title.props
-    title.text = Measure.truncate(Text.safe(view.title or ''), maxW, FS + 1)
-    title.visible, title.position = title.text ~= '', v2(center, BAR_H + 2)
-    local y = BAR_H + 2 + (title.visible and LINE_H or 0)
-    local hint = view.hint or ''
-    local kind = wp and wp.kind
-    local cap = S.caption
-    if
-      not cap
-      or cap.width ~= lineW
-      or cap.kind ~= kind
-      or cap.place ~= place
-      or cap.hint ~= hint
-      or cap.suffix ~= suffix
-    then
-      local line = Caption.fit(place, Text.safe(hint), suffix, lineW, FS, kind)
-      cap = {
-        kind = kind,
-        place = place,
-        hint = hint,
-        suffix = suffix,
-        width = lineW,
-        line = line,
-        lines = line ~= '' and Measure.lines(line, lineW, FS) or 0,
-      }
-      S.caption = cap
-    end
-    local line, lines = cap.line, cap.lines
-    local body = S.line.props
-    body.visible, body.text = lines > 0, line
-    body.position, body.size = v2(center, y), v2(lineW, MAX_HINT_LINES * LINE_H)
-    local hi = S.hintIcon.props
-    hi.visible = view.hintIcon ~= nil and lines > 0
-    if hi.visible then
-      hi.resource = view.hintIcon == 'wait' and tex.wait or tex.note
-      hi.position = v2(center - math.min(lineW, Measure.width(line, FS)) / 2 - 4, y + 1)
-    end
-    local backingW = (title.visible or lines > 0) and width or barW
-    S.back.size = v2(backingW, y + lines * LINE_H + 10)
+    updateTicks(yaw, barW, pad, mid)
+    updatePrimary(view, cpos, yaw, barW, pad, mid)
+    updateSecondary(view, cpos, yaw, barW, pad, mid)
+    updateCaption(view, width, center, barW)
   end
+end
 
+local function updateMarker(view, cpos, fx, fy, fz)
   -- floating marker -------------------------------------------------------------
   local mk = S.marker.props
   local showM = false
@@ -532,6 +526,10 @@ function Hud.update(view)
     S.markerText.props.visible = false
     S.markerBack.props.visible = false
   end
+  return showM
+end
+
+local function updateEdge(view, cpos, fx, fy, fz, yaw, showM)
   -- off-screen target: clamp an arrow to the screen edge pointing towards it, with the distance below
   local eg, et = S.edge.props, S.edgeText.props
   eg.visible, et.visible = false, false
@@ -557,7 +555,9 @@ function Hud.update(view)
     et.position = v2(right and (W - inset) or inset, y + 18)
     S.dbg.edge = right and 'right' or 'left'
   end
+end
 
+local function updateTrail(view, cpos, fx, fy, fz)
   -- path dots (in-world trail: perspective size/alpha, lifted, animated flow towards the target) ----------
   local n = 0
   local pathAlpha = view.dotsAlpha or 0
@@ -592,6 +592,38 @@ function Hud.update(view)
   for i = n + 1, DOTS do
     S.dots[i].props.visible = false
   end
+  return n
+end
+
+--[[ view = {
+  hudVisible = bool, showCompass, showMarker, showDots, showSecondary = bool, widthPct = number, units = 'meters'...,
+  player = {x,y,z}, wp = {x,y,z,kind,label,final} | nil, title = string|nil, hint = string|nil,
+  secondary = { {x,y,z} ... }, dots = { {x,y,z} ... },
+} ]]
+function Hud.update(view)
+  if not S.el then
+    return
+  end
+  refreshMetrics()
+  if not view.hudVisible then
+    hideAll()
+    S.el:update()
+    return
+  end
+  local cpos = camera.getPosition()
+  local f = camera.viewportToWorldVector(v2(0.5, 0.5))
+  local fl = math.sqrt(f.x * f.x + f.y * f.y + f.z * f.z)
+  if fl < 1e-6 then
+    return
+  end
+  local fx, fy, fz = f.x / fl, f.y / fl, f.z / fl
+  local yaw = Compass.yawOfVector(fx, fy)
+  view.debugYaw = yaw
+
+  updateCompass(view, cpos, yaw)
+  local showM = updateMarker(view, cpos, fx, fy, fz)
+  updateEdge(view, cpos, fx, fy, fz, yaw, showM)
+  local n = updateTrail(view, cpos, fx, fy, fz)
   S.dbg.dotsShown, S.dbg.yaw, S.dbg.markerShown = n, yaw, showM
 
   S.el:update()

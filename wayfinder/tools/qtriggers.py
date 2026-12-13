@@ -1,13 +1,24 @@
-"""Trigger extraction: every place that raises a journal index (dialogue INFO result scripts and SCPT scripts)."""
+"""Extract journal triggers from dialogue and scripts."""
+
+from __future__ import annotations
 
 import json
-import os
 import re
 from collections import Counter, defaultdict
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import mwscript as M
+import locale_map
+import mwscript
 from qmodel import MAINLAND_PLUGINS, RAW, ckey, eval_journal, has_ref, lc, norm_dlg_cond, num
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from typing import Self
+
+Record = dict[str, Any]
+
+MAX_CHAIN_DEPTH = 4
+HOST_DEPTH = 2
 
 GREETING_ORDER = re.compile(r"^greeting (\d+)$")
 
@@ -15,10 +26,22 @@ GREETING_ORDER = re.compile(r"^greeting (\d+)$")
 class Info:
     """A dialogue INFO with parsed result script and topic position."""
 
+    d: Record
+    spec: Record
+    id: str
+    topic: str
+    text: str
+    tl: str
+    type: str
+    gkey: str
+    order: int
+    choices: list[tuple[str, int]]
+    sc: mwscript.Script | None
+    conds: list[Record]
     __slots__ = ("choices", "conds", "d", "gkey", "id", "order", "sc", "spec", "text", "tl", "topic", "type")
 
 
-def speaker_spec(d):
+def speaker_spec(d: Record) -> Record:
     """Speaker filter of an INFO: fields + not_* conditions."""
     s: dict[str, Any] = {
         "actor": lc(d["actor"]),
@@ -46,27 +69,48 @@ def speaker_spec(d):
 
 
 class Txt(str):
-    """A choice text in the active language carrying the English reference text in `.en` (used by text heuristics only)."""
+    """Extract journal triggers from dialogue and scripts.
+
+    A choice text in the active language carrying the English reference text in `.en` (used by text
+    heuristics only).
+    """
 
     __slots__ = ("en",)
     en: str
 
-    def __new__(cls, text, en):
-        o = str.__new__(cls, text)
+    def __new__(cls, text: str, en: str) -> Self:
+        """Attach the English reference label to a localized choice."""
+        o = super().__new__(cls, text)
         o.en = en
         return o
 
 
-_CHOICE_EN = None
+def _link_choices(d: Record, i: Info, pairs: list[Any]) -> None:
+    # Conditional blocks may reuse a choice number with different labels.
+    # A number-only map would overwrite every earlier branch.
+    if d["source"].lower() in MAINLAND_PLUGINS:
+        labels = defaultdict(list)
+        for n, label, _ in pairs:
+            labels[n].append(label)
+        counts = Counter(n for _, n in i.choices)
+        used = Counter()
+        linked: list[tuple[str, int]] = []
+        for t, n in i.choices:
+            label = labels[n][used[n]] if len(labels[n]) == counts[n] else t
+            used[n] += 1
+            linked.append((Txt(t, label), n))
+        i.choices = linked
+    else:
+        en = {n: t for n, t, a in pairs}
+        i.choices = [(Txt(t, en.get(n, t)), n) for t, n in i.choices]
 
 
-def load_dialogue():
-    global _CHOICE_EN
-    import locale_map
-
-    _CHOICE_EN = locale_map.ensure()["choices"] if has_ref() else None
-    dlg = json.load(open(os.path.join(RAW, "dialogue.json")))
-    infos, by_topic = [], defaultdict(list)
+def load_dialogue() -> tuple[list[Info], dict[str, list[Info]]]:
+    """Index dialogue entries by topic in engine order."""
+    choice_en = locale_map.ensure()["choices"] if has_ref() else None
+    dlg = json.loads((RAW / "dialogue.json").read_text(encoding="utf-8"))
+    infos: list[Info] = []
+    by_topic: dict[str, list[Info]] = defaultdict(list)
     for d in dlg:
         # Persuasion results are a separate DIAL family. A successful action can
         # advance a quest even if the player never selects another topic.
@@ -91,27 +135,11 @@ def load_dialogue():
         i.choices = []
         rs = d.get("result_script")
         if rs:
-            i.sc = M.parse_script(rs)
-            i.choices = M.choices(i.sc)
-            if _CHOICE_EN is not None and d["info_id"] in _CHOICE_EN:
-                pairs = _CHOICE_EN[d["info_id"]]
-                # Conditional blocks may reuse a choice number with different labels.
-                # A number-only map would overwrite every earlier branch.
-                if d["source"].lower() in MAINLAND_PLUGINS:
-                    labels = defaultdict(list)
-                    for n, label, _ in pairs:
-                        labels[n].append(label)
-                    counts = Counter(n for _, n in i.choices)
-                    used = Counter()
-                    linked = []
-                    for t, n in i.choices:
-                        label = labels[n][used[n]] if len(labels[n]) == counts[n] else t
-                        used[n] += 1
-                        linked.append((Txt(t, label), n))
-                    i.choices = linked
-                else:
-                    en = {n: t for n, t, a in pairs}
-                    i.choices = [(Txt(t, en.get(n, t)), n) for t, n in i.choices]
+            i.sc = mwscript.parse_script(rs)
+            i.choices = mwscript.choices(i.sc)
+            if choice_en is not None and d["info_id"] in choice_en:
+                pairs = choice_en[d["info_id"]]
+                _link_choices(d, i, pairs)
         m = GREETING_ORDER.match(i.tl)
         i.order = int(m.group(1)) if m else 0
         infos.append(i)
@@ -125,24 +153,7 @@ def load_dialogue():
     return infos, by_topic
 
 
-def spec_covers(e, t):
-    """True if every speaker matching spec t also matches spec e (e at least as general)."""
-    for f in ("actor", "race", "cls", "faction", "cell"):
-        if e[f] is not None and e[f] != t[f]:
-            return False
-    if e["faction_none"] and not t["faction_none"]:
-        return False
-    if e["sex"] is not None and e["sex"] != t["sex"]:
-        return False
-    if e["rank"] != -1 and (t["rank"] == -1 or t["rank"] < e["rank"]):
-        return False
-    if e["pc_faction"] is not None:
-        if e["pc_faction"] != t["pc_faction"]:
-            return False
-        if e["pc_rank"] != -1 and (t["pc_rank"] == -1 or t["pc_rank"] < e["pc_rank"]):
-            return False
-    if e["disp"] > t["disp"]:
-        return False
+def _exclusions_cover(e: Record, t: Record) -> bool:
     for nk, f in (
         ("not_id", "actor"),
         ("not_faction", "faction"),
@@ -159,8 +170,33 @@ def spec_covers(e, t):
     return True
 
 
-def implied(ce, tconds, bnds):
-    """Is cond ce of an earlier INFO definitely true whenever the later INFO's conds (tconds) pass?"""
+def _rank_covers(e: Record, t: Record) -> bool:
+    if e["pc_faction"] is not None:
+        if e["pc_faction"] != t["pc_faction"]:
+            return False
+        if e["pc_rank"] != -1 and (t["pc_rank"] == -1 or t["pc_rank"] < e["pc_rank"]):
+            return False
+    return not e["disp"] > t["disp"]
+
+
+def spec_covers(e: Record, t: Record) -> bool:
+    """Check whether every speaker matching t also matches e."""
+    for f in ("actor", "race", "cls", "faction", "cell"):
+        if e[f] is not None and e[f] != t[f]:
+            return False
+    if e["faction_none"] and not t["faction_none"]:
+        return False
+    if e["sex"] is not None and e["sex"] != t["sex"]:
+        return False
+    if e["rank"] != -1 and (t["rank"] == -1 or t["rank"] < e["rank"]):
+        return False
+    if not _rank_covers(e, t):
+        return False
+    return _exclusions_cover(e, t)
+
+
+def implied(ce: Record, tconds: list[Record], bnds: Record) -> bool:
+    """Check whether a later INFO implies this earlier condition."""
     if ce["k"] == "journal":
         lo, hi = bnds.get(ce["name"], (None, None))
         return eval_journal(ce, lo, hi) is True
@@ -186,42 +222,38 @@ def implied(ce, tconds, bnds):
 
 
 # ------------------------------------------------------------------ choice parents
-def find_choice_parents(info, by_topic, places=None):
-    """For an INFO gated by `Choice == k`: list of (parent_info, choice text) for every compatible parent."""
-    k = None
-    for c in info.conds:
-        if c["k"] == "function" and c["fn"] == "Choice" and c["op"] == "==" and c["val"] is not None:
-            k = int(c["val"])
-    if k is None:
-        return None
-    cands = []
+def _choice_candidates(info: Info, by_topic: dict[str, list[Info]], k: int) -> list[tuple[Info, str]]:
+    cands: list[tuple[Info, str]] = []
     for p in by_topic[info.gkey]:
         if p is info:
             continue
         for text, n in p.choices:
             if n == k:
                 cands.append((p, text))
-    a = info.spec["actor"]
+    return cands
 
-    def compat(p):
-        pa = p.spec["actor"]
-        if a and pa and a != pa:
-            return 0
-        if a and pa:
-            return 3
-        if not a and not pa:
-            return 2
-        return 1
 
-    scored = [(compat(p), p, t) for p, t in cands]
-    scored = [x for x in scored if x[0] > 0]
-    if not scored:
-        return []
-    best = max(x[0] for x in scored)
-    picks = [(p, t) for c, p, t in scored if c == best]
-    # A shared choice number can occur in hundreds of unrelated cells.
+def _compat(a: str | None, p: Info) -> int:
+    pa = p.spec["actor"]
+    if a is not None and pa and a != pa:
+        return 0
+    if a is not None and pa:
+        return 3
+    if a is None and not pa:
+        return 2
+    return 1
+
+
+def _scope_choices(
+    info: Info, places: Record | None, a: str | None, picks: list[tuple[Info, str]]
+) -> list[tuple[Info, str]]:
     # Prefer an explicit matching cell over generic scripted responses.
-    if places and a and info.d["source"].lower() in MAINLAND_PLUGINS and len(picks) > 1:
+    if (
+        places is not None
+        and a is not None
+        and info.d["source"].lower() in MAINLAND_PLUGINS
+        and len(picks) > 1
+    ):
         cells = {r[4] for r in places.get(a, ()) if r[4]}
         local = [
             (p, t)
@@ -233,7 +265,7 @@ def find_choice_parents(info, by_topic, places=None):
     if info.d["source"].lower() in MAINLAND_PLUGINS and len(picks) > 1:
         # Generic speakers can be scoped by a quest-specific local instead of
         # a cell (e.g. TR_m4_Bal_ArvsShadanVamp in the shared "go free" topic).
-        def local_keys(i):
+        def local_keys(i: Info) -> set[tuple[Any, ...]]:
             return {
                 (c["name"], c["op"], c["val"])
                 for c in i.conds
@@ -258,10 +290,42 @@ def find_choice_parents(info, by_topic, places=None):
     return picks
 
 
-def inherit_chains(info, by_topic, depth=0, limit=6, places=None, seen=()):
-    """All parent chains: list of (parents root-first, choice texts root-first). [([], [])] when not a choice child."""
+def find_choice_parents(
+    info: Info, by_topic: dict[str, list[Info]], places: Record | None = None
+) -> list[tuple[Info, str]] | None:
+    """For an INFO gated by `Choice == k`: list of (parent_info, choice text) for every compatible parent."""
+    k = None
+    for c in info.conds:
+        if c["k"] == "function" and c["fn"] == "Choice" and c["op"] == "==" and c["val"] is not None:
+            k = int(c["val"])
+    if k is None:
+        return None
+    cands = _choice_candidates(info, by_topic, k)
+    a = info.spec["actor"]
+
+    scored = [(_compat(a, p), p, t) for p, t in cands]
+    scored = [x for x in scored if x[0] > 0]
+    if not scored:
+        return []
+    best = max(x[0] for x in scored)
+    picks = [(p, t) for c, p, t in scored if c == best]
+    # A shared choice number can occur in hundreds of unrelated cells.
+    return _scope_choices(info, places, a, picks)
+
+
+def inherit_chains(
+    info: Info,
+    by_topic: dict[str, list[Info]],
+    limit: int = 6,
+    places: Record | None = None,
+    seen: Sequence[str] = (),
+) -> list[tuple[list[Info], list[str]]]:
+    """All parent chains: list of (parents root-first, choice texts root-first).
+
+    [([], [])] when not a choice child.
+    """
     ps = find_choice_parents(info, by_topic, places)
-    if ps is None or depth > 4:
+    if ps is None or len(seen) > MAX_CHAIN_DEPTH:
         return [([], [])]
     if not ps:
         return [([], [])]
@@ -269,15 +333,16 @@ def inherit_chains(info, by_topic, depth=0, limit=6, places=None, seen=()):
     for p, text in ps:
         if info.d["source"].lower() in MAINLAND_PLUGINS and p.id in seen:
             continue
-        for pp, tt in inherit_chains(p, by_topic, depth + 1, limit, places, seen + (info.id,)):
-            out.append((pp + [p], tt + [text]))
+        for pp, tt in inherit_chains(p, by_topic, limit, places, (*seen, info.id)):
+            out.append(([*pp, p], [*tt, text]))
             if len(out) >= limit:
                 return out
     return out or [([], [])]
 
 
 # ------------------------------------------------------------------ guards -> conds
-def guard_conds(guards):
+def guard_conds(guards: list[Record]) -> list[Record]:
+    """Convert script branch guards to trigger conditions."""
     out = []
     for g in guards:
         k = g.get("k", "var")
@@ -300,25 +365,26 @@ def guard_conds(guards):
     return out
 
 
-def positive(c):
-    """Does the cond (an event-ish function) test for 'true/non-zero'?"""
+def positive(c: Record) -> bool:
+    """Check whether a condition requires a positive event count."""
     v = c["val"]
     if v is None:
         return False
     op = c["op"]
-    return (
+    return bool(
         (op == "==" and v >= 1)
-        or (op in (">",) and v >= 0)
+        or (op == ">" and v >= 0)
         or (op == "!=" and v == 0)
         or (op == ">=" and v >= 1)
     )
 
 
-def min_count(c):
+def min_count(c: Record) -> int | None:
+    """Infer the minimum count required by an event comparison."""
     v, op = c["val"], c["op"]
     if v is None:
         return None
-    if op == ">=" or op == "==":
+    if op in {">=", "=="}:
         return int(v) if v >= 1 else None  # "== 0" / ">= 0": alive / trivially true, no count to require
     if op == ">":
         return int(v) + 1
@@ -328,25 +394,28 @@ def min_count(c):
 
 
 # ------------------------------------------------------------------ trigger extraction
-def build_triggers(infos, by_topic, scripts, objs, places=None):
-    """Return (triggers, stats). Each trigger is a dict, see keys below."""
-    trig = []
-    stats = defaultdict(int)
-    stats["dlg_unresolved_var"] = 0
+def _dialogue_triggers(
+    infos: list[Info],
+    by_topic: dict[str, list[Info]],
+    places: Record | None,
+    stats: dict[str, int],
+    trig: list[Record],
+) -> None:
     for i in infos:
         if not i.sc:
             continue
-        calls = list(M.journal_calls(i.sc))
+        calls = list(mwscript.journal_calls(i.sc))
         if not calls:
             continue
         stats["dlg_infos"] += 1
         chains = inherit_chains(i, by_topic, places=places)
         for parents, ctexts in chains:
-            inh = []
-            for p in parents:
-                for c in p.conds:
-                    if not (c["k"] == "function" and c["fn"] == "Choice"):
-                        inh.append(dict(c, inh=True))
+            inh = [
+                dict(c, inh=True)
+                for p in parents
+                for c in p.conds
+                if not (c["k"] == "function" and c["fn"] == "Choice")
+            ]
             for q, n, var, ev in calls:
                 if n is None:
                     vals = [v for v in i.sc.assigns.get(var, ()) if v is not None]
@@ -378,40 +447,65 @@ def build_triggers(infos, by_topic, scripts, objs, places=None):
                         }
                     )
                     stats["dlg_triggers"] += 1
-    # script triggers
-    hosts = defaultdict(list)
+
+
+def _host_index(objs: dict[str, Record]) -> dict[str, list[str]]:
+    hosts: dict[str, list[str]] = defaultdict(list)
     for k, o in objs.items():
         if o.get("script"):
             hosts[lc(o["script"])].append(k)
+    return hosts
+
+
+def _host_trace(sid: str, hosts: Record, started: Record, depth: int = 0) -> list[str]:
+    h: list[str] = list(hosts.get(sid, []))
+    if h or depth >= HOST_DEPTH:
+        return h
+    for kind, src, _inf, _sets in started.get(sid, []):
+        if kind == "script":
+            h += _host_trace(src, hosts, started, depth + 1)
+    return list(dict.fromkeys(h))
+
+
+def _script_index(infos: list[Info], scripts: list[Record]) -> tuple[Record, Record]:
     started = defaultdict(list)  # script id -> [(kind, source id, info or None, set of (q,n))]
     for i in infos:
         if i.sc:
-            sets = {(q, n) for q, n, v, e in M.journal_calls(i.sc) if n is not None}
+            sets = {(q, n) for q, n, v, e in mwscript.journal_calls(i.sc) if n is not None}
             for e in i.sc.events:
                 if e.cmd == "startscript" and e.args:
                     started[lc(e.args[0])].append(("info", i.id, i, sets))
     parsed = {}
     for s in scripts:
         sid = lc(s["id"])
-        sc = M.parse_script(s["text"])
+        sc = mwscript.parse_script(s["text"])
         parsed[sid] = sc
     for sid, sc in parsed.items():
-        sets = {(q, n) for q, n, v, e in M.journal_calls(sc) if n is not None}
+        sets = {(q, n) for q, n, v, e in mwscript.journal_calls(sc) if n is not None}
         for e in sc.events:
             if e.cmd == "startscript" and e.args:
                 started[lc(e.args[0])].append(("script", sid, None, sets))
+    return started, parsed
 
-    def host_trace(sid, depth=0):
-        h = list(hosts.get(sid, []))
-        if h or depth >= 2:
-            return h
-        for kind, src, _inf, _sets in started.get(sid, []):
-            if kind == "script":
-                h += host_trace(src, depth + 1)
-        return list(dict.fromkeys(h))
+
+def build_triggers(
+    infos: list[Info],
+    by_topic: dict[str, list[Info]],
+    scripts: list[Record],
+    objs: dict[str, Record],
+    places: Record | None = None,
+) -> tuple[list[Record], dict[str, int], dict[str, mwscript.Script], Record, Record]:
+    """Return (triggers, stats). Each trigger is a dict, see keys below."""
+    trig = []
+    stats = defaultdict(int)
+    stats["dlg_unresolved_var"] = 0
+    _dialogue_triggers(infos, by_topic, places, stats, trig)
+    # script triggers
+    hosts = _host_index(objs)
+    started, parsed = _script_index(infos, scripts)
 
     for sid, sc in parsed.items():
-        for q, n, var, ev in M.journal_calls(sc):
+        for q, n, var, ev in mwscript.journal_calls(sc):
             if n is None:
                 vals = [v for v in sc.assigns.get(var, ()) if v is not None]
                 stats["scr_var_index"] += 1
@@ -433,7 +527,7 @@ def build_triggers(infos, by_topic, scripts, objs, places=None):
                         "conds": gconds,
                         "own_conds": gconds,
                         "guard_conds": gconds,
-                        "hosts": host_trace(sid),
+                        "hosts": _host_trace(sid, hosts, started),
                         "started_by": started.get(sid, []),
                         "sc": sc,
                         "varidx": n is None,

@@ -1,53 +1,72 @@
-"""Shared data model for the Wayfinder quest generator and validator: raw-JSON loading, indexes, condition logic."""
+"""Share quest data and condition logic between the generator and validator."""
+
+from __future__ import annotations
 
 import json
+import operator
 import os
-import pickle
 import re
+import time
 from collections import defaultdict
-from typing import Any
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, overload
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-# One generator process builds ONE locale, chosen by the env var WF_LOCALE (default "en"); tools/build_all.sh loops over the locales.
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable, Iterator, Sequence
+
+Record = dict[str, Any]
+
+ROOT = Path(__file__).resolve().parents[1]
+# One generator process builds ONE locale, chosen by the env var WF_LOCALE (default "en");
+# tools/build_all.sh loops over the locales.
 LOC = os.environ.get("WF_LOCALE") or "en"
-RAW = os.path.join(ROOT, "build", "raw_" + LOC)  # extract of that locale's load order
-RAW_EN = os.path.join(
-    ROOT, "build", "raw_en"
-)  # English reference (the locale-map reference for every other locale)
-SHARED_CACHE = os.path.join(ROOT, "build", "cache")  # locale-independent caches (baseline_pass1.json ...)
-CACHE = os.path.join(SHARED_CACHE, LOC)  # per-locale caches
-REPORTS = os.path.join(ROOT, "build", "reports", LOC)
-OUT = os.path.join(ROOT, "mod", "scripts", "wayfinder", "data", LOC)  # generated Lua modules of this locale
-os.makedirs(CACHE, exist_ok=True)
-os.makedirs(REPORTS, exist_ok=True)
+RAW = ROOT / "build" / ("raw_" + LOC)  # extract of that locale's load order
+RAW_EN = ROOT / "build" / "raw_en"  # English reference (the locale-map reference for every other locale)
+SHARED_CACHE = ROOT / "build" / "cache"  # locale-independent caches (baseline_pass1.json ...)
+CACHE = SHARED_CACHE / LOC  # per-locale caches
+REPORTS = ROOT / "build" / "reports" / LOC
+OUT = ROOT / "mod" / "scripts" / "wayfinder" / "data" / LOC  # generated Lua modules of this locale
+CACHE.mkdir(parents=True, exist_ok=True)
+REPORTS.mkdir(parents=True, exist_ok=True)
 INF = float("inf")
 
 
 _MAN = {}
 
 
-def manifest():
+def manifest() -> Record:
+    """Read and cache the active extract's manifest."""
     if "m" not in _MAN:
         try:
-            _MAN["m"] = json.load(open(os.path.join(RAW, "manifest.json"), encoding="utf-8"))
+            _MAN["m"] = json.loads((RAW / "manifest.json").read_text(encoding="utf-8"))
         except OSError:
             _MAN["m"] = {}
     return _MAN["m"]
 
 
-def locale():
-    return manifest().get("locale", "en")
+def locale() -> str:
+    """Read the active edition's language code."""
+    return str(manifest().get("locale", "en"))
 
 
-def has_ref():
-    return locale() != "en" and os.path.exists(os.path.join(RAW_EN, "journal.json"))
+def has_ref() -> bool:
+    """Check whether a separate English journal is available."""
+    return locale() != "en" and (RAW_EN / "journal.json").exists()
 
 
-def lc(s):
+@overload
+def lc(s: str) -> str: ...
+@overload
+def lc(s: None) -> None: ...
+def lc(s: str | None) -> str | None:
+    """Lowercase a record identifier while preserving missing values."""
     return s.lower() if isinstance(s, str) else s
 
 
-def num(v):
+def num(v: str | float | None) -> float | None:
+    """Parse a numeric field and preserve integral values."""
+    if v is None:
+        return None
     if isinstance(v, (int, float)):
         return v
     try:
@@ -57,43 +76,37 @@ def num(v):
         return None
 
 
-# ------------------------------------------------------------------ world (objects + placements)
-def _load_json_retry(path, tries=12):
+## World objects and placements
+def _load_json_retry(path: Path, tries: int = 12) -> list[Record]:
     """Another track may be re-writing the raw JSON while we run: retry on a half-written file."""
-    import time
-
-    for _i in range(tries):
-        try:
-            return json.load(open(path))
-        except json.JSONDecodeError:
-            time.sleep(5)
-    return json.load(open(path))
+    for _ in range(tries):
+        data = _read_snapshot(path)
+        if data is not None:
+            return data
+        time.sleep(5)
+    return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
-def load_world():
-    """objs: id_l -> record (with orig id); place: id_l -> [(space, x, y, z, cell_l)]; interiors: lower->orig name."""
-    os.makedirs(CACHE, exist_ok=True)
-    cp = os.path.join(CACHE, "quest_world.pkl")
-    srcs = [os.path.join(RAW, f) for f in ("cells.json", "objects.json", "scripts.json", "cel.json")]
-    stamp = [os.path.getmtime(p) for p in srcs]
-    if os.path.exists(cp):
-        try:
-            d = pickle.load(open(cp, "rb"))
-            if d.get("stamp") == stamp:
-                return d
-        except Exception:
-            pass
-    objects = _load_json_retry(srcs[1])
-    objs = {}
-    for o in objects:
-        if o.get("deleted"):
-            continue
-        objs[lc(o["id"])] = o
-    cells = _load_json_retry(srcs[0])
+def cell_names(raw: Path) -> dict[str, str]:
+    """Read the optional cell name translations indexed by case-insensitive ESM name."""
+    source = raw / "cel.json"
+    if not source.exists():
+        return {}
+    names = json.loads(source.read_text(encoding="utf-8"))
+    return {str(k).lower(): str(v) for k, v in names.items()}
+
+
+def _read_snapshot(path: Path) -> list[Record] | None:
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return None
+
+
+def _cell_placements(cells: list[Record]) -> tuple[Any, ...]:
     place = defaultdict(list)
     interiors = {}
     ext_named = {}  # lower name -> (gx, gy)
-    holders = defaultdict(list)  # item id -> [holder ids]
     for c in cells:
         if c["interior"]:
             nm = c["name"] or ""
@@ -111,21 +124,37 @@ def load_world():
                 continue
             p = r["pos"]
             place[lc(r["id"])].append((space, p[0], p[1], p[2], cell_l))
+    return place, interiors, ext_named
+
+
+def load_world() -> Record:
+    """Share quest data and condition logic between the generator and validator.
+
+    objs: id_l -> record (with orig id); place: id_l -> [(space, x, y, z, cell_l)]; interiors:
+    lower->orig name.
+    """
+    CACHE.mkdir(parents=True, exist_ok=True)
+    srcs = [RAW / f for f in ("cells.json", "objects.json", "scripts.json", "cel.json")]
+    objects = _load_json_retry(srcs[1])
+    objs = {}
+    for o in objects:
+        if o.get("deleted"):
+            continue
+        objs[lc(o["id"])] = o
+    place, interiors, ext_named = _cell_placements(_load_json_retry(srcs[0]))
+    holders = defaultdict(list)
     for k, o in objs.items():
         for it in o.get("inventory") or []:
             holders[lc(it["id"])].append(k)
     _refs = {i: [(sp, x, y, z) for sp, x, y, z, _c in v] for i, v in place.items()}
-    for i, v in spawn_placements(
-        objects, _load_json_retry(os.path.join(RAW, "scripts.json")), _refs, interiors
-    ).items():
-        place[i].extend((sp, x, y, z, "spawn:%s" % (src or "")) for sp, x, y, z, src in v)
-    cel = {k.lower(): v for k, v in _load_json_retry(srcs[3]).items()} if os.path.exists(srcs[3]) else {}
+    for i, v in spawn_placements(objects, _load_json_retry(RAW / "scripts.json"), _refs, interiors).items():
+        place[i].extend((sp, x, y, z, "spawn:{!s}".format(src or "")) for sp, x, y, z, src in v)
+    cel = cell_names(RAW)
     typed = defaultdict(dict)  # CLAS / RACE / REGN / FACT ... display names by (type, id lower)
     for o in objects:
         if o["type"] in ("CLAS", "RACE", "REGN") and not o.get("deleted"):
             typed[o["type"]][lc(o["id"])] = o.get("name") or o["id"]
-    d = {
-        "stamp": stamp,
+    return {
         "objs": objs,
         "place": dict(place),
         "interiors": interiors,
@@ -134,36 +163,19 @@ def load_world():
         "cel": cel,
         "typed": dict(typed),
     }
-    pickle.dump(d, open(cp, "wb"))
-    return d
 
 
-def spawn_placements(objects, scripts, refs, interiors=None):
-    """Where things that never appear in a cell record can be found.  objects: raw object records; scripts: raw script
-    records; refs: id_l -> [(space, x, y, z)] of every placed reference; interiors: iterable of lowercase interior names.
-    Returns id_l -> [(space, x, y, z, source_id_l)] for ids that have no placement of their own:
-      - leveled creature/NPC/item lists: every entry (recursively) is found where the list itself is placed (spawn points)
-      - `<ref>->PlaceAtMe X` / unqualified `PlaceAtMe X` in a script carried by objects: X spawns at <ref> / at the host
-      - `PlaceItem X "cell" x y z`: exact position (PlaceAtPC is deliberately ignored: it appears next to the player).
-    """
-    interiors = set(interiors or [])
-    by_id = {lc(o["id"]): o for o in objects if not o.get("deleted")}
-    out = defaultdict(list)
-
-    def add(i, src_pts, src):
-        if i in refs or not src_pts:
-            return
-        for sp, x, y, z in src_pts:
-            out[i].append((sp, x, y, z, src))
-
+def _leveled_spawns(
+    by_id: dict[str, Record], refs: Record, add: Callable[[str, Sequence[Any] | None, str], None]
+) -> None:
     # leveled lists (nested lists resolved by walking down)
-    def leaves(i, seen):
+    def leaves(i: str, seen: set[str]) -> Iterator[str]:
         o = by_id.get(i)
-        if o and o["type"] in ("LEVC", "LEVI", "LEVN") and i not in seen:
+        if o is not None and o["type"] in ("LEVC", "LEVI", "LEVN") and i not in seen:
             seen.add(i)
             for e in o.get("entries") or []:
                 yield from leaves(lc(e["id"]), seen)
-        elif o:
+        elif o is not None:
             yield i
 
     for i, o in by_id.items():
@@ -171,15 +183,19 @@ def spawn_placements(objects, scripts, refs, interiors=None):
             for leaf in leaves(i, set()):
                 if leaf != i:
                     add(leaf, refs[i], i)
+
+
+def _script_spawns(
+    by_id: dict[str, Record],
+    refs: Record,
+    scripts: list[Record],
+    add: Callable[[str, Sequence[Any] | None, str], None],
+) -> None:
     hosts = defaultdict(list)
     for i, o in by_id.items():
         if o.get("script"):
             hosts[lc(o["script"])].append(i)
     pat = re.compile(r'(?:"?([^"\n>]+?)"?\s*->\s*)?placeatme\s*,?\s*"?([^"\s,]+)"?', re.IGNORECASE)
-    pit = re.compile(
-        r'placeitem\s*,?\s*"?([^"\s,]+)"?\s*,?\s*"([^"]*)"\s*,?\s*(-?[\d.]+)\s*,?\s*(-?[\d.]+)\s*,?\s*(-?[\d.]+)',
-        re.IGNORECASE,
-    )
     for sc in scripts:
         t = sc.get("text") or ""
         for m in pat.finditer(t):
@@ -187,10 +203,49 @@ def spawn_placements(objects, scripts, refs, interiors=None):
             if what not in by_id or what in refs:
                 continue
             srcs = (
-                [ref] if ref and ref != "player" else ([] if ref == "player" else hosts.get(lc(sc["id"]), []))
+                [ref]
+                if ref is not None and ref != "player"
+                else ([] if ref == "player" else hosts.get(lc(sc["id"]), []))
             )
             for h in srcs:
                 add(what, refs.get(h), h)
+
+
+def spawn_placements(
+    objects: list[Record], scripts: list[Record], refs: Record, interiors: Iterable[str] | None = None
+) -> Record:
+    """Find spawn positions for objects without direct placements.
+
+    Where things that never appear in a cell record can be found.  objects: raw object records; scripts:
+    raw script
+    records; refs: id_l -> [(space, x, y, z)] of every placed reference; interiors: iterable of lowercase
+    interior names.
+    Returns id_l -> [(space, x, y, z, source_id_l)] for ids that have no placement of their own:
+      - leveled creature/NPC/item lists: every entry (recursively) is found where the list itself is
+      placed (spawn points)
+      - `<ref>->PlaceAtMe X` / unqualified `PlaceAtMe X` in a script carried by objects: X spawns at <ref>
+      / at the host
+      - `PlaceItem X "cell" x y z`: exact position (PlaceAtPC is deliberately ignored: it appears next to
+      the player).
+    """
+    interiors = set(interiors or [])
+    by_id = {lc(o["id"]): o for o in objects if not o.get("deleted")}
+    out = defaultdict(list)
+
+    def add(i: str, src_pts: Sequence[Any] | None, src: str) -> None:
+        if i in refs or src_pts is None:
+            return
+        for sp, x, y, z in src_pts:
+            out[i].append((sp, x, y, z, src))
+
+    _leveled_spawns(by_id, refs, add)
+    _script_spawns(by_id, refs, scripts, add)
+    pit = re.compile(
+        r'placeitem\s*,?\s*"?([^"\s,]+)"?\s*,?\s*"([^"]*)"\s*,?\s*(-?[\d.]+)\s*,?\s*(-?[\d.]+)\s*,?\s*(-?[\d.]+)',
+        re.IGNORECASE,
+    )
+    for sc in scripts:
+        t = sc.get("text") or ""
         for m in pit.finditer(t):
             what, cell = lc(m.group(1)), lc(m.group(2))
             if what in by_id and what not in refs:
@@ -200,23 +255,24 @@ def spawn_placements(objects, scripts, refs, interiors=None):
 
 
 # ------------------------------------------------------------------ condition model
-def cmp_op(a, op, b):
-    if op == "==":
-        return a == b
-    if op == "!=":
-        return a != b
-    if op == ">":
-        return a > b
-    if op == ">=":
-        return a >= b
-    if op == "<":
-        return a < b
-    if op == "<=":
-        return a <= b
-    return None
+COMPARISONS = {
+    "==": operator.eq,
+    "!=": operator.ne,
+    ">": operator.gt,
+    ">=": operator.ge,
+    "<": operator.lt,
+    "<=": operator.le,
+}
 
 
-def norm_dlg_cond(c):
+def cmp_op(a: float, op: str, b: float) -> bool | None:
+    """Evaluate a comparison or return None for an unknown operator."""
+    compare = COMPARISONS.get(op)
+    return bool(compare(a, b)) if compare is not None else None
+
+
+def norm_dlg_cond(c: Record) -> Record:
+    """Convert an INFO condition to the shared condition model."""
     k = c["kind"]
     d = {"k": k, "op": c["op"], "val": num(c["value"]), "src": "info"}
     if k == "function":
@@ -228,17 +284,19 @@ def norm_dlg_cond(c):
     return d
 
 
-def ckey(c):
+def ckey(c: Record) -> tuple[Any, ...]:
+    """Build a stable comparison key for a condition."""
     return (c["k"], c.get("name"), c.get("fn"), c["op"], c["val"])
 
 
-def bounds(conds, qid):
+def bounds(conds: list[Record], qid: str) -> tuple[float | None, float | None]:
     """(lo, hi) integer window implied by the journal conds on qid (None = unbounded)."""
-    lo, hi = None, None
+    lo: float | None = None
+    hi: float | None = None
     for c in conds:
         if c["k"] != "journal" or c.get("name") != qid or c["val"] is None:
             continue
-        v, op = c["val"], c["op"]
+        v, op = float(c["val"]), c["op"]
         if op == "==":
             lo = v if lo is None else max(lo, v)
             hi = v if hi is None else min(hi, v)
@@ -253,41 +311,36 @@ def bounds(conds, qid):
     return lo, hi
 
 
-def eval_journal(c, lo, hi):
+def eval_journal(c: Record, lo: float | None, hi: float | None) -> bool | None:
     """Three-valued: does cond c hold for every x in [lo, hi] (True), for none (False), else None."""
     v, op = c["val"], c["op"]
     if v is None:
         return None
     lo = -INF if lo is None else lo
     hi = INF if hi is None else hi
-    if op == "!=":
+    if op in ("!=", "=="):
         if lo == hi:
-            return lo != v
-        return None if lo <= v <= hi else True
-    if op == "==":
-        if lo == hi:
-            return lo == v
-        return None if lo <= v <= hi else False
-    if op == ">=":
-        return True if lo >= v else (False if hi < v else None)
-    if op == ">":
-        return True if lo > v else (False if hi <= v else None)
-    if op == "<=":
-        return True if hi <= v else (False if lo > v else None)
-    if op == "<":
-        return True if hi < v else (False if lo >= v else None)
-    return None
+            return cmp_op(lo, op, v)
+        return None if lo <= v <= hi else bool(op == "!=")
+    lower = cmp_op(lo, op, v)
+    upper = cmp_op(hi, op, v)
+    return lower if lower == upper else None
 
 
-def window_class(conds, qid, s, stages=(), n=None):
-    """Gate class of the own-index window at state s: (score, label). 0 = no own gate.
-    stages = sorted stage indices of the quest, n = index the trigger sets (used to judge how 'near' a loose gate is).
+def window_class(
+    conds: list[Record], qid: str, s: int, stages: Sequence[int] = (), n: int | None = None
+) -> tuple[float, str]:
+    """Score the journal window for one quest.
+
+    Gate class of the own-index window at state s: (score, label). 0 = no own gate.
+    stages = sorted stage indices of the quest, n = index the trigger sets (used to judge how 'near' a
+    loose gate is).
     """
     lo, hi = bounds(conds, qid)
     if lo is None and hi is None:
         return 0, "none"
 
-    def between(a, b):
+    def between(a: float, b: float) -> int:
         return len([k for k in stages if a < k <= b])
 
     if lo is not None and hi is not None and lo == hi:
@@ -307,8 +360,30 @@ def window_class(conds, qid, s, stages=(), n=None):
 MAINLAND_PLUGINS = frozenset({"tr_mainland.esm", "tr_factions.esp"})
 
 
-def load_journal():
-    j = json.load(open(os.path.join(RAW, "journal.json")))
+def _english_journal(quests: dict[str, Record]) -> None:
+    if has_ref():
+        # grouping, file names and the text heuristics are done on the ENGLISH reference (ids / indices
+        # are identical in
+        # every localisation); `name`/`texts` stay in the active language for display.
+        for q in json.loads((RAW_EN / "journal.json").read_text(encoding="utf-8")):
+            qid = lc(q["quest_id"])
+            if qid not in quests:
+                continue
+            en_name = q.get("quest_name")
+            ets = {}
+            for s_ in q["stages"]:
+                if s_["quest_name"]:
+                    en_name = en_name or s_["text"]
+                    continue
+                ets.setdefault(s_["index"], []).append(s_["text"])
+            quests[qid]["name_en"] = en_name
+            for idx, d in quests[qid]["stages"].items():
+                d["etexts"] = ets.get(idx, d["texts"])
+
+
+def load_journal() -> dict[str, Record]:
+    """Index journal stages by quest and stage number."""
+    j = json.loads((RAW / "journal.json").read_text(encoding="utf-8"))
     quests: dict[str, dict[str, Any]] = {}
     for q in j:
         qid = lc(q["quest_id"])
@@ -332,35 +407,20 @@ def load_journal():
             "name_en": name,
             "stages": st,
         }
-    if has_ref():
-        # grouping, file names and the text heuristics are done on the ENGLISH reference (ids / indices are identical in
-        # every localisation); `name`/`texts` stay in the active language for display.
-        for q in json.load(open(os.path.join(RAW_EN, "journal.json"), encoding="utf-8")):
-            qid = lc(q["quest_id"])
-            if qid not in quests:
-                continue
-            en_name = q.get("quest_name")
-            ets = {}
-            for s_ in q["stages"]:
-                if s_["quest_name"]:
-                    en_name = en_name or s_["text"]
-                    continue
-                ets.setdefault(s_["index"], []).append(s_["text"])
-            quests[qid]["name_en"] = en_name
-            for idx, d in quests[qid]["stages"].items():
-                d["etexts"] = ets.get(idx, d["texts"])
+    _english_journal(quests)
     for q in quests.values():
         for d in q["stages"].values():
             d.setdefault("etexts", d["texts"])
     return quests
 
 
-def sanitize(s):
+def sanitize(s: str) -> str:
+    """Convert a quest name to a nonempty group identifier."""
     s = re.sub(r"[^a-z0-9]+", "_", s.lower()).strip("_")
     return s or "q"
 
 
-def make_groups(quests):
+def _group_names(quests: dict[str, Record]) -> dict[Any, Any]:
     by_name = defaultdict(list)
     for qid, q in quests.items():
         if q["name"]:
@@ -371,6 +431,12 @@ def make_groups(quests):
             if qid.startswith("tr_b7_") and "b7_telvannihort" in quests and title == "telvanni hortator":
                 mainland = False
             by_name[(mainland, title)].append(qid)
+    return by_name
+
+
+def make_groups(quests: dict[str, Record]) -> tuple[dict[str, Record], dict[str, str]]:
+    """Group related quests and index each member by its group."""
+    by_name = _group_names(quests)
     groups, qgroup = {}, {}
     for (mainland, nm), members in sorted(by_name.items()):
         ids = sorted(members)
@@ -384,7 +450,7 @@ def make_groups(quests):
                 key += "_group"
         base, i = key, 2
         while key in groups:
-            key = "%s_%d" % (base, i)
+            key = f"{base!s}_{int(i)}"
             i += 1
         groups[key] = {"name": quests[ids[0]]["name"], "ids": ids, "hidden": False}
         for i_ in ids:

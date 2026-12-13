@@ -1,6 +1,10 @@
 """Sentence patterns for native quest data. Keep game labels verbatim."""
 
+from __future__ import annotations
+
 import sys
+from types import MappingProxyType
+from typing import Any, Literal
 
 if sys.version_info >= (3, 12):
     from typing import override
@@ -10,20 +14,27 @@ else:
 from hints_en import En
 from hints_ru import Ru
 
+Record = dict[str, Any]
+
 
 class Patterns(En):
-    def __init__(self, locale, phrases):
+    """Localized hints assembled from language-specific phrase templates."""
+
+    def __init__(self, locale: str, phrases: Record) -> None:
+        """Bind phrases, service names and stat labels to this locale."""
         self.locale = locale
-        self.p = phrases
+        self.p: dict[str, str] = {k: v for k, v in phrases.items() if isinstance(v, str)}
+        self.higher = self.p["higher"]
+        self.factions: dict[str, str] = phrases.get("factions", {})
         self.OUTSIDE, self.PORTAL, self.TELEPORT = phrases["outside"], phrases["portal"], phrases["teleport"]
-        self.SERVICE = dict(
-            zip(("strider", "boat", "gondola", "guild", "travel"), phrases["services"], strict=True)
+        self.SERVICE = MappingProxyType(
+            dict(zip(("strider", "boat", "gondola", "guild", "travel"), phrases["services"], strict=True))
         )
-        self.stats = dict(zip(STATS, phrases["stats"], strict=True))
+        self.stats = MappingProxyType(dict(zip(STATS, phrases["stats"], strict=True)))
 
     @override
-    def list_names(self, items, limit=3):
-        names = [f"{n} ×{c}" if c > 1 else n for n, c in items]
+    def list_names(self, items: list[tuple[str, int]], limit: int = 3) -> str:
+        names = [f"{n} \xd7{c}" if c > 1 else n for n, c in items]
         if len(names) > limit:
             return ", ".join(names[:limit]) + self.p["more"].format(len(names) - limit)
         if len(names) > 1:
@@ -31,37 +42,39 @@ class Patterns(En):
         return names[0] if names else "?"
 
     @override
-    def nearest(self, who):
+    def nearest(self, who: str) -> str:
         return self.p["nearest"].format(who)
 
     @override
-    def spec_member(self, fname):
+    def spec_member(self, fname: str) -> str:
         return self.p["speaker"].format(self.faction(fname))
 
-    def faction(self, name):
-        return self.p.get("factions", {}).get(name.strip(), name.strip())
+    def faction(self, name: str) -> str:
+        """Translate a faction name when a mapping exists."""
+        return self.factions.get(name.strip(), name.strip())
 
     @override
-    def spec_class(self, cid, name):
+    def spec_class(self, cid: str, name: str) -> str:
         return self.p["class"].format(name)
 
     @override
-    def spec_cell(self, cid, name):
+    def spec_cell(self, cid: str, name: str) -> str:
         return self.p["cell"].format(name)
 
     @override
-    def spec_race(self, rid, name):
+    def spec_race(self, rid: str, name: str) -> str:
         return self.p["race"].format(name)
 
     @override
-    def spec_npc(self):
+    def spec_npc(self) -> str:
         return self.p["npc"]
 
     @override
-    def persuade(self, who, result):
-        return self.p["persuade"].format(who, self.p[result.split()[0]])
+    def persuade(self, who: str, result: str) -> str:
+        return self.p["persuade"].format(who, self.p[result.split(maxsplit=1)[0]])
 
-    def dialogue(self, action, topic, choice):
+    def dialogue(self, action: str, topic: str | Literal[False], choice: str | Literal[False]) -> str:
+        """Append the conversation topic and choice to an action."""
         parts = [action]
         if topic:
             parts.append(self.p["topic"].format(topic))
@@ -70,90 +83,86 @@ class Patterns(En):
         return " — ".join(parts)
 
     @override
-    def talk(self, who, topic, choice):
+    def talk(self, who: str, topic: str | Literal[False], choice: str | Literal[False]) -> str:
         return self.dialogue(self.p["talk"].format(who), topic, choice)
 
     @override
-    def bring(self, items, who, topic, choice):
+    def bring(self, items: str, who: str, topic: str | Literal[False], choice: str | Literal[False]) -> str:
         return self.dialogue(self.p["bring"].format(items, who), topic, choice)
 
     @override
-    def kill(self, names, count=1):
-        return self.p["kill"].format(names or self.p["target"]) + (f" ×{count}" if count > 1 else "")
+    def kill(self, names: str | None, count: int = 1) -> str:
+        return self.p["kill"].format(names or self.p["target"]) + (f" \xd7{count}" if count > 1 else "")
 
     @override
-    def activate(self, names):
+    def activate(self, names: str | None) -> str:
         return self.p["activate"].format(names or self.p["object"])
 
     @override
-    def equip(self, names):
+    def equip(self, names: str | None) -> str:
         return self.p["equip"].format(names or self.p["object"])
 
     @override
-    def get(self, names):
+    def get(self, names: str) -> str:
         return self.p["get"].format(names)
 
     @override
-    def escort(self, names, where):
+    def escort(self, names: str | None, where: str) -> str:
         return self.p["escort"].format(names or self.p["npc"]) + (" > " + where if where else "")
 
     @override
-    def goto_cell(self, name):
+    def goto_cell(self, name: str) -> str:
         return self.p["goto"].format(name)
 
     @override
-    def goto_names(self, names):
+    def goto_names(self, names: str | None) -> str:
         return self.goto_cell(names or self.p["place"])
 
     @override
-    def wait(self, days):
-        return self.p["days"].format(days) if days and days > 1 else self.p["day"]
+    def wait(self, days: int | None) -> str:
+        return self.p["days"].format(days) if days is not None and days > 1 else self.p["day"]
 
     @override
-    def sleep(self):
+    def sleep(self) -> str:
         return self.p["sleep"]
 
     @override
-    def unknown(self, script):
+    def unknown(self, script: str) -> str:
         return self.p["script"].format(script)
 
     @override
-    def pcspawn(self, names, plural):
+    def pcspawn(self, names: str, *, plural: bool) -> str:
         return self.p["spawn"].format(names)
 
     @override
-    def note(self):
+    def note(self) -> str:
         return self.p["note"]
 
     @override
-    def nothing(self):
+    def nothing(self) -> str:
         return self.p["nothing"]
 
     @override
-    def member_of(self, fname, rank=None):
+    def member_of(self, fname: str, rank: int | str | None = None) -> str:
         return self.p["member"].format(self.faction(fname)) + (
-            self.p["rank"].format(rank) + self.higher if rank else ""
+            self.p["rank"].format(rank) + self.higher if (rank is not None and rank) else ""
         )
 
     @override
-    def region(self, n):
+    def region(self, n: str) -> str:
         return n
 
     @override
-    def service_edge(self, service, town):
+    def service_edge(self, service: str, town: str) -> str:
         return f"{service} > {town}"
 
     @override
-    def ask_transport(self, npc, cell):
+    def ask_transport(self, npc: str, cell: str) -> str:
         return f"{self.TELEPORT} · {npc} > {cell}"
 
     @override
-    def use_portal(self, obj, cell):
+    def use_portal(self, obj: str, cell: str) -> str:
         return f"{obj} > {cell}"
-
-    @property
-    def higher(self):
-        return self.p["higher"]
 
 
 STATS = (
@@ -227,7 +236,7 @@ PATTERNS = {
         **{"and": " und ", "class": "einer Person der Klasse „{}“"},
     ),
     "fr": dict(
-        outside="à l’extérieur",
+        outside="à l\u2019extérieur",
         portal="portail",
         teleport="Téléportation",
         services=["Échassier des marais", "Bateau", "Gondole", "Guilde des Mages", "Voyage"],
@@ -259,7 +268,7 @@ PATTERNS = {
         npc="un personnage",
         topic="sujet « {} »",
         choice="réponse « {} »",
-        cell="quelqu’un à « {} »",
+        cell="quelqu\u2019un à « {} »",
         race="un personnage de race « {} »",
         persuade="Convaincre {} avec « {} »",
         Bribe="Corruption",
@@ -273,7 +282,7 @@ PATTERNS = {
         activate="Activer {}",
         equip="Équiper {}",
         get="À récupérer — {}",
-        object="l’objet",
+        object="l\u2019objet",
         escort="Escorter {}",
         goto="Rejoindre {}",
         place="la destination",
@@ -289,6 +298,7 @@ PATTERNS = {
 }
 
 
-def get(locale):
+def get(locale: str) -> En | Ru:
+    """Select the sentence templates for a locale."""
     factory = {"en": En, "ru": Ru}.get(locale)
     return factory() if factory else Patterns(locale, PATTERNS[locale])

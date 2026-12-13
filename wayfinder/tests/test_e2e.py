@@ -1,5 +1,7 @@
 """Check the OpenMW runner without requiring an engine or game data on CI."""
 
+from __future__ import annotations
+
 import sys
 
 if sys.version_info >= (3, 12):
@@ -12,12 +14,25 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from hamcrest import (
+    assert_that,
+    calling,
+    contains_string,
+    empty,
+    equal_to,
+    has_item,
+    is_not,
+    raises,
+)
+
 from tools import e2e
 
 
 class LogTests(unittest.TestCase):
+    """Checks for the OpenMW scenario log parser."""
+
     @override
-    def setUp(self):
+    def setUp(self) -> None:
         self.count = e2e.SCENARIOS["s"]
         self.log = "\n".join(
             [
@@ -29,10 +44,12 @@ class LogTests(unittest.TestCase):
             ]
         )
 
-    def test_success(self):
-        self.assertEqual(e2e.validate(self.log, "fr", "s"), (self.count, []))
+    def test_success(self) -> None:
+        """Accept a complete scenario with the expected language."""
+        assert_that(e2e.validate(self.log, "fr", "s"), equal_to((self.count, [])))
 
-    def test_wrong_language_or_incomplete_log(self):
+    def test_wrong_language_or_incomplete_log(self) -> None:
+        """Reject a language mismatch or truncated run."""
         for marker in (
             "language=fr",
             "locale=fr",
@@ -43,13 +60,15 @@ class LogTests(unittest.TestCase):
         ):
             with self.subTest(marker=marker):
                 log = self.log.replace(marker, "missing") + "\nother setting ui=fr unrelated"
-                self.assertTrue(e2e.validate(log, "fr", "s")[1])
+                assert_that(e2e.validate(log, "fr", "s")[1], is_not(empty()))
 
-    def test_repeated_assertion_does_not_mask_missing_check(self):
+    def test_repeated_assertion_does_not_mask_missing_check(self) -> None:
+        """Require every distinct assertion even if another appears twice."""
         log = self.log.replace("PASS: check 0", "PASS: check 1")
-        self.assertIn("Duplicate assertions", e2e.validate(log, "fr", "s")[1])
+        assert_that(e2e.validate(log, "fr", "s")[1], has_item("Duplicate assertions"))
 
-    def test_clean_exit_with_errors_is_failure(self):
+    def test_clean_exit_with_errors_is_failure(self) -> None:
+        """Reject errors even when the engine exits normally."""
         for line in (
             "[Wayfinder] FAIL: route",
             "[Wayfinder] ERROR in update",
@@ -61,12 +80,14 @@ class LogTests(unittest.TestCase):
             "[Wayfinder] scenario S complete",
         ):
             with self.subTest(line=line):
-                self.assertTrue(e2e.validate(line + "\n" + self.log, "fr", "s")[1])
+                assert_that(e2e.validate(line + "\n" + self.log, "fr", "s")[1], is_not(empty()))
 
 
 class ProfileTests(unittest.TestCase):
+    """Isolation checks for temporary OpenMW profiles."""
+
     @override
-    def setUp(self):
+    def setUp(self) -> None:
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
@@ -80,7 +101,8 @@ class ProfileTests(unittest.TestCase):
         test_root.start()
         self.addCleanup(test_root.stop)
 
-    def test_source_cannot_mask_missing_archive_files(self):
+    def test_source_cannot_mask_missing_archive_files(self) -> None:
+        """Ensure an installed mod cannot fill gaps in a release archive."""
         checkout = self.root / "source"
         checkout.mkdir()
         (checkout / e2e.PLUGINS[0]).touch()
@@ -89,25 +111,32 @@ class ProfileTests(unittest.TestCase):
         self.template.write_text(original)
         e2e.profile(self.out, "de", "journey", self.mod)
         cfg = (self.out / "config/openmw.cfg").read_text()
-        self.assertTrue(cfg.startswith(base))
-        self.assertNotIn(str(checkout), cfg)
-        self.assertEqual(
+        assert_that(cfg.startswith(base), equal_to(obj=True))
+        assert_that(cfg, is_not(contains_string(str(checkout))))
+        assert_that(
             cfg.splitlines()[-5:],
-            [
-                f'data="{self.mod}"',
-                f'data="{self.root / "data"}"',
-                f'data="{self.out / "driver"}"',
-                "content=wayfinder.omwscripts",
-                "content=wayfinder_test.omwscripts",
-            ],
+            equal_to(
+                [
+                    f'data="{self.mod}"',
+                    f'''data="{self.root / "data"}"''',
+                    f'''data="{self.out / "driver"}"''',
+                    "content=wayfinder.omwscripts",
+                    "content=wayfinder_test.omwscripts",
+                ]
+            ),
         )
-        self.assertIn("dbg_journey", (self.out / "driver/scripts/wayfinder/debug_on.lua").read_text())
-        self.assertEqual(self.template.read_text(), original)
+        assert_that(
+            (self.out / "driver/scripts/wayfinder/debug_on.lua").read_text(), contains_string("dbg_journey")
+        )
+        assert_that(self.template.read_text(), equal_to(original))
 
-    def test_redirects_refused_before_writing(self):
+    def test_redirects_refused_before_writing(self) -> None:
+        """Reject redirected profile paths before any files are written."""
         for key in ("config", "user-data", "data-local"):
             with self.subTest(key=key):
                 self.template.write_text(f"  {key} = other-profile\n")
-                with self.assertRaisesRegex(ValueError, "isolation"):
-                    e2e.profile(self.out, "de", "s", self.mod)
-                self.assertFalse(self.out.exists())
+                assert_that(
+                    calling(e2e.profile).with_args(self.out, "de", "s", self.mod),
+                    raises(ValueError, "isolation"),
+                )
+                assert_that(self.out.exists(), equal_to(obj=False))

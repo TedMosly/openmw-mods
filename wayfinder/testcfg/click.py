@@ -1,4 +1,7 @@
-# usage: click.py <x> <y> <delay_seconds> [<delay>...]   TEST ONLY: left-click at (x,y) on the private X server (:99) after each delay
+"""Send a timed sequence of clicks to the isolated OpenMW test display."""
+
+# usage: click.py <x> <y> <delay_seconds> [<delay>...]   TEST ONLY: left-click at (x,y) on the private X
+# server (:99) after each delay
 # (dismisses the new-game tutorial message box so screenshots are clean).
 import sys
 import time
@@ -21,4 +24,5 @@ for s in sys.argv[3:]:
     time.sleep(0.1)
     xtest.fake_input(d, X.ButtonRelease, 1)
     d.sync()
-    print("clicked at", s, flush=True)
+    sys.stdout.write(f"clicked at {s}" + "\n")
+    sys.stdout.flush()

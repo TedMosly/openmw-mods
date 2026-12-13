@@ -4,9 +4,11 @@ Pattern (names always stay in the NOMINATIVE, exactly as in the game data, so no
 
     <Действие>: <кто/что>[ — <уточнение>]
 
-    Поговорить: Фаргот — тема «кольцо»                       talk (topic), + «, ответ «...»» when a dialogue choice is needed
+    Поговорить: Фаргот — тема «кольцо»                       talk (topic), + «, ответ «...»» when a
+    dialogue choice is needed
     Принести: Гравированное кольцо исцеления → Фаргот         bring (items -> recipient) [— тема «...»]
-    Убить: Пещерная крыса ×3                                  kill ("×N" repeats / count; "— всего N" for lists)
+    Убить: Пещерная крыса x3                                  kill ("xN" repeats / count; "— всего N" for
+    lists)
     Активировать: <объект>   Экипировать: <предмет>   Добыть: <предметы>
     Сопроводить: <NPC> → <место>
     Идти: <место>                                             goto (cell or object names)
@@ -14,59 +16,76 @@ Pattern (names always stay in the NOMINATIVE, exactly as in the game data, so no
     Любой член фракции «X» / Любой NPC класса «X» (ближайший)  "any member of" speakers
     Примечание: <текст>                                       steps without anything to point at
 
-Lists: «A, B и C», «A ×2», «A, B, C (ещё N)».  Quotes are «ёлочки».
+Lists: «A, B и C», «A x2», «A, B, C (ещё N)».  Quotes are «ёлочки».
 """
+
+from __future__ import annotations
+
+from types import MappingProxyType
+from typing import Literal
 
 
 class Ru:
+    """Russian quest and navigation wording."""
+
     locale = "ru"
     higher = " или выше"
-    stats = {
-        "PCHealth": "Здоровье",
-        "PCHealthPercent": "Здоровье %",
-        "PCMagicka": "Магия",
-        "PCFatigue": "Запас сил",
-        "PCGender": "Пол",
-        "PCExpelled": "Изгнан",
-        "PCVampire": "Вампир",
-        "PCWerewolf": "Оборотень",
-        "PCCorprus": "Корпрус",
-        "PCCommonDisease": "Обычная болезнь",
-        "PCBlightDisease": "Мор",
-        "PCCrimeLevel": "Уровень преступности",
-    }
+    stats = MappingProxyType(
+        {
+            "PCHealth": "Здоровье",
+            "PCHealthPercent": "Здоровье %",
+            "PCMagicka": "Магия",
+            "PCFatigue": "Запас сил",
+            "PCGender": "Пол",
+            "PCExpelled": "Изгнан",
+            "PCVampire": "Вампир",
+            "PCWerewolf": "Оборотень",
+            "PCCorprus": "Корпрус",
+            "PCCommonDisease": "Обычная болезнь",
+            "PCBlightDisease": "\u041c\u043e\u0440",
+            "PCCrimeLevel": "Уровень преступности",
+        }
+    )
     VVARDENFELL = "Вварденфелл"
     OUTSIDE = "снаружи"
 
-    def list_names(self, items, limit=3):
-        n = ["%s ×%d" % (x, c) if c > 1 else x for x, c in items]
+    def list_names(self, items: list[tuple[str, int]], limit: int = 3) -> str:
+        """Format counted targets with a limit on visible names."""
+        n = [f"{x!s} \xd7{int(c)}" if c > 1 else x for x, c in items]
         if len(n) > limit:
-            return ", ".join(n[:limit]) + " (ещё %d)" % (len(n) - limit)
+            return ", ".join(n[:limit]) + f" (ещё {len(n) - limit})"
         if len(n) > 1:
             return ", ".join(n[:-1]) + " и " + n[-1]
         return n[0] if n else "?"
 
     # ---- speakers
-    def nearest(self, who):
-        return "%s (ближайший)" % who
+    def nearest(self, who: str) -> str:
+        """Mark the closest matching target."""
+        return f"{who} (ближайший)"
 
-    def spec_member(self, fname):
-        return "любой член фракции «%s»" % fname
+    def spec_member(self, fname: str) -> str:
+        """Describe a speaker by faction membership."""
+        return f"любой член фракции «{fname}»"
 
-    def spec_class(self, cid, name):
-        return "любой NPC класса «%s»" % name
+    def spec_class(self, _cid: str, name: str, /) -> str:
+        """Describe a speaker by class."""
+        return f"любой NPC класса «{name}»"
 
-    def spec_cell(self, cid, name):
-        return "кто-нибудь в «%s»" % name
+    def spec_cell(self, _cid: str, name: str, /) -> str:
+        """Describe a speaker by location."""
+        return f"кто-нибудь в «{name}»"
 
-    def spec_race(self, rid, name):
-        return "любой NPC расы «%s»" % name
+    def spec_race(self, _rid: str, name: str, /) -> str:
+        """Describe a speaker by race."""
+        return f"любой NPC расы «{name}»"
 
-    def spec_npc(self):
+    def spec_npc(self) -> str:
+        """Describe a speaker without identifying details."""
         return "любой NPC"
 
     # ---- dialogue
-    def persuade(self, who, result):
+    def persuade(self, who: str, result: str) -> str:
+        """Format a persuasion action."""
         if result == "Bribe Success":
             return f"{who} — открыть меню «Убеждение» и удачно предложить деньги."
         action = {
@@ -74,105 +93,138 @@ class Ru:
             "Admire Success": "Вежливо",
             "Taunt Success": "Оскорбительно",
         }[result]
-        return f"{who} — в меню «Убеждение» добиться успеха с помощью действия «{action}»."
+        return f"{who} — в меню «Убеждение» добиться успеха \u0441 помощью действия «{action}»."
 
-    def talk(self, who, topic, choice):
-        h = "Поговорить: %s" % who
+    def talk(self, who: str, topic: str | Literal[False], choice: str | Literal[False]) -> str:
+        """Format a conversation with its topic and response."""
+        h = f"Поговорить: {who}"
         if topic:
-            h += " — тема «%s»" % topic
+            h += f" — тема «{topic}»"
         if choice:
-            h += (", " if topic else " — ") + "ответ «%s»" % choice
+            h += (", " if topic else " — ") + f"ответ «{choice}»"
         return h
 
-    def bring(self, items, who, topic, choice):
-        h = "Принести: %s → %s" % (items, who)
+    def bring(self, items: str, who: str, topic: str | Literal[False], choice: str | Literal[False]) -> str:
+        """Describe an item delivery and the following dialogue."""
+        h = f"Принести: {items} → {who}"
         if topic:
-            h += " — тема «%s»" % topic
+            h += f" — тема «{topic}»"
         if choice:
-            h += (", " if topic else " — ") + "ответ «%s»" % choice
+            h += (", " if topic else " — ") + f"ответ «{choice}»"
         return h
 
     # ---- script objectives
-    def kill(self, names, count=1):
-        if not names:
-            return "Убить: цель" + (" ×%d" % count if count > 1 else "")
+    def kill(self, names: str | None, count: int = 1) -> str:
+        """Describe a kill objective with its target count."""
+        if not (names is not None and names):
+            return "Убить: цель" + (f" \xd7{int(count)}" if count > 1 else "")
         if count > 1:
-            simple = not any(x in names for x in (",", " и ", "×", "(ещё"))
-            return "Убить: %s%s" % (names, (" ×%d" % count) if simple else (" — всего %d" % count))
-        return "Убить: %s" % names
+            simple = not any(x in names for x in (",", " и ", "\xd7", "(ещё"))
+            return "Убить: {}{}".format(
+                names, (f" \xd7{int(count)}") if simple else (f" — всего {int(count)}")
+            )
+        return f"Убить: {names}"
 
-    def activate(self, names):
-        return "Активировать: %s" % (names or "объект")
+    def activate(self, names: str | None) -> str:
+        """Describe an activation objective."""
+        return "Активировать: {!s}".format(names or "объект")
 
-    def equip(self, names):
-        return "Экипировать: %s" % (names or "предмет")
+    def equip(self, names: str | None) -> str:
+        """Describe an equipment requirement."""
+        return "Экипировать: {!s}".format(names or "предмет")
 
-    def get(self, names):
-        return "Добыть: %s" % names
+    def get(self, names: str) -> str:
+        """Describe an item collection objective."""
+        return f"Добыть: {names}"
 
-    def escort(self, names, where):
-        return "Сопроводить: %s%s" % (names or "NPC", (" → " + where) if where else "")
+    def escort(self, names: str | None, where: str) -> str:
+        """Format an escort and its destination."""
+        return "Сопроводить: {}{}".format(names or "NPC", (" → " + where) if where else "")
 
-    def goto_cell(self, name):
-        return "Идти: %s" % name
+    def goto_cell(self, name: str) -> str:
+        """Direct the player to a cell."""
+        return f"Идти: {name}"
 
-    def goto_names(self, names):
-        return "Идти: %s" % (names or "место")
+    def goto_names(self, names: str | None) -> str:
+        """Format a destination from target names."""
+        return "Идти: {!s}".format(names or "место")
 
-    def wait(self, days):
-        return ("Ждать: ~%d дн. (отдых или путешествие)" % days) if days and days > 1 else "Ждать: один день"
+    def wait(self, days: int | None) -> str:
+        """Describe a delay in game days."""
+        return (
+            (f"Ждать: ~{int(days)} дн. (отдых или путешествие)")
+            if days is not None and days > 1
+            else "Ждать: один день"
+        )
 
-    def sleep(self):
+    def sleep(self) -> str:
+        """Prompt the player to rest."""
         return "Спать: это произойдёт во сне (отдохните в кровати)"
 
-    def unknown(self, script):
-        return "Примечание: продолжайте квест (неизвестный триггер: скрипт %s)" % script
+    def unknown(self, script: str) -> str:
+        """Identify a script whose trigger could not be inferred."""
+        return f"Примечание: продолжайте квест (неизвестный триггер: скрипт {script})"
 
-    def pcspawn(self, names, plural):
-        return "Примечание: %s %s рядом с вами (создаётся скриптом) после срабатывания триггера" % (
+    def pcspawn(self, names: str, *, plural: bool) -> str:
+        """Describe targets that appear next to the player."""
+        return "Примечание: {} {} рядом \u0441 вами (создаётся скриптом) после срабатывания триггера".format(
             names,
             "появятся" if plural else "появится",
         )
 
-    def note(self):
+    def note(self) -> str:
+        """Prompt the player to continue the quest."""
         return "Примечание: продолжайте квест"
 
-    def nothing(self):
-        return "Примечание: для этого шага нечего указать (скрипт, продвигающий его, ни к чему не привязан); продолжайте игру"
+    def nothing(self) -> str:
+        """Explain why the current step has no location."""
+        return (
+            "Примечание: для этого шага нечего указать (скрипт, продвигающий "
+            "\u0435\u0433\u043e, ни к чему не привязан); продолжайте игру"
+        )
 
     # ---- requires texts
-    def stat(self, label, op, val):
-        return "%s %s %s" % (label, op, val)
+    def stat(self, label: str, op: str, val: float) -> str:
+        """Format a stat comparison."""
+        return f"{label} {op} {val}"
 
-    def member_of(self, fname, rank=None):
-        t = "Член фракции «%s»" % fname
+    def member_of(self, fname: str, rank: int | str | None = None) -> str:
+        """Describe a faction and optional minimum rank."""
+        t = f"Член фракции «{fname}»"
         if rank is not None:
-            t += ", ранг «%s» или выше" % rank
+            t += f", ранг «{rank}» или выше"
         return t
 
     # ---- world labels
-    def region(self, n):
+    def region(self, n: str) -> str:
+        """Format a region label."""
         return n  # "Район Горького Берега" stays as in the game data (genitive inside, no stripping)
 
-    SERVICE = {
-        "strider": "Силт-страйдер",
-        "boat": "Лодка",
-        "gondola": "Гондола",
-        "guild": "Телепорт Гильдии магов",
-        "travel": "Путешествие",
-    }
+    SERVICE = MappingProxyType(
+        {
+            "strider": "Силт-страйдер",
+            "boat": "Лодка",
+            "gondola": "Гондола",
+            "guild": "Телепорт Гильдии магов",
+            "travel": "Путешествие",
+        }
+    )
 
-    def service_node(self, service, npc):
-        return "%s (%s)" % (service, npc)
+    def service_node(self, service: str, npc: str) -> str:
+        """Label a transport stop."""
+        return f"{service} ({npc})"
 
-    def service_edge(self, service, town):
-        return "%s → %s" % (service, town)
+    def service_edge(self, service: str, town: str) -> str:
+        """Label a transport connection."""
+        return f"{service} → {town}"
 
-    def ask_transport(self, npc, cell):
-        return "Телепорт: %s → %s" % (npc, cell)
+    def ask_transport(self, npc: str, cell: str) -> str:
+        """Describe a journey arranged through an NPC."""
+        return f"Телепорт: {npc} → {cell}"
 
-    def use_portal(self, obj, cell):
-        return "Использовать: %s → %s" % (obj, cell)
+    def use_portal(self, obj: str, cell: str) -> str:
+        """Describe a portal and its destination."""
+        return f"Использовать: {obj} → {cell}"
 
     PORTAL = "портал"
     TELEPORT = "телепорт"
