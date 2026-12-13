@@ -1,0 +1,53 @@
+-- data/start_fixes.lua against the generated data: East Empire Company quests gated on the Raven Rock choice.
+local H = dofile('tests/helper.lua')
+local Data = require('scripts.wayfinder.data.start_fixes') and require('scripts.wayfinder.logic.data')
+local State = require('scripts.wayfinder.logic.state')
+local data = Data.new({ prefix = H.dataPrefix })
+if not data:load('quests_index') then print('test_start_fixes: no generated data, skipped') return end
+
+local fixes = require('scripts.wayfinder.data.start_fixes')
+local starts = data:starts()
+for gid in pairs(fixes) do H.ok(starts[gid], 'start entry exists: ' .. gid) end
+
+local function status(quests)
+  local st = State.new({ data = data })
+  st:resync(quests)
+  local out = {}
+  for _, g in ipairs(st:unstartedGroups()) do out[g.id] = g.status end
+  return out
+end
+local function q(stage) return { stage = stage, started = true, finished = stage >= 40 } end
+
+-- before the choice: both sides' quests wait for "Making a Choice"
+local s = status({ co_choice = q(25) })
+H.eq(s.co_6a, 'locked', 'Carnius quest locked before the choice')
+H.eq(s.co_6, 'locked', 'Falco quest locked before the choice')
+H.eq(s.co_4, 'locked', 'either-side quest locked before the choice')
+
+-- sided with Carnius (CO_Choice 50): his quests open, Falco's are gone
+s = status({ co_choice = q(50) })
+H.eq(s.co_6a, 'available', 'Carnius quest available after siding with him')
+H.eq(s.co_6, nil, 'Falco quest gone after siding with Carnius')
+H.eq(s.co_12, nil, 'Falco quest gone after siding with Carnius (co_12)')
+H.eq(s.co_4, 'available', 'either-side quest available')
+
+-- sided with Falco (CO_Choice 40): the other way round
+s = status({ co_choice = q(40) })
+H.eq(s.co_12, 'available', 'Falco quest available after siding with him (co_12)')
+H.eq(s.co_6, 'locked', 'co_6 still waits for its own generated gate (co_5 done)')
+H.eq(s.co_6a, nil, 'Carnius quest gone after siding with Falco')
+H.eq(s.co_13a, nil, 'Carnius quest gone after siding with Falco (co_13a)')
+
+-- generated gates are kept, the fix only adds to them
+local co10 = starts.co_10
+local hasOwn, hasFix = false, false
+for _, g in ipairs(co10.gates) do
+  if g.id == 'co_9a' then hasOwn = true end
+  if g.id == 'co_choice' then hasFix = true end
+end
+H.ok(hasOwn and hasFix, 'co_10 keeps its generated gate and gets the choice gate')
+-- merged once only
+local n = #data:starts().co_10.gates
+H.eq(#data:starts().co_10.gates, n, 'fixes merged once')
+
+H.done('test_start_fixes')

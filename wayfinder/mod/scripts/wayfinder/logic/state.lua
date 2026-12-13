@@ -229,8 +229,13 @@ function State:unstartedGroups()
   for gid, s in pairs(starts or {}) do
     -- excludedBy: alternative quests; once one of them has started, this one can no longer be started
     local excluded = false
-    for _, xid in ipairs(s.excludedBy or {}) do
-      if (self:stageOf(xid) or 0) > 0 then excluded = true; break end
+    for _, x in ipairs(s.excludedBy or {}) do
+      if type(x) == 'table' then
+        -- a journal condition: { id, op, value }
+        if x.id and (self:stageOf(x.id) or 0) > 0 and compare(x.op or '>=', self:stageOf(x.id) or 0, x.value or 0) then
+          excluded = true; break
+        end
+      elseif (self:stageOf(x) or 0) > 0 then excluded = true; break end
     end
     if not self.groups[gid] and not excluded then
       local info = self:_groupInfo(gid)

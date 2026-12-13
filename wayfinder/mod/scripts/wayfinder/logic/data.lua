@@ -46,7 +46,33 @@ end
 function Data:world() return self:load('world') end
 --- Quest discovery modules (docs/DATA_CONTRACT.md); nil when the data was built without them.
 function Data:places() return self:load('places') end
-function Data:starts() return self:load('starts') end
+local startFixed = setmetatable({}, { __mode = 'k' })
+--- starts.lua with the locale-independent corrections of data/start_fixes.lua merged in (once).
+function Data:starts()
+  local st = self:load('starts')
+  -- remembered per table, outside it: a module table shared through require is fixed once, whoever loads it,
+  -- and no extra key shows up when the entries are iterated
+  if type(st) ~= 'table' or startFixed[st] then return st end
+  startFixed[st] = true
+  local ok, fixes = pcall(require, 'scripts.wayfinder.data.start_fixes')
+  if not ok or type(fixes) ~= 'table' then return st end
+  for gid, fx in pairs(fixes) do
+    local e = st[gid]
+    if type(e) == 'table' then
+      local g = {}
+      for _, x in ipairs(e.gates or {}) do g[#g + 1] = x end
+      for _, x in ipairs(fx.gates or {}) do g[#g + 1] = x end
+      e.gates = g
+      if fx.excludedBy then
+        local x = {}
+        for _, v in ipairs(e.excludedBy or {}) do x[#x + 1] = v end
+        for _, v in ipairs(fx.excludedBy) do x[#x + 1] = v end
+        e.excludedBy = x
+      end
+    end
+  end
+  return st
+end
 
 function Data:groupOf(questId)
   local idx = self:index()
