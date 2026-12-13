@@ -180,11 +180,15 @@ picks one at start-up (`meta.locale` of the chosen dir should match the game's l
 
 ```
 mod/scripts/wayfinder/data/
-  locales.lua                 return { default = "en", available = { "en", "ru" }, built_at = "<iso>", sources = { en = {<esm paths>}, ru = {...} } }
+  locales.lua                 return { default = "en", available = { "en", "ru", "it" }, built_at = "<iso>", sources = { en = {<esm paths>}, ru = {...} } }
+  it/                         meta.lua (fallback = "en"), names.lua, tr.lua, extra.lua
   <locale>/                   ALL generated modules of that locale, required as scripts.wayfinder.data.<locale>.<module>:
     quests_index.lua  quests/<file>.lua  names.lua  world.lua  locations.lua  locations_<n>.lua  meta.lua
 ```
 `locations.lua` derives its chunk module names from its own module name (`...`), so it works under any `data.<locale>` path.
+A translation-only locale declares a single generated fallback in its own `meta.lua`. The manifest
+writer inherits that locale's sources. Only such a locale may omit the generated index. Translate
+private copies of text-bearing tables so requiring the original language still returns pristine data.
 Old flat files (`data/world.lua`, `data/quests/...` ...) are legacy and are removed once the runtime has switched.
 Nothing in the generated data is matched by a display string at run time: space keys are raw ESM cell names (identical in every
 locale), record ids, journal ids and stage numbers are language-neutral; `topic`, `choice`, `hint`, labels, names and stat texts are display-only.

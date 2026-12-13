@@ -14,13 +14,13 @@ Se un passo di una missione è disponibile solo dopo aver fatto progressi in un'
 `Dopo «Il campione di Helseth»: Parla con Barenziah di "Karrod".`
 Questa riga non ha indicatore: ti dice solo cosa fare prima.
 
-## Argomenti non ancora sentiti
-Se un passo chiede di parlare di un argomento che non hai ancora sentito, Wayfinder lo segnala con "(argomento non ancora sentito: può saltare fuori parlandogli, o te ne parlerà qualcun altro)". L'ordine dei passi non cambia.
+## Argomenti di dialogo
+Quando nel diario non compare ancora una conversazione su un argomento, Wayfinder invita a controllare le opzioni di dialogo. L'argomento potrebbe essere già disponibile.
 
 Per L'Organizzatore di Incontri ci sono anche dei passi aggiunti apposta: trovare i tre pretendenti di Marena.
 
 ## Personaggi che si spostano
-Se entri nel luogo dove dovrebbe trovarsi un personaggio della missione e lui non c'è, Wayfinder lo cerca in tutto il mondo di gioco (con uno script globale, poche celle per frame, senza rallentare) e ti porta dove si trova adesso. L'obiettivo mostra "(si è spostato: ora si trova in ...)". Se il personaggio è morto vedrai "(è stato trovato morto)"; se uno script l'ha tolto dal gioco, "(al momento non è nel mondo di gioco: potrebbe comparire più avanti nella missione)". Se la ricerca non lo trova affatto, "(non è più al suo solito posto: potrebbe essersi spostato)".
+Se un personaggio manca dalla sua posizione abituale, Wayfinder controlla i personaggi attivi, quelli visti di recente e le eventuali destinazioni note della missione. Può indicare la nuova posizione o segnalare che un personaggio è morto o assente. Se non lo hai mai incontrato e si è spostato in una zona sconosciuta, la posizione può restare incerta.
 
 Il file wayfinder.omwscripts ora contiene anche la riga GLOBAL: scripts/wayfinder/actor_finder.lua: è già attivo, non serve fare niente.
 

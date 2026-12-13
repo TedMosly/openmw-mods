@@ -75,4 +75,9 @@ H.eq(table.concat(names, ','), 'colonystate,freedslavescounter,skaalattack,vampc
 H.eq(stg:setGlobals({ vampclan = 0 }), false, 'same value: no change, no revision bump')
 H.eq(stg:setGlobals({ vampclan = 1 }), true, 'new value: change reported')
 
+local _, pending = statusG({})
+H.ok(pending:select('ms_jobashaabolitionist'), 'select before first global reply')
+pending:setGlobals({freedslavescounter = 0})
+H.eq(pending.selected, nil, 'clear selection when the reply excludes the quest')
+
 H.done('test_start_fixes')

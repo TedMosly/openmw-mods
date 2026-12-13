@@ -821,7 +821,7 @@ do
   T["Kill Deadly Grahl."] = "Uccidi Deadly Grahl."
   T["Kill Delvam Andarys."] = "Uccidi Delvam Andarys."
   T["Kill Denegor."] = "Uccidi Denegor."
-  T["Kill Dilborn."] = "Uccidi Dilborn."
+  T["Rescue Dilborn from his three captors in the Residential Sewers, then speak to him."] = "Libera Dilborn dai tre rapitori nelle fogne residenziali, poi parla con lui."
   T["Kill Din."] = "Uccidi Din."
   T["Kill Dire Frost Atronach."] = "Uccidi Dire Frost Atronach."
   T["Kill Diseased Shalk."] = "Uccidi Diseased Shalk."

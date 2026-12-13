@@ -231,7 +231,10 @@ function State:setGlobals(values)
       changed = true
     end
   end
-  if changed then self.rev = (self.rev or 0) + 1 end
+  if changed then
+    bump(self)
+    if self.selected and not self.groups[self.selected] then self:_fixSelection() end
+  end
   return changed
 end
 

@@ -516,7 +516,31 @@ tr_mhattack:
       - { next: 30, action: kill, any: true, targets: [fabricant_hulkin_attack, fabricant_verm_attack], confidence: 2, hint: "Help defend the Plaza Brindisi Dorom: kill the attacking fabricants (4 hulkins and 4 vermai)." }
   25: *fab_kill
 
+ms_barbarianbook_b:
+  start:
+    why: >-
+      DilbornScript records the rescue when the three kidnappers die. The automatic objective
+      picked the unrelated OnDeath branch. INFO 2737317508308403330 requires all three deaths.
+    replace:
+      - next: 100
+        action: talk
+        targets: [dilborn]
+        requires:
+          - { type: dead, id: "drathas nerus", count: 1 }
+          - { type: dead, id: "alam merys", count: 1 }
+          - { type: dead, id: "melur savil", count: 1 }
+        hint: "Rescue Dilborn from his three captors in the Residential Sewers, then speak to him."
+
 tr_blade:
+  15: &blade_not_forged
+    why: "INFO 579216669543731025 requires bladefix == 2. Forging starts with the three pieces at stage 60."
+    suppress: [{ next: 65 }]
+  20: *blade_not_forged
+  35: *blade_not_forged
+  40: *blade_not_forged
+  45: *blade_not_forged
+  50: *blade_not_forged
+  55: *blade_not_forged
   25: &blade_karrod
     why: >-
       Generated rank-1 jumped to Torasa Aram, skipping Karrod's piece (data: Barenziah's reply sets 25 only while

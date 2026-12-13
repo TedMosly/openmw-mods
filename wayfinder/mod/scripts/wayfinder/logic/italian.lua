@@ -25,7 +25,7 @@ end
 M.plainReplace = plainReplace
 
 --- opts = { tr = data/it/tr.lua table, enNames = english names table, liveName = function(id) -> string|nil,
----          liveTopic = function(infoId) -> string|nil }
+---          liveTopic = function(infoId, expectedTopic) -> string|nil }
 function M.new(opts)
   local self = { tr = opts.tr or {}, enNames = opts.enNames or {}, liveName = opts.liveName, liveTopic = opts.liveTopic,
     liveTitle = opts.liveTitle, extra = opts.extra or {} }
@@ -36,10 +36,8 @@ function M.new(opts)
   local X = self.extra or {}
   local extraHints = X.hints or {}
   local extraSteps = X.steps or X
-  local drops = X.drop or {}
   local startNotes = X.startNotes or {}
   local startHints = X.startHints or {}
-  local startExcludes = X.startExcludes or {}
   local nameMemo = {}
   local function live(id)
     if type(id) ~= 'string' then return nil end
@@ -56,13 +54,14 @@ function M.new(opts)
   end
 
   local topicMemo = {}
-  local function topicFromInfo(infoId)
+  local function topicFromInfo(infoId, expected)
     if not infoId or not self.liveTopic then return nil end
-    local v = topicMemo[infoId]
+    local key = infoId .. '|' .. (expected or '')
+    local v = topicMemo[key]
     if v == nil then
-      local ok, n = pcall(self.liveTopic, infoId)
+      local ok, n = pcall(self.liveTopic, infoId, expected)
       v = (ok and type(n) == 'string' and n ~= '') and n or false
-      topicMemo[infoId] = v
+      topicMemo[key] = v
     end
     return v or nil
   end
@@ -79,16 +78,15 @@ function M.new(opts)
   --- Replace every quoted English topic ("...") with the game's topic name, when the topic is known.
   local function swapQuotedTopics(text, primaryTopic, primaryInfo)
     if primaryTopic and primaryInfo then
-      local lv = topicFromInfo(primaryInfo)
+      local lv = topicFromInfo(primaryInfo, primaryTopic)
       if lv and lv ~= primaryTopic then
         text = plainReplace(text, '"' .. primaryTopic .. '"', '"' .. lv .. '"')
         text = plainReplace(text, "'" .. primaryTopic .. "'", "'" .. lv .. "'")
-        if #primaryTopic > 3 then text = plainReplace(text, primaryTopic, lv) end
       end
     end
     return (text:gsub('"([^"]+)"', function(q)
       local info = topicInfo[q:lower()]
-      local lv = info and topicFromInfo(info)
+      local lv = info and topicFromInfo(info, q)
       if lv and lv ~= q then return '"' .. lv .. '"' end
       return nil
     end))
@@ -101,8 +99,7 @@ function M.new(opts)
 
   --- Translate one objective (or starts.lua entry) in place.
   local function objective(o)
-    if type(o) ~= 'table' or o.__it then return end
-    o.__it = true
+    if type(o) ~= 'table' then return end
     if type(o.hint) == 'string' and o.hint ~= '' then
       local h = extraHints[o.hint] or hints[o.hint] or o.hint
       -- topics first (exact names from the game's dialogue), then record names
@@ -148,48 +145,35 @@ function M.new(opts)
     elseif name:match('^quests%.') then
       for qid, Q in pairs(mod) do
         if type(Q) == 'table' then
-          -- extra steps (data/it/extra.lua) go first, translated already
-          local dr = drops[qid]
-          if type(dr) == 'table' and not Q.__itDrop then
-            Q.__itDrop = true
-            for _, stage in ipairs(dr.stages or {}) do
-              local st = Q.stages and Q.stages[stage]
-              if st and type(st.objectives) == 'table' then
-                for k = #st.objectives, 1, -1 do
-                  if st.objectives[k].next == dr.next then table.remove(st.objectives, k) end
-                end
-              end
-            end
-          end
+          for _, st in pairs(Q.stages or {}) do stageTable(st) end
+          stageTable(Q.start)
+          -- Insert already translated objectives after translating the originals.
           local ex = extraSteps[qid]
-          if type(ex) == 'table' and not Q.__itExtra then
-            Q.__itExtra = true
+          if type(ex) == 'table' then
             for stage, list in pairs(ex) do
               local st = (stage == 'start') and Q.start or (Q.stages and Q.stages[stage])
               if st and type(st.objectives) == 'table' then
                 for k = #list, 1, -1 do
                   local o = {}
                   for kk, vv in pairs(list[k]) do o[kk] = vv end
-                  o.__it = true
                   table.insert(st.objectives, 1, o)
                 end
               end
             end
           end
-          for _, st in pairs(Q.stages or {}) do stageTable(st) end
-          stageTable(Q.start)
+          local first = Q.start and Q.start.objectives and Q.start.objectives[1]
+          if first and startHints[qid] then first.hint = startHints[qid] end
         end
       end
     elseif name == 'starts' then
       for qid, s in pairs(mod) do
         objective(s)
         if startHints[qid] and type(s) == 'table' then s.hint = startHints[qid] end
-        if startExcludes[qid] and type(s) == 'table' then s.excludedBy = startExcludes[qid] end
         if X.startGivers and X.startGivers[qid] and type(s) == 'table' then s.giver = X.startGivers[qid] end
         local note = startNotes[qid]
-        if note and type(s) == 'table' and not s.__itNote then
-          s.__itNote = true
-          s.hint = ((s.hint or ''):gsub('%s*$', '')) .. ' ' .. note
+        if note and type(s) == 'table' then
+          s.notes = s.notes or {}
+          s.notes[#s.notes + 1] = note
         end
       end
     elseif name == 'places' then
