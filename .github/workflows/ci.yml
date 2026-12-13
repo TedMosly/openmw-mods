@@ -8,36 +8,34 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  lua-tests:
-    name: ${{ matrix.mod }} (${{ matrix.locale }})
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        mod: [wayfinder]
-        locale: [en, ru]
-    defaults:
-      run:
-        working-directory: ${{ matrix.mod }}
+  validate:
+    name: Validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - name: Install LuaJIT
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq luajit
-      - name: Load generated data
-        if: hashFiles(format('{0}/tools/check_quests.lua', matrix.mod)) != ''
-        run: luajit tools/check_quests.lua
-      - name: Run test suites
-        env:
-          WF_LOCALE: ${{ matrix.locale }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      # Keep the required job present even on documentation-only PRs.
+      - name: Check whether the PR affects the build
+        id: scope
+        if: github.event_name == 'pull_request'
         run: |
-          fail=0
-          for t in tests/test_*.lua; do
-            out=$(luajit "$t" 2>&1) || true
-            last=$(printf '%s\n' "$out" | tail -1)
-            case "$last" in
-              *" 0 failed"*|*skipped*) echo "ok   $t" ;;
-              *) echo "FAIL $t"; printf '%s\n' "$out" | tail -20; fail=1 ;;
-            esac
-          done
-          exit $fail
+          if git diff --quiet HEAD^1 HEAD -- . ':(exclude,top,glob)*.md' ':(exclude).github/ISSUE_TEMPLATE/**'; then
+            echo "docs=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install LuaJIT
+        if: steps.scope.outputs.docs != 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq luajit
+      - name: Validate scripts, translations, generated data and test suites
+        if: steps.scope.outputs.docs != 'true'
+        run: ./tools/check.sh
+      - name: Build and verify the player archive
+        if: steps.scope.outputs.docs != 'true'
+        run: ./tools/prepare-release.sh wayfinder-v0.0.0 --smoke
