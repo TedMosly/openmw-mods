@@ -1,0 +1,42 @@
+name: Bug report
+description: Report a crash, incorrect route or other unexpected behavior.
+labels: [bug]
+body:
+  - type: input
+    id: mod
+    attributes:
+      label: Mod, version and edition
+      placeholder: Wayfinder 2.0.0, TR_Factions
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: OpenMW version and platform
+      placeholder: OpenMW 0.51, Linux
+    validations:
+      required: true
+  - type: input
+    id: languages
+    attributes:
+      label: Game and interface languages
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Include relevant plugins, quest title or ID, journal stage and starting cell.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or relevant openmw.log lines
+      description: Remove personal paths and private information before posting.

@@ -47,6 +47,8 @@ tools/          shared scripts: package.sh (release zip), changelog.sh
 
 Releases are tagged per mod — `wayfinder-v1.0.0` — and built by [GitHub Actions](.github/workflows/release.yml).
 
+[Contribute or translate](CONTRIBUTING.md) · [Report an issue](https://github.com/volcmen/openmw-mods/issues/new/choose) · [Security](SECURITY.md)
+
 ## Notes
 
 - Code: [MIT](LICENSE). Bug reports and pull requests are welcome — please open an [issue](https://github.com/volcmen/openmw-mods/issues) first for larger changes.
