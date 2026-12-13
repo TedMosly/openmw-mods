@@ -463,10 +463,14 @@ local unreachSuspect = {}  -- node -> time of the first "can't walk there" answe
 -- the navmesh is built in the background after entering a cell: an answer counts only when it repeats later on
 local UNREACH_END, UNREACH_CONFIRM = 400, 3
 local routeBlocked = setmetatable({}, { __index = function(_, k) return blockedDoors[k] or unreachable[k] end })
-local function checkReachable(wp, from, now)
-  if from.space ~= unreachSpace then
-    unreachable, unreachChecked, unreachSpace, unreachGaveUp, unreachSuspect = {}, {}, from.space, false, {}
+--- Forget what was out of reach once the player is in another cell (called before routing).
+local function syncUnreachSpace(space)
+  if space ~= unreachSpace then
+    unreachable, unreachChecked, unreachSpace, unreachGaveUp, unreachSuspect = {}, {}, space, false, {}
   end
+end
+local function checkReachable(wp, from, now)
+  syncUnreachSpace(from.space)
   if unreachGaveUp or from.space == '@ext' or not wp or wp.final or not wp.node or wp.space ~= from.space then
     return false
   end
@@ -685,6 +689,7 @@ local function refreshNav(now, force)
     local lx, ly = liveTargetPos(pr, pr.route.target)
     if lx and Compass.dist2d(lx, ly, pr.route.target.x, pr.route.target.y) > 300 then drift = true end
   end
+  syncUnreachSpace(from.space)
   local recomputed = nav:update(from, {
     sig = sig, objectives = cur.objectives, secondary = secondary, force = force or drift,
     settings = { allow_travel = cfg.allowTravel, allow_teleport = cfg.allowTeleport,
