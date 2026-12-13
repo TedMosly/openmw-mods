@@ -32,6 +32,11 @@ local function chooseStrings()
     local ok, m = pcall(function() return content.gameSettings.records.sMonthMorningstar end)
     if ok and type(m) == 'string' and m:find('[\208\209]') then best = 'ru' end
   end
+  -- Italian game: record names match the English ones, so look at a few game settings instead.
+  if best ~= 'ru' then
+    local okI, Italian = pcall(require, 'scripts.wayfinder.logic.italian')
+    if okI and Italian.isItalian(function(k) return content.gameSettings.records[k] end) then best = 'it' end
+  end
   local okS, strings = pcall(require, 'scripts.wayfinder.logic.strings_' .. best)
   if not okS then return ENGLISH, best, 'no strings ' .. table.concat(info, ',') end
   return strings, best, table.concat(info, ',')

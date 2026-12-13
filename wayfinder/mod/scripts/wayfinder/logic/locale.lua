@@ -32,10 +32,14 @@ function M.detect(o)
   local avail, default = o.available or { 'en' }, o.default or 'en'
   local function has(l) for _, a in ipairs(avail) do if a == l then return true end end end
   if o.pref and o.pref ~= 'auto' and has(o.pref) then
-    return { locale = o.pref, reason = 'setting', scores = {}, probed = 0, liveFallback = false }
+    return { locale = o.pref, reason = 'setting', scores = {}, probed = 0, liveFallback = (o.pref == 'it') }
   end
   if o.gmst and Space.looksLikeMojibake(o.gmst) then
     return { locale = default, reason = 'mojibake', scores = {}, probed = 0, liveFallback = true }
+  end
+  -- Italian game: same record names as the English one (the probe ties), so it is recognised from game settings.
+  if o.italian and has('it') then
+    return { locale = 'it', reason = 'gmst-it', scores = {}, probed = 0, liveFallback = true }
   end
   local scores, best, bestN, probed = {}, nil, 0, 0
   for _, l in ipairs(avail) do

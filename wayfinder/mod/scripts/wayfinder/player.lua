@@ -29,6 +29,7 @@ local I18n = require('scripts.wayfinder.logic.i18n')
 local U8 = require('scripts.wayfinder.logic.utf8x')
 local JournalTitle = require('scripts.wayfinder.logic.journaltitle')
 local Locale = require('scripts.wayfinder.logic.locale')
+local Italian = require('scripts.wayfinder.logic.italian')
 local okLoc, locales = pcall(require, 'scripts.wayfinder.data.locales')
 if not okLoc or type(locales) ~= 'table' then locales = { default = 'en', available = { 'en' } } end
 local function l10n(key, args) return I18n.get(key, args) end
@@ -58,7 +59,7 @@ local function chooseData(pref)
     return require(Locale.prefix(l) .. 'names')
   end
   dataChoice = Locale.detect({ available = avail, default = default, pref = pref, loadNames = loadNames, live = liveName,
-    gmst = okG and type(gmst) == 'string' and gmst or nil })
+    gmst = okG and type(gmst) == 'string' and gmst or nil, italian = Italian.isItalian(core.getGMST) })
   dataChoice.gmst = okG and gmst or ''
   dataPrefix = Locale.prefix(dataChoice.locale)
   local okM, m = pcall(require, dataPrefix .. 'meta')
@@ -140,7 +141,7 @@ guarded('register settings', function()
       { key = 'guidanceProfile', renderer = 'select', name = 'guidanceProfile', description = 'guidanceProfile_desc',
         default = DEFAULTS.guidanceProfile, argument = { l10n = L10N, items = Profiles.items } },
       { key = 'language', renderer = 'select', name = 'language', description = 'language_desc',
-        default = DEFAULTS.language, argument = { l10n = L10N, items = { 'auto', 'en', 'ru' } } },
+        default = DEFAULTS.language, argument = { l10n = L10N, items = { 'auto', 'en', 'ru', 'it' } } },
       { key = 'dataLanguage', renderer = 'select', name = 'dataLanguage', description = 'dataLanguage_desc',
         default = DEFAULTS.dataLanguage, argument = { l10n = L10N, items = (function()
           local t = { 'auto' }
@@ -241,8 +242,94 @@ guarded('register triggers', function()
 end)
 
 -- ------------------------------------------------------------------ core objects
-local data = Data.new({ prefix = dataPrefix, live = liveName, preferLive = dataChoice.liveFallback })
+-- Dialogue topic of an INFO id in the installed game: { name = display name, id = record id }. Built once, lazily.
+local topicByInfo = nil
+local function topicOfInfo(infoId)
+  if topicByInfo == nil then
+    topicByInfo = {}
+    local ok, err = pcall(function()
+      local recs = core.dialogue.topic.records
+      for i = 1, #recs do
+        pcall(function()
+          local rec = recs[i]
+          local t = { name = rec.name or rec.id, id = rec.id }
+          local infos = rec.infos
+          if infos then
+            for j = 1, #infos do
+              local info = infos[j]
+              if info and info.id ~= nil then topicByInfo[tostring(info.id)] = t end
+            end
+          end
+        end)
+      end
+    end)
+    if not ok then log('topic names unavailable: ' .. tostring(err)) end
+  end
+  return topicByInfo[tostring(infoId)]
+end
+--- Whether the player already knows the dialogue topic of an INFO: true/false, nil when it cannot be told.
+-- Known topics are read from the player's journal at most every 2 seconds. If the engine gives no topics at all
+-- (older OpenMW, or a different API shape), the answer is nil and nothing is flagged.
+local knownSet, knownAt = nil, -100
+local function knownTopics()
+  local now = core.getRealTime()
+  if knownSet ~= nil and now - knownAt < 2 then return knownSet end
+  knownAt = now
+  local set, n = {}, 0
+  local function add(t)
+    if t == nil then return end
+    local okI, id = pcall(function() return t.id or t.name end)
+    if okI and type(id) == 'string' and id ~= '' then set[string.lower(id)] = true; n = n + 1 end
+  end
+  pcall(function()
+    local topics = types.Player.journal(self).topics
+    for i = 1, #topics do add(topics[i]) end
+  end)
+  if n == 0 then
+    pcall(function()
+      for k, t in pairs(types.Player.journal(self).topics) do
+        if type(k) == 'string' then set[string.lower(k)] = true; n = n + 1 else add(t) end
+      end
+    end)
+  end
+  knownSet = n > 0 and set or false
+  return knownSet
+end
+local function topicKnown(infoId)
+  local t = infoId and topicOfInfo(infoId)
+  if not t or type(t.id) ~= 'string' then return nil end
+  local set = knownTopics()
+  if not set then return nil end
+  return set[string.lower(t.id)] == true
+end
+
+-- Italian: English data + translation tables; names and topics are read from the installed game.
+local dataOpts = { prefix = dataPrefix, live = liveName, preferLive = dataChoice.liveFallback }
+if meta.fallback then
+  local okT, trTable = pcall(require, dataPrefix .. 'tr')
+  local okN, enNames = pcall(require, Locale.prefix(meta.fallback) .. 'names')
+  local function liveTopic(infoId)
+    local t = topicOfInfo(infoId)
+    return t and t.name or nil
+  end
+  local function liveTitle(qid)
+    local rec = core.dialogue.journal.records[qid]
+    return rec and rec.questName or nil
+  end
+  local it = Italian.new({ tr = okT and trTable or {}, enNames = okN and enNames or {}, liveName = liveName,
+    liveTopic = liveTopic, liveTitle = liveTitle,
+    extra = (function() local ok, x = pcall(require, dataPrefix .. 'extra'); return ok and x or {} end)() })
+  dataOpts.fallbackPrefix = Locale.prefix(meta.fallback)
+  dataOpts.translate = it.translate
+  if not okT then log('translation table missing: ' .. tostring(trTable)) end
+end
+local data = Data.new(dataOpts)
 local resolver = Resolver.new(data)
+-- places where a quest actor is known to go later (data/<locale>/extra.lua altPlaces), used when it is not at its spot
+do
+  local okX, X = pcall(require, dataPrefix .. 'extra')
+  if okX and type(X) == 'table' and type(X.altPlaces) == 'table' then resolver.altPlaces = X.altPlaces end
+end
 -- Use installed titles for indexed mainland quests and started records outside the index.
 local state = State.new({
   data = data, autoSwitch = function() return cfg.autoSwitch end,
@@ -298,6 +385,122 @@ local function countItem(id)
 end
 
 local live = { index = {}, at = -100, space = nil, sig = '' }
+local liveTargetPos
+-- Where moved quest actors are now, from the global search (actor_finder.lua): id -> { space, x, y, z, at, ... }
+local foundActors, searchAsked = {}, {}
+local ASK_EVERY = 60
+local refreshFound = {}  -- ids whose last answer is old enough to ask again
+-- door nodes the route used but that are missing or disabled in the game (a building not built yet, a door a script
+-- hides): the router leaves them out. A door counts as missing only after two checks at least DOOR_CONFIRM seconds
+-- apart in the same place, never while no door at all is loaded around the player, and it is taken back as soon
+-- as the player is near it again and it is there (the building got built).
+local blockedDoors = {}      -- node -> { space, x, y, z }
+local doorSuspect = {}       -- node -> { at, space } first time the door was not seen
+local DOOR_CHECK_RANGE, DOOR_MATCH, DOOR_MOVED, DOOR_CONFIRM = 3000, 250, 2000, 2
+--- Is an enabled door standing at that node? true / false, nil when it can't be told (nothing loaded, unreadable).
+local function doorPresent(node, x, y, z)
+  local w = data:world()
+  local ref = w and w.node_ref and w.node_ref[node]
+  ref = type(ref) == 'string' and ref:lower() or nil
+  local any = false
+  for _, d in ipairs(nearby.doors) do
+    any = true
+    local ok, here = pcall(function()
+      if d.enabled == false then return false end
+      local p = d.position
+      local ex, ey, ez = p.x - x, p.y - y, p.z - (z or p.z)
+      local d2 = ex * ex + ey * ey + ez * ez
+      if d2 < DOOR_MATCH * DOOR_MATCH then return true end
+      -- the same door moved by another mod
+      return ref ~= nil and d2 < DOOR_MOVED * DOOR_MOVED and d.recordId == ref
+    end)
+    if not ok then return nil end
+    if here then return true end
+  end
+  if not any then return nil end
+  return false
+end
+local function nearEnough(space, x, y, from)
+  if space ~= from.space then return false end
+  if from.space ~= '@ext' then return true end
+  local dx, dy = x - from.x, y - from.y
+  return dx * dx + dy * dy <= DOOR_CHECK_RANGE * DOOR_CHECK_RANGE
+end
+--- Returns true when the route's door was just confirmed missing (and records it).
+local function checkRouteDoor(wp, from, now)
+  if not wp or wp.kind ~= 'door' or not wp.node or blockedDoors[wp.node] then return false end
+  if not nearEnough(wp.space, wp.x, wp.y, from) then return false end
+  local present = doorPresent(wp.node, wp.x, wp.y, wp.z)
+  if present ~= false then doorSuspect[wp.node] = nil; return false end
+  local s0 = doorSuspect[wp.node]
+  if not s0 or s0.space ~= from.space then
+    doorSuspect[wp.node] = { at = now, space = from.space }
+    return false
+  end
+  if now - s0.at < DOOR_CONFIRM then return false end
+  doorSuspect[wp.node] = nil
+  blockedDoors[wp.node] = { space = wp.space, x = wp.x, y = wp.y, z = wp.z }
+  return true
+end
+--- Take back left-out doors that are there now. Returns true when one was taken back.
+local function healDoors(from)
+  local healed = false
+  for node, b in pairs(blockedDoors) do
+    if nearEnough(b.space, b.x, b.y, from) and doorPresent(node, b.x, b.y, b.z) == true then
+      blockedDoors[node] = nil
+      healed = true
+    end
+  end
+  return healed
+end
+
+-- Interiors are routed as if every point could be walked to, but many cells are split (tower floors reached by
+-- levitation, sections joined only through another cell). When the next waypoint is an action in the interior the
+-- player is in, the navmesh is asked whether it can be walked to; if not, that node is left out until the player
+-- leaves the cell, and the route is built again. Only a clear answer counts: a partial path that ends far from it.
+local unreachable, unreachSpace, unreachChecked, unreachGaveUp = {}, nil, {}, false
+local unreachSuspect = {}  -- node -> time of the first "can't walk there" answer
+-- the navmesh is built in the background after entering a cell: an answer counts only when it repeats later on
+local UNREACH_END, UNREACH_CONFIRM = 400, 3
+local routeBlocked = setmetatable({}, { __index = function(_, k) return blockedDoors[k] or unreachable[k] end })
+--- Forget what was out of reach once the player is in another cell (called before routing).
+local function syncUnreachSpace(space)
+  if space ~= unreachSpace then
+    unreachable, unreachChecked, unreachSpace, unreachGaveUp, unreachSuspect = {}, {}, space, false, {}
+  end
+end
+local function checkReachable(wp, from, now)
+  syncUnreachSpace(from.space)
+  if unreachGaveUp or from.space == '@ext' or not wp or wp.final or not wp.node or wp.space ~= from.space then
+    return false
+  end
+  if unreachable[wp.node] or unreachChecked[wp.node] then return false end
+  local opts = nil
+  local okb, bounds = pcall(function() return types.Actor.getPathfindingAgentBounds(self) end)
+  if okb and bounds then opts = { agentBounds = bounds } end
+  local ok, status, path = pcall(nearby.findPath, self.position, v3(wp.x, wp.y, wp.z), opts)
+  if not ok then return false end
+  local FS = nearby.FIND_PATH_STATUS
+  -- navmesh not ready yet, or no polygon near a point: no answer, ask again at the next refresh
+  if status ~= FS.Success and status ~= FS.PartialPath then return false end
+  local far = false
+  if status == FS.PartialPath and path and #path > 0 then
+    local last = path[#path]
+    local dx, dy = last.x - wp.x, last.y - wp.y
+    far = dx * dx + dy * dy >= UNREACH_END * UNREACH_END
+  end
+  if not far then
+    unreachChecked[wp.node] = true -- walkable: settled for this visit
+    unreachSuspect[wp.node] = nil
+    return false
+  end
+  local t0 = unreachSuspect[wp.node]
+  if not t0 then unreachSuspect[wp.node] = now; return false end
+  if now - t0 < UNREACH_CONFIRM then return false end
+  unreachChecked[wp.node] = true
+  unreachable[wp.node] = true
+  return true
+end
 local deadChanged = false
 local relevantDead = {}  -- recordIds required dead by the current objectives
 
@@ -361,11 +564,20 @@ local function makeCtx(space)
     space = space, from = playerFrom(), factions = factionStats,
     atBeacon = beacon and beacon.atBeacon, absolonHostile = absolonHostile,
     stageOf = function(id) return state:stageOf(id) end,
+    topicKnown = topicKnown,
     count = countItem, tr = l10n,
     dead = function(id) return state:killCount(id) end,
     gold = function() return countItem('gold_001') end,
     manual = function(key) return state:isManual(key) end,
     live = function(id) return live.index[id] end,
+    liveSpace = live.space,
+    found = function(id)
+      -- the last answer stays in use until a newer one arrives (no gap where the old spot comes back);
+      -- once it is older than ASK_EVERY a fresh search is requested
+      local f = foundActors[id]
+      if f and core.getRealTime() - f.at > ASK_EVERY then refreshFound[id] = true end
+      return f
+    end,
     isLocked = function(id)
       for _, door in ipairs(nearby.doors) do
         if door.recordId == id then return types.Lockable.isLocked(door) end
@@ -398,7 +610,25 @@ local function resolveGroup(group, now, space, forceScan)
       changed = scanLive(wanted, now, space)
     end
     ctx.live = saveLive
+    ctx.liveSpace = live.space
     list, items = resolver:resolve(group, ctx)
+  end
+  -- actors missing from their spot: ask the global script where they are (at most once a minute per actor)
+  for id in pairs(refreshFound) do
+    resolver.wantSearch = resolver.wantSearch or {}
+    resolver.wantSearch[id] = true
+  end
+  refreshFound = {}
+  if resolver.wantSearch then
+    local t = core.getRealTime()
+    for id in pairs(resolver.wantSearch) do
+      if t - (searchAsked[id] or -1e9) > ASK_EVERY then
+        searchAsked[id] = t
+        dbg('asking global search for ' .. tostring(id))
+        core.sendGlobalEvent('WayfinderFindActor', { player = self, id = id })
+      end
+    end
+    resolver.wantSearch = nil
   end
   return list, items, changed
 end
@@ -451,11 +681,39 @@ local function refreshNav(now, force)
   end
   local sig = table.concat({ state.rev, Resolver.signature(cur.objectives), inv, settingsRev,
                              tostring(cfg.allowTravel), tostring(cfg.allowTeleport), #secondary }, '|')
+  -- the routed actor walked away from where the route ends (more than ~4 m): build the route again
+  local drift = false
+  local pr = nav.primary
+  if not force and pr and pr.route and pr.route.target and pr.route.target.x and live.space == from.space
+      and pr.route.target.space == from.space then
+    local lx, ly = liveTargetPos(pr, pr.route.target)
+    if lx and Compass.dist2d(lx, ly, pr.route.target.x, pr.route.target.y) > 300 then drift = true end
+  end
+  syncUnreachSpace(from.space)
   local recomputed = nav:update(from, {
-    sig = sig, objectives = cur.objectives, secondary = secondary, force = force,
-    settings = { allow_travel = cfg.allowTravel, allow_teleport = cfg.allowTeleport },
+    sig = sig, objectives = cur.objectives, secondary = secondary, force = force or drift,
+    settings = { allow_travel = cfg.allowTravel, allow_teleport = cfg.allowTeleport,
+      blocked = (next(blockedDoors) ~= nil or next(unreachable) ~= nil) and routeBlocked or nil },
     hasItem = function(id) return countItem(id) > 0 end,
   })
+  -- the route leads through a door that isn't in the game right now: leave it out and route again next refresh
+  if next(blockedDoors) ~= nil and healDoors(from) then
+    dbg('a left-out door is in the game again: routing with it')
+    settingsRev = settingsRev + 1
+  elseif nav.primary and checkRouteDoor(nav.primary.wp, from, now) then
+    dbg(string.format('door missing in game, left out of routes: node %s (%s)', tostring(nav.primary.wp.node),
+      tostring(nav.primary.wp.label)))
+    settingsRev = settingsRev + 1 -- part of the route signature: the next refresh routes again without that door
+  elseif nav.primary and checkReachable(nav.primary.wp, from, now) then
+    dbg(string.format('waypoint out of walking reach in %s, left out: node %s (%s)', tostring(from.space),
+      tostring(nav.primary.wp.node), tostring(nav.primary.wp.label)))
+    settingsRev = settingsRev + 1
+  elseif not nav.primary and next(unreachable) ~= nil and from.space == unreachSpace and not unreachGaveUp then
+    -- leaving those nodes out left no route at all: better the first route than none (e.g. levitation is needed)
+    unreachable, unreachGaveUp = {}, true
+    dbg('no route without the unreachable waypoints; using them again in ' .. tostring(from.space))
+    settingsRev = settingsRev + 1
+  end
   if recomputed then
     dots.key = nil
     if debugFlag then
@@ -810,6 +1068,49 @@ local startReal = nil
 local hudAccum = 0
 local hudBuilt = false
 
+-- Current position of the routed actor/object, read every frame from the engine object (the scan is a 2 s snapshot).
+-- Among several copies of the same record, the one nearest to the routed point is used.
+local function livePosOf(entry)
+  local o = entry.actor
+  if o then
+    local ok, pos = pcall(function()
+      if o.isValid and not o:isValid() then return nil end
+      if o.enabled == false then return nil end
+      return o.position
+    end)
+    if ok and pos then return pos.x, pos.y, pos.z end
+  end
+  return entry.x, entry.y, entry.z
+end
+
+liveTargetPos = function(p, wp)
+  local ids = {}
+  local tgt = p.route and p.route.target
+  if tgt and tgt.holder then
+    -- an item carried by an actor or kept in a container: follow the holder, never another loose copy of the item
+    ids[1] = tgt.holder
+  else
+    if tgt and tgt.id then ids[#ids + 1] = tgt.id end
+    for _, id in ipairs(p.objective and p.objective.liveIds or {}) do ids[#ids + 1] = id end
+  end
+  local bx, by, bz, bd
+  for _, id in ipairs(ids) do
+    for _, e in ipairs(live.index[id] or {}) do
+      local x, y, z = livePosOf(e)
+      if x then
+        -- distance from the snapshot point the route was built on: picks the copy the route meant
+        local dx, dy = (e.x or x) - wp.x, (e.y or y) - wp.y
+        local d = dx * dx + dy * dy
+        if not bd or d < bd then bx, by, bz, bd = x, y, z, d end
+      end
+    end
+    if bx then break end
+  end
+  return bx, by, bz
+end
+
+local globalsRead = { next = 0, names = nil }
+local stepText = { route = nil, lines = {} }
 local function hudView()
   local p = nav and nav.primary
   local wp = p and p.wp
@@ -823,9 +1124,18 @@ local function hudView()
   }
   if wp then
     local w = { x = wp.x, y = wp.y, z = wp.z, kind = wp.kind, label = wp.label, final = wp.final }
-    if wp.final and p.route.target and live.index[p.route.target.id] and live.space == wp.space then
-      local lp = live.index[p.route.target.id][1]
-      if lp then w.x, w.y, w.z = lp.x, lp.y, lp.z end
+    -- the HUD line names the step ("Enter X", "Leave towards X", "Boat to X"), not just X: a bare name read as
+    -- "you are here" or "the objective is there". Described once per route, not per frame.
+    if not wp.final and wp.index then
+      if stepText.route ~= p.route then
+        stepText.route = p.route
+        stepText.lines = nav:describe(p.route) or {}
+      end
+      w.place = stepText.lines[wp.index]
+    end
+    if wp.final and live.space == wp.space then
+      local lx, ly, lz = liveTargetPos(p, wp)
+      if lx then w.x, w.y, w.z = lx, ly, lz end
     end
     view.wp = w
     -- the nav keeps the objective it routed for; progress text (n/N) changes without a new route, so read the fresh entry
@@ -994,6 +1304,17 @@ local function tick()
       core.sendGlobalEvent('WayfinderReadFactions', self)
     end
   end
+  -- mwscript globals that gate some quest starts (data/start_fixes.lua): read every 5 s through globals.lua
+  if now >= globalsRead.next then
+    globalsRead.next = now + 5
+    if globalsRead.names == nil then
+      local ok, names = pcall(function() return state:globalNames() end)
+      globalsRead.names = ok and names or {}
+    end
+    if #globalsRead.names > 0 then
+      core.sendGlobalEvent('WayfinderGetGlobals', { player = self, names = globalsRead.names })
+    end
+  end
   checkEncoding(now)
   ensureSpell(now)
   pollSpell(now)
@@ -1094,12 +1415,36 @@ return {
         settingsRev = settingsRev + 1
       end
     end,
+    WayfinderGlobals = function(d)
+      guarded('WayfinderGlobals', function()
+        if type(d) == 'table' and state:setGlobals(d.values) then
+          dbg('globals changed: quest offers updated')
+          pendingForce = true
+          settingsRev = settingsRev + 1
+        end
+      end)
+    end,
     WayfinderFactions = function(d)
       if factionStats and (factionStats.tribes ~= d.tribes or factionStats.votes ~= d.votes) then
         factionStats.tribes, factionStats.votes = d.tribes, d.votes
         pendingForce = true
         settingsRev = settingsRev + 1
       end
+    end,
+    WayfinderActorFound = function(d)
+      guarded('WayfinderActorFound', function()
+        if type(d) ~= 'table' or type(d.id) ~= 'string' then return end
+        local id = d.id:lower()
+        if d.found then
+          foundActors[id] = { space = Space.of({ isExterior = d.isExterior, name = d.name }, data:world()),
+            x = d.x, y = d.y, z = d.z, disabled = d.disabled, dead = d.dead, at = core.getRealTime() }
+        else
+          foundActors[id] = { none = true, at = core.getRealTime() }
+        end
+        dbg(string.format('global search: %s -> %s', id, d.found and tostring(foundActors[id].space) or 'not found'))
+        pendingForce = true
+        settingsRev = settingsRev + 1
+      end)
     end,
     WayfinderDied = function(d)
       guarded('WayfinderDied', function()

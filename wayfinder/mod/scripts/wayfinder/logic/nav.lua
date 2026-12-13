@@ -84,6 +84,7 @@ local function safeRoute(self, from, obj, settings, hasItem)
   local opts = {
     allow_travel = settings.allow_travel and true or false,
     allow_teleport = settings.allow_teleport and true or false,
+    blocked = settings.blocked,
     has_item = hasItem or function() return false end,
     max_expansions = settings.max_expansions or 60000,
   }
