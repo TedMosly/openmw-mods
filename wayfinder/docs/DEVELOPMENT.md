@@ -35,13 +35,11 @@ only; expect rough edges.
 
 ## Tests
 
-```sh
-for t in tests/test_*.lua; do WF_LOCALE=en luajit "$t"; done
-for t in tests/test_*.lua; do WF_LOCALE=ru luajit "$t"; done
-luajit tools/check_quests.lua
-```
-
-CI runs the same on every push.
+From the repository root, run `./tools/check.sh` and
+`./tools/prepare-release.sh wayfinder-v0.0.0 --smoke`.
+See the [contribution guide](../../CONTRIBUTING.md) for prerequisites and language coverage.
+CI runs on pushes to main and pull requests. PRs limited to top-level Markdown and issue
+forms take a fast path through the same required job.
 
 ## In-engine smoke runs
 
@@ -57,12 +55,25 @@ Restore `return nil` after testing.
 
 ## Release
 
-From the repository root:
+Update the Wayfinder changelog and both root README tables, commit the changes to
+`main` and verify CI. Before tagging, run the following from the repository root
+with the intended stable version in place of the example.
 
 ```sh
-# 1. bump the version in wayfinder/CHANGELOG.md (and the root README table)
-git tag wayfinder-v1.0.1 && git push origin wayfinder-v1.0.1
+tag=wayfinder-v2.1.0
+./tools/prepare-release.sh "$tag"
 ```
 
-GitHub Actions builds `wayfinder-1.0.1.zip` with `tools/package.sh` and publishes a release with the CHANGELOG section as notes.
-Upload the same zip to Nexus Mods.
+Inspect the ZIP, release notes and SHA256SUMS.txt in `dist/$tag/`. The script
+refuses to overwrite an existing bundle. Release tags are protected against
+changes and deletion. Once the commit and version are final, the owner can run
+
+```sh
+git tag "$tag" && git push origin "refs/tags/$tag"
+```
+
+GitHub Actions checks that the tagged commit belongs to main, tests that commit
+and publishes the verified base ZIP with its checksum and changelog notes.
+Add any separately tested TR editions and media to the release, updating the
+checksum list to cover the additional archives. Upload the corresponding files
+to Nexus Mods separately and verify the public downloads on both sites.

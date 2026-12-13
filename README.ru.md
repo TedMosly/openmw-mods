@@ -47,6 +47,8 @@ tools/          общие скрипты: package.sh (zip релиза), change
 
 Релизы помечаются тегом мода — `wayfinder-v1.0.0` — и собираются [GitHub Actions](.github/workflows/release.yml).
 
+[Участие в разработке и переводе](CONTRIBUTING.md) · [Сообщить о проблеме](https://github.com/volcmen/openmw-mods/issues/new/choose) · [Безопасность](SECURITY.md)
+
 ## Примечания
 
 - Код: [MIT](LICENSE). Сообщения об ошибках и pull request'ы приветствуются; для крупных изменений сначала открой [issue](https://github.com/volcmen/openmw-mods/issues).

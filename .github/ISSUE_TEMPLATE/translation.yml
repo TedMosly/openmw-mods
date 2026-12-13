@@ -1,0 +1,25 @@
+name: Translation
+description: Correct a string or offer a new language.
+labels: [translation]
+body:
+  - type: input
+    id: language
+    attributes:
+      label: Mod, version and language
+      placeholder: Wayfinder, main branch, Italian
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Where does the text appear?
+      description: Include the UI key or quest stage if known. For a new language, describe the proposed scope.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Suggested wording or contribution plan
+      description: Preserve placeholders such as {count}. Mention any in-game checks.
+    validations:
+      required: true
