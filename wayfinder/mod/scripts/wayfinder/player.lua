@@ -412,6 +412,38 @@ local function checkRouteDoor(wp, from)
   blockedDoors[wp.node] = true
   return true
 end
+
+-- Interiors are routed as if every point could be walked to, but many cells are split (tower floors reached by
+-- levitation, sections joined only through another cell). When the next waypoint is an action in the interior the
+-- player is in, the navmesh is asked whether it can be walked to; if not, that node is left out until the player
+-- leaves the cell, and the route is built again. Only a clear answer counts: a partial path that ends far from it.
+local unreachable, unreachSpace, unreachChecked, unreachGaveUp = {}, nil, {}, false
+local UNREACH_END = 400
+local routeBlocked = setmetatable({}, { __index = function(_, k) return blockedDoors[k] or unreachable[k] end })
+local function checkReachable(wp, from)
+  if from.space ~= unreachSpace then
+    unreachable, unreachChecked, unreachSpace, unreachGaveUp = {}, {}, from.space, false
+  end
+  if unreachGaveUp or from.space == '@ext' or not wp or wp.final or not wp.node or wp.space ~= from.space then
+    return false
+  end
+  if unreachable[wp.node] or unreachChecked[wp.node] then return false end
+  local opts = nil
+  local okb, bounds = pcall(function() return types.Actor.getPathfindingAgentBounds(self) end)
+  if okb and bounds then opts = { agentBounds = bounds } end
+  local ok, status, path = pcall(nearby.findPath, self.position, v3(wp.x, wp.y, wp.z), opts)
+  if not ok then return false end
+  local FS = nearby.FIND_PATH_STATUS
+  -- navmesh not ready yet, or no polygon near a point: no answer, ask again at the next refresh
+  if status ~= FS.Success and status ~= FS.PartialPath then return false end
+  unreachChecked[wp.node] = true
+  if status ~= FS.PartialPath or not path or #path == 0 then return false end
+  local last = path[#path]
+  local dx, dy = last.x - wp.x, last.y - wp.y
+  if dx * dx + dy * dy < UNREACH_END * UNREACH_END then return false end
+  unreachable[wp.node] = true
+  return true
+end
 local deadChanged = false
 local relevantDead = {}  -- recordIds required dead by the current objectives
 
@@ -602,7 +634,7 @@ local function refreshNav(now, force)
   end
   local recomputed = nav:update(from, {
     sig = sig, objectives = cur.objectives, secondary = secondary, force = force or drift,
-    settings = { allow_travel = cfg.allowTravel, allow_teleport = cfg.allowTeleport, blocked = blockedDoors },
+    settings = { allow_travel = cfg.allowTravel, allow_teleport = cfg.allowTeleport, blocked = routeBlocked },
     hasItem = function(id) return countItem(id) > 0 end,
   })
   -- the route leads through a door that isn't in the game right now: leave it out and route again next refresh
@@ -610,6 +642,15 @@ local function refreshNav(now, force)
     dbg(string.format('door missing in game, left out of routes: node %s (%s)', tostring(nav.primary.wp.node),
       tostring(nav.primary.wp.label)))
     settingsRev = settingsRev + 1 -- part of the route signature: the next refresh routes again without that door
+  elseif nav.primary and checkReachable(nav.primary.wp, from) then
+    dbg(string.format('waypoint out of walking reach in %s, left out: node %s (%s)', tostring(from.space),
+      tostring(nav.primary.wp.node), tostring(nav.primary.wp.label)))
+    settingsRev = settingsRev + 1
+  elseif not nav.primary and next(unreachable) ~= nil and from.space == unreachSpace and not unreachGaveUp then
+    -- leaving those nodes out left no route at all: better the first route than none (e.g. levitation is needed)
+    unreachable, unreachGaveUp = {}, true
+    dbg('no route without the unreachable waypoints; using them again in ' .. tostring(from.space))
+    settingsRev = settingsRev + 1
   end
   if recomputed then
     dots.key = nil
