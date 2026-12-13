@@ -8,6 +8,15 @@ local Resolver = require('scripts.wayfinder.logic.resolver')
 local Declutter = require('scripts.wayfinder.logic.declutter')
 local en = Locale.prefix('en')
 local it = Locale.prefix('it')
+local registry = require('scripts.wayfinder.data.locales')
+if not registry.sources.it then
+  H.ok(H.mainland, 'Base must include Italian quest translations')
+  H.eq(I18n.configure('it', 'en'), 'it', 'select Italian over English mainland data')
+  H.eq(I18n.get('btn_close'), 'Chiudi')
+  H.eq(Locale.detect({ available = registry.available, ids = {}, pref = 'it' }).locale, 'en')
+  H.done('test_italian')
+  return
+end
 local tr = require(it .. 'tr')
 local extra = require(it .. 'extra')
 local translator = Italian.new({ tr = tr, extra = extra, enNames = require(en .. 'names') })

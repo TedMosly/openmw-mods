@@ -8,12 +8,12 @@ local U = require('scripts.wayfinder.logic.utf8x')
 local Space = require('scripts.wayfinder.logic.space')
 local Categories = require('scripts.wayfinder.logic.categories')
 
-local options = Locale.items(registry.available)
+local options = Locale.items(registry.interface)
 H.eq(options[1], 'auto')
-for i, code in ipairs(registry.available) do
+for i, code in ipairs(registry.interface) do
   H.eq(options[i + 1], code)
   H.eq(I.configure('auto', code), code)
-  for _, lang in ipairs(registry.available) do
+  for _, lang in ipairs(registry.interface) do
     H.eq(I.get(lang), I.tables.en[lang], code .. ' option ' .. lang)
     if code ~= 'en' then
       H.eq(rawget(I.tables[code], lang), nil, 'shared label ' .. lang)
@@ -54,7 +54,7 @@ local cases = {
     category = 'Maison Rédoran : Test',
   },
 }
-for code, t in pairs(cases) do
+local function checkData(code, t)
   local gmst = { sNewGame = t.new, sClose = t.close, sMonthMorningstar = t.month }
   local function read(key)
     return gmst[key]
@@ -72,14 +72,6 @@ for code, t in pairs(cases) do
     code
   )
   H.eq(Locale.choose(registry, t.other, read, live).locale, t.other)
-  H.eq(I.configure('auto', code), code)
-  H.eq(I.get('btn_close'), t.close)
-  H.eq(I.get('guide_spell_name'), t.guide)
-  H.eq(I.plural(0), t.zero)
-  H.eq(I.plural(1), '1')
-  H.eq(I.plural(2), '5')
-  H.eq(Categories.stripPrefix(t.category, 'houses', 'Houses'), 'Test')
-  H.eq(Space.looksLikeMojibake(t.item), false)
   H.eq(data:name('ring_keley'), t.item)
   local ring = data:quest('ms_fargothring').stages[10].objectives[1]
   H.eq(ring.topic, t.ring)
@@ -96,6 +88,26 @@ for code, t in pairs(cases) do
   H.eq(data:quest('hr_madmilk').start.objectives[1].choice, false, 'merged prompt')
   H.eq(data:quest('ic29_crusher').start.objectives[1].choice, t.path, 'ordered choices')
   H.eq(next(data.errors), nil)
+end
+for code, t in pairs(cases) do
+  H.eq(I.configure('auto', code), code)
+  H.eq(I.get('btn_close'), t.close)
+  H.eq(I.get('guide_spell_name'), t.guide)
+  H.eq(I.plural(0), t.zero)
+  H.eq(I.plural(1), '1')
+  H.eq(I.plural(2), '5')
+  H.eq(Categories.stripPrefix(t.category, 'houses', 'Houses'), 'Test')
+  H.eq(Space.looksLikeMojibake(t.item), false)
+  if registry.sources[code] then
+    checkData(code, t)
+  else
+    H.ok(H.mainland, 'Base must include ' .. code .. ' quest data')
+    H.eq(
+      Locale.detect({ available = registry.available, ids = {}, pref = code }).locale,
+      'en',
+      'missing data falls back'
+    )
+  end
 end
 H.ok(U.contains('Caïus Cosadès', 'CAIUS COSADES'))
 H.ok(U.contains('Cœur d’Œuf', "coeur d'oeuf"))

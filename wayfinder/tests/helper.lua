@@ -4,6 +4,13 @@ local H = { passed = 0, failed = 0 }
 --- Locale of the generated data the suites run against (WF_LOCALE, default en) and its module prefix.
 H.locale = os.getenv('WF_LOCALE') or 'en'
 H.dataPrefix = 'scripts.wayfinder.data.' .. H.locale .. '.'
+local sources = require('scripts.wayfinder.data.locales').sources
+H.mainland = false
+for _, plugin in ipairs(sources.en) do
+  if plugin:lower() == 'tr_mainland.esm' then
+    H.mainland = true
+  end
+end
 function H.eq(a, b, msg)
   if a == b then
     H.passed = H.passed + 1
