@@ -2,7 +2,7 @@
 
 <img src="docs/media/cover.webp" alt="Wayfinder" width="900">
 
-**English** · [Русский](README.ru.md) · [Nexus Mods](https://www.nexusmods.com/morrowind/mods/61212) · [Download 2.0.0](https://github.com/volcmen/openmw-mods/releases/tag/wayfinder-v2.0.0)
+**English** · [Русский](README.ru.md) · [Nexus Mods](https://www.nexusmods.com/morrowind/mods/61212) · [Download 2.1.0](https://github.com/volcmen/openmw-mods/releases/tag/wayfinder-v2.1.0)
 
 [Watch the 48-second tour](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.0.0/Wayfinder-2.0.0.mp4) · [Russian subtitles](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.0.0/Wayfinder-2.0.0.ru.srt) · [15 gameplay images](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.0.0/Wayfinder-15-Lossless.zip)
 
@@ -40,13 +40,17 @@ Choose a profile under **Options → Scripts → Wayfinder**. Return to **Custom
 
 ## Supported languages
 
-| Language | 2.0.0 downloads | Base in this repository | `encoding` in `openmw.cfg` |
+All three downloads include five interface languages. Quest hints and routes use the game data listed below.
+
+| Language | Base | TR and TR-Factions quest data | `encoding` in `openmw.cfg` |
 | --- | --- | --- | --- |
-| English | Yes | English masters | `win1252` |
-| Русский | Yes | Russian masters (1C) | `win1251` |
-| Deutsch | — | German masters | `win1252` |
-| Français | — | French masters | `win1252` |
-| Italiano | — | [Italian translation](mod/LEGGIMI_IT.md) over English data | `win1252` |
+| English | English masters | Yes | `win1252` |
+| Русский | Russian masters (1C) | Yes | `win1251` |
+| Deutsch | German masters | — | `win1252` |
+| Français | French masters | — | `win1252` |
+| Italiano | [Italian translation](mod/LEGGIMI_IT.md) over English data | — | `win1252` |
+
+In Italian, some dialogue choices and interior names remain in English.
 
 Use the same edition for all three masters. Under **Options → Scripts → Wayfinder**, leave both language settings on **Auto** to follow the game. **Language** changes the interface independently. Restart OpenMW after changing **Game data language**. The settings page follows OpenMW’s preferred locale.
 
@@ -55,15 +59,15 @@ Use the same edition for all three masters. Under **Options → Scripts → Wayf
 
 ## Install one edition
 
-Base indexes 495 entries. Each mainland edition indexes 1,523. Some quests are mutually exclusive.
+Base indexes 495 entries. Each mainland edition includes those quests and has 1,523 entries in total. Some quests are mutually exclusive.
 
 Use [OpenMW](https://openmw.org/downloads/) with *Morrowind*, *Tribunal* and *Bloodmoon*. Match the archive to the plugins you already use.
 
 | Archive | Your game |
 | --- | --- |
-| [Base](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.0.0/wayfinder-2.0.0.zip) | Morrowind and both expansions |
-| [TR](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.0.0/wayfinder-2.0.0-TR.zip) | Also [Tamriel_Data 26.08](https://www.nexusmods.com/morrowind/mods/44537?tab=files) and [Tamriel Rebuilt 26.11.19](https://www.nexusmods.com/morrowind/mods/42145?tab=files) |
-| [TR-Factions](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.0.0/wayfinder-2.0.0-TR-Factions.zip) | Same as TR, with `TR_Factions.esp` enabled |
+| [Base](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.1.0/wayfinder-2.1.0.zip) | Morrowind and both expansions |
+| [TR](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.1.0/wayfinder-2.1.0-TR.zip) | Also [Tamriel_Data 26.08](https://www.nexusmods.com/morrowind/mods/44537?tab=files) and [Tamriel Rebuilt 26.11.19](https://www.nexusmods.com/morrowind/mods/42145?tab=files) |
+| [TR-Factions](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.1.0/wayfinder-2.1.0-TR-Factions.zip) | Same as TR, with `TR_Factions.esp` enabled |
 
 1. Back up your save and profile. Replace the previous Wayfinder directory with a clean copy of **Wayfinder** from one archive.
 2. Add that folder under **Data Directories** in the launcher. In **Content Files**, enable `wayfinder.omwscripts` once.

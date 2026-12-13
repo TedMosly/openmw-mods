@@ -14,7 +14,7 @@ return {
         check(c, rec and rec.alwaysSucceedFlag == true, 'wayfinders_guide alwaysSucceedFlag')
         local i18n = require('scripts.wayfinder.logic.i18n')
         local settings = c.core.l10n('Wayfinder')
-        for _, code in ipairs(require('scripts.wayfinder.data.locales').available) do
+        for _, code in ipairs(require('scripts.wayfinder.data.locales').interface) do
           assert(settings(code) == i18n.get(code), 'Missing language option ' .. code)
         end
         check(c, true, 'OpenMW resolves shared language labels')

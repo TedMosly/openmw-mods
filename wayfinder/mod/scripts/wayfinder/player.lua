@@ -32,7 +32,7 @@ local Locale = require('scripts.wayfinder.logic.locale')
 local Translation = require('scripts.wayfinder.logic.translation')
 local okLoc, locales = pcall(require, 'scripts.wayfinder.data.locales')
 if not okLoc or type(locales) ~= 'table' then
-  locales = { default = 'en', available = { 'en' } }
+  locales = { default = 'en', available = { 'en' }, interface = { 'en' } }
 end
 local function l10n(key, args)
   return I18n.get(key, args)
@@ -203,7 +203,7 @@ guarded('register settings', function()
         name = 'language',
         description = 'language_desc',
         default = DEFAULTS.language,
-        argument = { l10n = L10N, items = Locale.items(locales.available) },
+        argument = { l10n = L10N, items = Locale.items(locales.interface) },
       },
       {
         key = 'dataLanguage',

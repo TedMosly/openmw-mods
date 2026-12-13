@@ -8,6 +8,16 @@ local Declutter = require('scripts.wayfinder.logic.declutter')
 local Compass = require('scripts.wayfinder.logic.compass')
 local U = require('scripts.wayfinder.logic.utf8x')
 
+-- A mainland archive has fewer quest indexes than interface translations.
+local locales = require('scripts.wayfinder.data.locales')
+for _, code in ipairs(locales.interface) do
+  H.eq(I18n.configure(code, 'en'), code, 'select interface independently of quest data')
+  H.ok(I18n.get(code) ~= code, 'translated language label')
+end
+for _, code in ipairs(locales.available) do
+  H.ok(I18n.tables[code], 'automatic interface for each data locale')
+end
+
 -- selection
 H.eq(I18n.configure('auto', 'ru'), 'ru', 'auto follows data locale')
 H.eq(I18n.get('btn_close'), 'Закрыть', 'ru string')

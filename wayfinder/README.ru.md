@@ -2,7 +2,7 @@
 
 <img src="docs/media/cover.webp" alt="Wayfinder" width="900">
 
-[English](README.md) · **Русский** · [Nexus Mods](https://www.nexusmods.com/morrowind/mods/61212) · [Скачать 2.0.0](https://github.com/volcmen/openmw-mods/releases/tag/wayfinder-v2.0.0)
+[English](README.md) · **Русский** · [Nexus Mods](https://www.nexusmods.com/morrowind/mods/61212) · [Скачать 2.1.0](https://github.com/volcmen/openmw-mods/releases/tag/wayfinder-v2.1.0)
 
 [Видео о моде · 48 с](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.0.0/Wayfinder-2.0.0.mp4) · [Субтитры](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.0.0/Wayfinder-2.0.0.ru.srt) · [15 снимков игры](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.0.0/Wayfinder-15-Lossless.zip)
 
@@ -38,27 +38,31 @@
 
 ## Поддерживаемые языки
 
-| Язык | Версия 2.0.0 | Сборка Base в репозитории | `encoding` в `openmw.cfg` |
+Во всех трёх архивах есть пять языков интерфейса. Язык подсказок и маршрутов зависит от игровых данных.
+
+| Язык | Base | Задания TR и TR-Factions | `encoding` в `openmw.cfg` |
 | --- | --- | --- | --- |
-| English | Да | Английское издание | `win1252` |
-| Русский | Да | Издание 1С | `win1251` |
-| Deutsch | — | Немецкое издание | `win1252` |
-| Français | — | Французское издание | `win1252` |
-| Italiano | — | [Итальянский перевод](mod/LEGGIMI_IT.md) на основе английских данных | `win1252` |
+| English | Английское издание | Да | `win1252` |
+| Русский | Издание 1С | Да | `win1251` |
+| Deutsch | Немецкое издание | — | `win1252` |
+| Français | Французское издание | — | `win1252` |
+| Italiano | [Итальянский перевод](mod/LEGGIMI_IT.md) на основе английских данных | — | `win1252` |
+
+В итальянском переводе некоторые варианты ответа и названия помещений остаются на английском.
 
 Используй одну локализацию для всех трёх мастер-файлов. Оставь оба языковых параметра Wayfinder в режиме «Авто», чтобы мод использовал язык игры. Язык интерфейса можно выбрать отдельно. После смены языка игровых данных перезапусти OpenMW. Страница настроек использует язык OpenMW.
 
 ## Установка
 
-В индексе Base 495 записей, в каждой сборке с материком 1 523. Часть заданий исключает друг друга.
+В Base 495 записей. В каждой сборке с материком 1 523 записи, включая задания из Base. Часть заданий исключает друг друга.
 
 Понадобятся [OpenMW](https://openmw.org/downloads/), *Morrowind*, *Tribunal* и *Bloodmoon*. Выбери **один** архив под свой набор дополнений.
 
 | Архив | Состав игры |
 | --- | --- |
-| [Base](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.0.0/wayfinder-2.0.0.zip) | Morrowind и оба официальных дополнения |
-| [TR](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.0.0/wayfinder-2.0.0-TR.zip) | Также Tamriel_Data и TR_Mainland |
-| [TR-Factions](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.0.0/wayfinder-2.0.0-TR-Factions.zip) | Всё из TR и включённый `TR_Factions.esp` |
+| [Base](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.1.0/wayfinder-2.1.0.zip) | Morrowind и оба официальных дополнения |
+| [TR](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.1.0/wayfinder-2.1.0-TR.zip) | Также Tamriel_Data и TR_Mainland |
+| [TR-Factions](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.1.0/wayfinder-2.1.0-TR-Factions.zip) | Всё из TR и включённый `TR_Factions.esp` |
 
 Сохрани копию профиля и сохранения. Замени прежнюю папку Wayfinder чистой папкой из архива. Добавь её в каталоги данных лаунчера и включи `wayfinder.omwscripts` один раз. Для версии 1С укажи `encoding=win1251` в `openmw.cfg`.
 

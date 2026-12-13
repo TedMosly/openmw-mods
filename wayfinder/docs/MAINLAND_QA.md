@@ -1,6 +1,6 @@
 # Tamriel Rebuilt verification
 
-Wayfinder 2.0.0 ships separate TR and TR-Factions archives. These instructions cover the English and Russian reference profiles for the TR archive. See optional faction integration below for the second pair. The tracked base data excludes the mainland. Keep the generated mainland build in a separate directory. Use the original game plus Tribunal and Bloodmoon, Tamriel_Data 26.08 and TR_Mainland 26.11.19 in order. Load Tamriel_Data.omwscripts and tamrielrebuilt.omwscripts from the TR core directory before Wayfinder. The Russian profile uses the 1C game and tamrielrus replacements with win1251. No optional ESP is in the reference profiles.
+Wayfinder ships separate TR and TR-Factions archives. These instructions cover the English and Russian reference profiles for the TR archive. See optional faction integration below for the second pair. The tracked base data excludes the mainland. Keep the generated mainland build in a separate directory. Use the original game plus Tribunal and Bloodmoon, Tamriel_Data 26.08 and TR_Mainland 26.11.19 in order. Load Tamriel_Data.omwscripts and tamrielrebuilt.omwscripts from the TR core directory before Wayfinder. The Russian profile uses the 1C game and tamrielrus replacements with win1251. No optional ESP is in the reference profiles.
 
 After building both locales, run these checks in the expanded directory.
 

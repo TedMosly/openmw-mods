@@ -1,6 +1,6 @@
 # Wayfinder - traduzione italiana
 
-Questa versione di Wayfinder 2.0.0 aggiunge l'italiano.
+L’edizione Base include la traduzione italiana di Morrowind, Tribunal e Bloodmoon per Wayfinder. Usa i dati inglesi delle missioni e, dove possibile, i nomi della tua installazione.
 
 ## Cosa è tradotto
 - Interfaccia: finestra delle missioni, bussola, impostazioni, messaggi e percorsi.
@@ -22,7 +22,7 @@ Per L'Organizzatore di Incontri ci sono anche dei passi aggiunti apposta: trovar
 ## Personaggi che si spostano
 Se un personaggio manca dalla sua posizione abituale, Wayfinder controlla i personaggi attivi, quelli visti di recente e le eventuali destinazioni note della missione. Può indicare la nuova posizione o segnalare che un personaggio è morto o assente. Se non lo hai mai incontrato e si è spostato in una zona sconosciuta, la posizione può restare incerta.
 
-Il file wayfinder.omwscripts ora contiene anche la riga GLOBAL: scripts/wayfinder/actor_finder.lua: è già attivo, non serve fare niente.
+La ricerca dei personaggi si attiva insieme a `wayfinder.omwscripts`.
 
 ## Correzioni ai dati della mod
 - La lama di Nerevar: "Parla con Yagak di forgiare la lama" compare solo quando Yagak sta già forgiando la lama, cioè per ritirarla. Prima veniva mostrato anche senza i pezzi.
@@ -38,7 +38,7 @@ Il file wayfinder.omwscripts ora contiene anche la riga GLOBAL: scripts/wayfinde
 ## Installazione
 Sostituisci la cartella Wayfinder con questa, come per un aggiornamento. Il file da attivare è sempre wayfinder.omwscripts.
 
-La lingua viene riconosciuta da sola dal gioco italiano. Se non succede, vai in Opzioni > Script > Wayfinder e imposta "Game data language" / "Lingua dei dati di gioco" su it e "Language" / "Lingua" su it. Poi riavvia il gioco.
+La lingua viene riconosciuta da sola dal gioco italiano. Se non succede, vai in Opzioni > Script > Wayfinder e imposta "Game data language" / "Lingua dei dati di gioco" su Italiano e "Language" / "Lingua" su Italiano. Poi riavvia il gioco.
 
 In openmw.log trovi una riga simile a questa: `data locale=it reason=gmst-it`. Ti conferma che la traduzione è attiva.
 

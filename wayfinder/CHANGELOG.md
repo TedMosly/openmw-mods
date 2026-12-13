@@ -4,9 +4,37 @@ All notable changes to Wayfinder. Format: [Keep a Changelog](https://keepachange
 
 ## [Unreleased]
 
-- Added German and French support for Morrowind, Tribunal and Bloodmoon, including localized quest hints, dialogue choices, place names, routes, spells and settings.
-- Both language selectors use the installed locale list. Automatic selection uses the game’s content language.
-- Quest search accepts unaccented names, including `Caius Cosades` for `Caïus Cosadès` and `ss` for `ß`.
+## [2.1.0] - 2026-12-13
+
+**Wayfinder 2.1.0 · Five interface languages in every edition**
+
+Press **K** to open your journal or **N** to see what’s nearby. Leave both language settings on **Auto** to follow the game. You can change the interface language separately under **Options → Scripts → Wayfinder**.
+
+### Choose one download
+
+All five interface languages are included in every ZIP. The table shows which languages are available for quest guidance.
+
+| Edition | Use with | Quest guidance |
+| --- | --- | --- |
+| [Base](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.1.0/wayfinder-2.1.0.zip) | Morrowind, Tribunal and Bloodmoon | English, Русский, Deutsch, Français, Italiano |
+| [TR](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.1.0/wayfinder-2.1.0-TR.zip) | Base game and expansions with Tamriel_Data 26.08 and Tamriel Rebuilt 26.11.19 | English, Русский |
+| [TR-Factions](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.1.0/wayfinder-2.1.0-TR-Factions.zip) | Same as TR with `TR_Factions.esp` enabled | English, Русский |
+
+### What changed
+
+- German and French use the localized game files for quest hints, dialogue choices, place names and routes. Search accepts `Caius Cosades` for `Caïus Cosadès` and `ss` for `ß`.
+- Italian translates the interface and quest guidance over English data, using names and topics from your game where possible. Some dialogue choices and interior names remain in English.
+- Markers follow moving characters more closely. Routes skip missing or disabled doors and avoid unreachable interior waypoints when OpenMW can detect them.
+- The journal explains when another quest blocks a step. Discovery respects more quest conditions, including your choice at Raven Rock.
+- Quest data now shares common rules across languages, reducing the number of files installed.
+
+Thanks to [@TedMosly](https://github.com/volcmen/openmw-mods/pull/1) for the Italian translation and improvements to quest tracking and navigation.
+
+### Updating from an earlier version
+
+Back up your save and profile. Replace the old **Wayfinder** folder with a clean copy from one archive and enable `wayfinder.omwscripts` once. Keep your existing game and expansion files. Restart OpenMW after changing the game data language.
+
+[English guide](https://github.com/volcmen/openmw-mods/blob/wayfinder-v2.1.0/wayfinder/README.md) · [Инструкция на русском](https://github.com/volcmen/openmw-mods/blob/wayfinder-v2.1.0/wayfinder/README.ru.md) · [Guida in italiano](https://github.com/volcmen/openmw-mods/blob/wayfinder-v2.1.0/wayfinder/mod/LEGGIMI_IT.md) · [Report a problem](https://github.com/volcmen/openmw-mods/issues/new/choose)
 
 ## [2.0.0] - 2026-12-12
 

@@ -38,6 +38,12 @@ for code in locs:
     ).stdout.splitlines()
     metadata[code] = fields[0], fields[1:]
 locs.sort(key=lambda code: bool(metadata[code][0]))
+# Mainland builds can ship more interface translations than quest indexes.
+catalogs = {path.stem for path in (ROOT / "mod/l10n/Wayfinder").glob("*.yaml")}
+if missing := set(locs) - catalogs:
+    msg = f"Missing interface translations: {sorted(missing)}"
+    raise SystemExit(msg)
+interface = [*locs, *sorted(catalogs.difference(locs))]
 src = []
 for c in locs:
     source = metadata[c][0] or c
@@ -55,8 +61,10 @@ with (DATA / "locales.lua").open("w", encoding="utf-8") as w:
         "edit. Data of each locale: data/<locale>/<module>.lua\n"
     )
     w.write(
-        "return {{\n  default = {},\n  available = {{ {} }},\n  sources = {{\n{}\n  }},\n}}\n".format(
-            q(default), ", ".join(q(c) for c in locs), ",\n".join(src)
-        )
+        "return {\n"
+        f"  default = {q(default)},\n"
+        f"  available = {{ {', '.join(map(q, locs))} }},\n"
+        f"  interface = {{ {', '.join(map(q, interface))} }},\n"
+        "  sources = {\n" + ",\n".join(src) + "\n  },\n}\n"
     )
 report("locales.lua:", locs, "default", default)

@@ -15,7 +15,7 @@ Lua mods for [OpenMW](https://openmw.org) — the open-source engine for *The El
 
 | Mod | What it does | Version | Download |
 | --- | --- | --- | --- |
-| [**Wayfinder**](wayfinder/) | Quest journal, compass and routes across Vvardenfell, with optional Tamriel Rebuilt editions. | 2.0.0 | [Releases](https://github.com/volcmen/openmw-mods/releases/tag/wayfinder-v2.0.0) |
+| [**Wayfinder**](wayfinder/) | Quest journal, compass and routes across Vvardenfell, with optional Tamriel Rebuilt editions. | 2.1.0 | [Releases](https://github.com/volcmen/openmw-mods/releases/tag/wayfinder-v2.1.0) |
 
 <p align="center">
   <a href="wayfinder/"><img src="wayfinder/docs/media/cover.webp" alt="Wayfinder" width="820"></a>
@@ -23,13 +23,15 @@ Lua mods for [OpenMW](https://openmw.org) — the open-source engine for *The El
 
 ### Wayfinder languages
 
-| Language | Release 2.0.0 | [Development build · Base](wayfinder/README.md#supported-languages) |
+All three downloads include five interface languages. Quest hints and routes use the game data listed below.
+
+| Language | [Base](wayfinder/README.md#supported-languages) | TR and TR-Factions quest data |
 | --- | --- | --- |
-| English | Yes | Native |
-| Русский | Yes | Native |
-| Deutsch | — | Native |
-| Français | — | Native |
-| Italiano | — | Translation using English data |
+| English | English masters | Yes |
+| Русский | Russian masters (1C) | Yes |
+| Deutsch | German masters | — |
+| Français | French masters | — |
+| Italiano | Translation over English data | — |
 
 ## Installing a mod
 

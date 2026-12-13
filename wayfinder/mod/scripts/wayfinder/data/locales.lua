@@ -2,6 +2,7 @@
 return {
   default = "en",
   available = { "en", "de", "fr", "ru", "it" },
+  interface = { "en", "de", "fr", "ru", "it" },
   sources = {
     en = { "Morrowind.esm", "Tribunal.esm", "Bloodmoon.esm" },
     de = { "Morrowind.esm", "Tribunal.esm", "Bloodmoon.esm" },

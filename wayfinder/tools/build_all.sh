@@ -2,7 +2,7 @@
 # Builds EVERY language the user's openmw.cfg load order can provide, side by side, so one installed copy of the mod works with
 # the English game and with a localisation without rebuilding (the runtime picks the locale at start-up):
 #   mod/scripts/wayfinder/data/<locale>/{quests_index,names,world,locations,meta}.lua + quests/*.lua + locations_N.lua
-#   mod/scripts/wayfinder/data/locales.lua   { default, available, sources }
+#   mod/scripts/wayfinder/data/locales.lua   { default, available, interface, sources }
 # English comes from the base data dir(s) holding English ESMs; every other localisation (ru = win1251 data) from its own data dir.
 # Per locale: extract (build/raw_<locale>, English reference build/raw_en) -> locale_map -> build_quests -> validate -> make_review
 # -> build_world -> luajit load check; finally the Lua suites once per locale (env WF_LOCALE=<locale>) and a summary.

@@ -5,7 +5,7 @@ local Compass = require('scripts.wayfinder.logic.compass')
 
 local I = { lang = 'en', pref = 'auto', metaLocale = nil }
 local tables = {}
-for _, code in ipairs(require('scripts.wayfinder.data.locales').available) do
+for _, code in ipairs(require('scripts.wayfinder.data.locales').interface) do
   tables[code] = catalog(code)
 end
 I.tables = tables
