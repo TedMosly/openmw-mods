@@ -719,7 +719,9 @@ function setDocument(keepOffset)
     return
   end
   S.noSel.props.visible = false
-  if S.docFor ~= g.id or S.docRev ~= D.state.rev then
+  local routeRev = D.routeRevision and D.routeRevision()
+  if S.docFor ~= g.id or S.docRev ~= D.state.rev or S.docRouteRev ~= routeRev then
+    S.docRouteRev = routeRev
     S.docObjectives = not g.journalOnly and D.objectivesFor(g) or {}
     local t1 = now()
     S.docRoute = D.routeFor(g, S.docObjectives)

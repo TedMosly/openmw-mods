@@ -5,12 +5,24 @@ local dirs = {}
 for i = 1, #arg do dirs[#dirs + 1] = arg[i] end
 if #dirs == 0 then
   local L = dofile(base .. "/locales.lua")
+  local meta = {}
   for _, l in ipairs(L.available) do
-    -- a locale without its own generated data (meta.fallback) reuses another one's files: nothing to load here
-    local f = io.open(base .. "/" .. l .. "/quests_index.lua", "r")
-    if f then f:close(); dirs[#dirs + 1] = base .. "/" .. l
-    else print(string.format("skip [%s/%s]: no generated data (uses its fallback locale)", base, l)) end
+    meta[l] = dofile(base .. "/" .. l .. "/meta.lua")
+    assert(meta[l].locale == l, "invalid metadata for " .. l)
   end
+  for _, l in ipairs(L.available) do
+    local dir = base .. "/" .. l
+    local source = meta[l].fallback
+    if source then
+      assert(meta[source] and not meta[source].fallback, "invalid fallback for " .. l)
+      local tr = dofile(dir .. "/tr.lua")
+      assert(type(tr.hints) == "table" and next(tr.hints), "missing translations for " .. l)
+      print(string.format("translation [%s] uses %s", l, source))
+    else
+      dirs[#dirs + 1] = dir -- run() must fail if the generated index is missing
+    end
+  end
+  assert(#dirs > 0, "no generated locales")
 end
 local failed = 0
 for _, dir in ipairs(dirs) do

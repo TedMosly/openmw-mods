@@ -14,11 +14,7 @@ do
       } }
   Q.start = { finished = false,
       objectives = {
-        {next=1,action="kill",targets={"dilborn"},space=false,topic=false,choice=false,any=false,requires={{type="journal",id="ms_barbarianbook",op="<",value=1}},hint="Убить: Дилборн",confidence=2,src="script:dilbornscript",unk=1},
-        {next=false,action="kill",targets={"drathas nerus"},space=false,topic=false,choice=false,any=false,requires={},hint="Убить: Дратас Нерус",confidence=2,src="prereq:dead",prereq_of=5},
-        {next=false,action="kill",targets={"alam merys"},space=false,topic=false,choice=false,any=false,requires={},hint="Убить: Алам Мерус",confidence=2,src="prereq:dead",prereq_of=5},
-        {next=false,action="kill",targets={"melur savil"},space=false,topic=false,choice=false,any=false,requires={},hint="Убить: Мелур Савиль",confidence=2,src="prereq:dead",prereq_of=5},
-        {next=100,action="talk",targets={"dilborn"},space=false,topic=false,choice=false,any=false,requires={{type="dead",id="drathas nerus",count=1},{type="dead",id="alam merys",count=1},{type="dead",id="melur savil",count=1}},hint="Поговорить: Дилборн",confidence=1,src="info:2737317508308403330"}
+        {next=100,action="talk",targets={"dilborn"},space=false,topic=false,choice=false,any=false,requires={{type="dead",id="drathas nerus",count=1},{type="dead",id="alam merys",count=1},{type="dead",id="melur savil",count=1}},hint="Освободить Дилборна от трёх похитителей в канализации Жилого района и поговорить с ним.",confidence=3,src="override"}
       } }
   end
   chunk(Q, Q.stages)

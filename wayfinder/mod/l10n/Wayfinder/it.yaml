@@ -290,7 +290,7 @@ tr_tribe_check: "Ci sono troppe poche opzioni note per quattro riconoscimenti. C
 tr_danso: "Parla con Danso Indules nel cantone del Tempio per incontrare l'Arcicanonico."
 tr_beacon_hall: "Parla con Senillos nella Grande Sala della Fanciulla di Bronzo. Lascia passare un'ora per l'incontro e cambia cella per raggiungere il faro."
 hint_locked_after: "Dopo «{quest}»: {step}."
-hint_topic_locked: "(argomento non ancora sentito: può saltare fuori parlandogli, o te ne parlerà qualcun altro)"
+hint_topic_undiscussed: "(nessuna conversazione nel diario su questo argomento, controlla le opzioni di dialogo)"
 hint_actor_moved: "(non è più al suo solito posto: potrebbe essersi spostato)"
 hint_actor_found: "(si è spostato: ora si trova in {place})"
 place_outdoors: "zona all'aperto"

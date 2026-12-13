@@ -19,18 +19,33 @@ function Data.new(opts)
   return self
 end
 
+-- require caches module tables. Copy only text that this loader changes.
+-- Large read-only navigation graphs and location chunks stay shared.
+local function copyText(value)
+  if type(value) ~= 'table' then return value end
+  local copy = {}
+  for k, v in pairs(value) do copy[k] = copyText(v) end
+  return copy
+end
+
 function Data:load(name)
   local c = self.cache[name]
   if c ~= nil then return c or nil end
   local ok, mod = pcall(self.require, self.prefix .. name)
-  if (not ok or type(mod) ~= 'table') and self.fallbackPrefix then
-    ok, mod = pcall(self.require, self.fallbackPrefix .. name)
-    if ok and type(mod) == 'table' and self.translate then
-      local okT, err = pcall(self.translate, name, mod)
-      if not okT then self.errors[name .. ':translate'] = tostring(err) end
-    end
-  end
+  local fallback = (not ok or type(mod) ~= 'table') and self.fallbackPrefix
+  if fallback then ok, mod = pcall(self.require, fallback .. name) end
   if ok and type(mod) == 'table' then
+    local translate = fallback and self.translate and (name == 'quests_index' or name == 'starts'
+      or name == 'places' or name:match('^quests%.'))
+    if translate then
+      local copy = copyText(mod)
+      local success, err = pcall(self.translate, name, copy)
+      if success then mod = copy
+      else
+        self.errors[name .. ':translate'] = tostring(err)
+        if name == 'starts' then mod = copyText(mod) end
+      end
+    elseif name == 'starts' then mod = copyText(mod) end
     self.cache[name] = mod
     return mod
   end
@@ -46,14 +61,11 @@ end
 function Data:world() return self:load('world') end
 --- Quest discovery modules (docs/DATA_CONTRACT.md); nil when the data was built without them.
 function Data:places() return self:load('places') end
-local startFixed = setmetatable({}, { __mode = 'k' })
---- starts.lua with the locale-independent corrections of data/start_fixes.lua merged in (once).
+--- Apply shared start corrections to this loader's private copy once.
 function Data:starts()
   local st = self:load('starts')
-  -- remembered per table, outside it: a module table shared through require is fixed once, whoever loads it,
-  -- and no extra key shows up when the entries are iterated
-  if type(st) ~= 'table' or startFixed[st] then return st end
-  startFixed[st] = true
+  if not st or self.startsFixed then return st end
+  self.startsFixed = true
   local ok, fixes = pcall(require, 'scripts.wayfinder.data.start_fixes')
   if not ok or type(fixes) ~= 'table' then return st end
   for gid, fx in pairs(fixes) do

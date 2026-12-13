@@ -19,24 +19,10 @@ return {
       talk("drathas reyas", "Chiedi a Drathas Reyas (Grande Bazar) delle ultime voci: ti parla di un mago di nome Velas. Poi esci dalla zona e torna verso il negozio di magia del Bazar: Ovis Velas comparirà e ti attaccherà."),
     } },
   },
-  -- objectives to remove: quest -> { stages = {...}, next = stage they jump to }
-  drop = {
-    -- "forge the blade" -> 65 is collecting the finished blade: only valid once Yagak is forging it (stage 60)
-    tr_blade = { stages = { 10, 15, 20, 25, 30, 35, 40, 45, 50, 55 }, next = 65 },
-  },
   -- replacement "how to start" text for unstarted quests whose generated start is misleading
   startHints = {
     ms_summoner = "Chiedi a Drathas Reyas (Grande Bazar) delle ultime voci. Poi esci dalla zona e torna verso il negozio di magia del Bazar: Ovis Velas comparirà e ti attaccherà. Uccidilo e prendi la chiave dal suo corpo.",
     ms_barbarianbook_b = "Dilborn è tenuto in ostaggio dalla banda di Drathas Nerus nelle fogne residenziali della Vecchia Mournhold: elimina la banda e parla con lui. Di solito ci arrivi con «Il barbaro e il libro», chiedendo a Thrud del suo amico scomparso.",
-  },
-  -- unstarted quests that disappear once an alternative quest has started (checked in game)
-  startExcludes = {
-    -- Dilborn is the "free him without Thrud" variant; after The Barbarian and the Book he is already gone
-    ms_barbarianbook_b = { "ms_barbarianbook", "ms_barbarianbookc" },
-  },
-  -- where a quest actor goes later, used when it is no longer at its original spot
-  altPlaces = {
-    ["shunari eye-fly"] = { "old mournhold: temple gardens" },
   },
   -- who really starts the quest, when the generated giver is wrong
   startGivers = {

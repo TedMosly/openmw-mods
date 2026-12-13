@@ -14,6 +14,7 @@ local function ctx(over)
     space = '@ext', from = { space = '@ext', x = 0, y = 0, z = 0 },
     stageOf = function(id) return st:stageOf(id) end,
     count = function() return 0 end,
+    scannedActor = function(id) return id == 'caius cosades' end,
     tr = function(key, args) return key .. (args and args.place and ('|' .. args.place) or '') end,
   }
   for k, v in pairs(over or {}) do c[k] = v end
@@ -71,4 +72,42 @@ H.eq(talk.targets[1].live, true, 'live target')
 H.eq(talk.targets[1].stale, nil, 'not stale')
 H.ok(not talk.hint:find('hint_actor', 1, true), 'no moved note')
 
+-- 6. After leaving, the original placement is reliable again.
+list = res:resolve(g, ctx({ liveSpace = '@ext', live = function() end, found = function() return foundFar end }))
+talk = talkOf(list)
+H.eq(talk.targets[1].space, HOUSE, 'return clears the old search result')
+H.eq(talk.targets[1].stale, nil)
+H.eq(res.wantSearch, nil)
+
+local other = Resolver.new(data)
+local uncovered = ctx({ space = HOUSE, liveSpace = HOUSE, live = function() end, scannedActor = function() return false end })
+H.eq(talkOf(other:resolve(g, uncovered)).targets[1].stale, nil, 'a scan for other IDs proves nothing')
+H.eq(other.wantSearch, nil)
+other:resolve(g, ctx({ space = HOUSE, liveSpace = HOUSE, live = function() end }))
+local away = other:resolve(g, ctx({ liveSpace = '@ext', live = function() return { foundFar } end }))
+H.eq(#talkOf(away).targets, 1, 'live sighting elsewhere supersedes the empty room')
+H.ok(talkOf(away).targets[1].live)
+
+local generated = require('scripts.wayfinder.logic.data').new({ prefix = H.dataPrefix })
+local r = Resolver.new(generated)
+local cube = 'misc_dwrv_ark_cube00'
+local space = generated:locations(cube)[1][1]
+local items = r:candidates({cube}, ctx({ space = space, liveSpace = space, live = function() end }))
+H.eq(items[1].stale, nil, 'missing puzzle box is not a missing actor')
+H.eq(r.wantSearch, nil)
+
+local farm = 'fg_alofsfarm'
+space = 'ashunartes, shrine'
+local derived = r:resolve({id = farm, started = {farm}}, ctx({
+  space = space, liveSpace = space, live = function() end,
+  stageOf = function(id) if id == farm then return 30, true, false end return 0 end,
+  scannedActor = function(id) return id == 'burub gra-bamog' end,
+  found = function() return foundFar end,
+}))
+H.eq(derived[1].action, 'kill')
+H.eq(#derived[1].targets, 1, 'derived prerequisite drops obsolete placement')
+H.eq(derived[1].targets[1].found, true)
+local movedSig = Resolver.signature(derived)
+derived[1].targets = {{id = 'burub gra-bamog', space = space, live = true}}
+H.ok(Resolver.signature(derived) ~= movedSig, 'return invalidates the derived route')
 H.done('test_moved_actor')

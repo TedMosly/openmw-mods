@@ -103,4 +103,21 @@ list = res:resolve(st2:group('nothing_here'), ctx())
 H.eq(#list, 0, 'unknown quest -> empty list')
 H.eq(#res:resolve(nil, ctx()), 0, 'nil group')
 H.eq(Resolver.signature({ { key = 'a' }, { key = 'b' } }), 'a|b', 'signature')
+-- A missed exact stage cannot be reached by advancing the journal.
+local generated = require('scripts.wayfinder.logic.data').new({ prefix = H.dataPrefix })
+local shrine = 'tr_shrinedead'
+local function lockedAt(stage)
+  local steps = Resolver.new(generated):resolve({ id = shrine, started = {shrine} }, {
+    stageOf = function(id)
+      if id == shrine then return 10, true, false end
+      if id == 'tr_mazedband' then return stage, stage > 0, false end
+      return 0
+    end,
+  })
+  for _, step in ipairs(steps) do if step.locked then return true end end
+  return false
+end
+H.ok(lockedAt(0), 'exact stage still ahead')
+H.eq(lockedAt(10), false, 'gate satisfied')
+H.eq(lockedAt(50), false, 'exact stage already passed')
 H.done('test_resolver')

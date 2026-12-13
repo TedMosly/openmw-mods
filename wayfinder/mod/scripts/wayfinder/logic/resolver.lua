@@ -13,7 +13,7 @@ local MAX_CANDIDATES = 48
 local LOADED_RADIUS = 6000
 
 function Resolver.new(data)
-  return setmetatable({ data = data }, Resolver)
+  return setmetatable({ data = data, goneFrom = {} }, Resolver)
 end
 
 --- Pick the stage entry for an engine stage: exact, else the highest defined stage below it.
@@ -38,11 +38,12 @@ end
 
 --- Build candidate world targets for a list of base record ids.
 function Resolver:candidates(ids, ctx)
-  local out = {}
+  local out, stale = {}, false
   local data = self.data
   for _, tid in ipairs(ids) do
     local locs = data and data:locations(tid)
     local live = ctx.live and ctx.live(tid) or nil
+    local scanned = ctx.live and ctx.liveSpace == ctx.space and ctx.scannedActor and ctx.scannedActor(tid)
     if live and #live > 0 then
       for _, p in ipairs(live) do
         out[#out + 1] = { space = p.space or ctx.space, x = p.x, y = p.y, z = p.z, id = tid, live = true }
@@ -52,6 +53,11 @@ function Resolver:candidates(ids, ctx)
       local c = { space = l[1], x = l[2], y = l[3], z = l[4], id = tid, holder = l[5] or nil }
       local skip = false
       if live and #live > 0 and c.space == ctx.space then
+        local key = tid .. '|' .. tostring(c.space)
+        if self.goneFrom[key] then
+          self.goneFrom[key] = nil
+          if ctx.returned then ctx.returned(tid) end
+        end
         skip = true -- replaced by the live position(s)
       elseif c.holder and c.space == ctx.space and ctx.live then
         local hl = ctx.live(c.holder)
@@ -63,23 +69,20 @@ function Resolver:candidates(ids, ctx)
         end
       end
       if not skip then
-        -- In an interior every actor is loaded: a quest actor missing from the cell the player is in has moved away
-        -- (or was disabled by a script). The old placement is kept but marked, and known later places are added.
-        self.goneFrom = self.goneFrom or {}
         local gk = tid .. '|' .. tostring(c.space)
-        local here = ctx.live and ctx.liveSpace and ctx.liveSpace == ctx.space and c.space == ctx.space
-        if here and live and #live > 0 then self.goneFrom[gk] = nil end
-        if here and not c.holder and type(c.space) == 'string' and c.space:sub(1, 1) ~= '@' and not (live and #live > 0) then
-          self.goneFrom[gk] = true -- remembered for this session, so the route stays right after leaving the cell
+        if scanned and not c.holder and c.space == ctx.space and type(c.space) == 'string'
+            and c.space:sub(1, 1) ~= '@' then
+          self.goneFrom[gk] = true
         end
-        if self.goneFrom[gk] and not (live and #live > 0) then
-          c.stale = true
+        if live and #live > 0 and self.goneFrom[gk] then
+          skip = true -- seen elsewhere, never route back to an empty room
+        elseif ctx.live and self.goneFrom[gk] then
+          c.stale, stale = true, true
           -- where the actor is now: asked to the global search (player.lua sends the request, ctx.found answers)
-          self.wantSearch = self.wantSearch or {}
           local f = ctx.found and ctx.found(tid)
           -- the answer points at the place the player is in, yet the live scan doesn't see the actor: the answer is out
           -- of date. In an exterior only the cells around the player are loaded, so that holds only when it is close.
-          local inThere = f and f.space == ctx.space and ctx.liveSpace == ctx.space
+          local inThere = scanned and f and f.space == ctx.space
           if inThere and type(f.space) == 'string' and f.space:sub(1, 1) == '@' then
             local fr = ctx.from
             inThere = fr and f.x and ((f.x - fr.x) ^ 2 + (f.y - fr.y) ^ 2) < LOADED_RADIUS * LOADED_RADIUS or false
@@ -88,21 +91,32 @@ function Resolver:candidates(ids, ctx)
             out[#out + 1] = { space = f.space, x = f.x, y = f.y, z = f.z, id = tid, found = true }
           else
             if f and f.dead then c.foundState = 'dead' elseif f and f.disabled then c.foundState = 'away' end
-            if not f or inThere then self.wantSearch[tid] = true end
+            if not f or inThere then
+              self.wantSearch = self.wantSearch or {}
+              self.wantSearch[tid] = true
+            end
             for _, sp in ipairs(self.altPlaces and self.altPlaces[tid] or {}) do
               if sp ~= c.space then out[#out + 1] = { space = sp, space_only = true, id = tid, alt = true } end
             end
           end
         end
-        out[#out + 1] = c
+        if not skip then out[#out + 1] = c end
       end
     end
+  end
+  -- Apply the same preference before capping both direct and derived targets.
+  if stale then
+    local fresh = {}
+    for _, target in ipairs(out) do
+      if not target.stale then fresh[#fresh + 1] = target end
+    end
+    if #fresh > 0 then out = fresh end
   end
   if #out > MAX_CANDIDATES then
     local from = ctx.from
     if from then
       local function d2(c)
-        if c.space ~= from.space then return 1e18 end
+        if c.space ~= from.space or not c.x then return 1e18 end
         local dx, dy = c.x - from.x, c.y - from.y
         return dx * dx + dy * dy
       end
@@ -110,7 +124,7 @@ function Resolver:candidates(ids, ctx)
     end
     for i = #out, MAX_CANDIDATES + 1, -1 do out[i] = nil end
   end
-  return out
+  return out, stale
 end
 
 local function idList(req)
@@ -242,7 +256,7 @@ function Resolver:resolve(group, ctx)
             if not compare(req.op or '>=', cur or 0, req.value or 0) then
               blocked = true
               local op, val = req.op or '>=', req.value or 0
-              local needsProgress = op == '>=' or op == '>' or (op == '==' and val > 0)
+              local needsProgress = op == '>=' or op == '>' or ((op == '==' or op == '=') and (cur or 0) < val)
               if req.id ~= id and needsProgress and not lockReq then lockReq = req else journalOther = true end
             end
           end
@@ -284,13 +298,13 @@ function Resolver:resolve(group, ctx)
             any = obj.any and true or false, requires = reqs, prereqOf = obj.prereq_of or nil, key = key,
             markedDone = done and #reqs > 0 or nil,
           }
-          local targets
+          local targets, anyStale
           if obj.action == 'goto' and obj.space then
             local p = obj.pos
             if p then targets = { { space = obj.space, x = p[1], y = p[2], z = p[3], id = obj.space } }
             else targets = { { space = obj.space, space_only = true, id = obj.space } } end
           else
-            targets = self:candidates(obj.targets or {}, ctx)
+            targets, anyStale = self:candidates(obj.targets or {}, ctx)
             -- A known stage-specific move supersedes the original placement.
             -- Prefer the actor's live position once it is visible.
             -- Once the appointment expires, the original Great Hall placement
@@ -299,6 +313,7 @@ function Resolver:resolve(group, ctx)
               and obj.targets and obj.targets[1] == 'tr_m1_senillos_tulnus'
             if inHall then entry.hint = tr('tr_beacon_hall')
             elseif group.mainland and obj.space and obj.pos and #(obj.targets or {}) == 1 then
+              anyStale = false -- the stage override supersedes the original placement
               local observed = {}
               for _, t in ipairs(targets) do
                 -- The Hlan Oek couple moves when the next stop loads. A live
@@ -312,45 +327,37 @@ function Resolver:resolve(group, ctx)
               }
             end
           end
-          -- A step whose dialogue topic the player has not heard yet: say so (the topic may still come up in that talk).
-          if obj.action == 'talk' and obj.topic and ctx.topicKnown and type(obj.src) == 'string' then
+          -- Journal history says which topics were discussed. A new topic may already be selectable.
+          if obj.action == 'talk' and obj.topic and ctx.topicDiscussed and type(obj.src) == 'string' then
             local infoId = obj.src:match('^info:(.+)$')
-            if infoId and ctx.topicKnown(infoId) == false then
-              entry.topicLocked = true
-              entry.hint = ((entry.hint or ''):gsub('%.$', '')) .. ' ' .. tr('hint_topic_locked') .. '.'
+            if infoId and ctx.topicDiscussed(infoId, obj.topic) == false then
+              entry.topicUndiscussed = true
+              entry.hint = ((entry.hint or ''):gsub('%.$', '')) .. ' ' .. tr('hint_topic_undiscussed') .. '.'
             end
           end
           if keepTarget then entry.deadId = keepTarget end
-          -- the actor is not where the data puts it: drop that spot when another place is known, and say so
-          if #targets > 0 then
-            local fresh, anyStale = {}, false
-            for _, t in ipairs(targets) do
-              if t.stale then anyStale = true else fresh[#fresh + 1] = t end
+          if anyStale then
+            -- keep looking for the actor itself: the replacement place may be only a cell, not a person
+            entry.liveIds = obj.targets
+            local foundAt, fstate
+            for _, t in ipairs(targets) do if t.found then foundAt = t.space; break end end
+            if not foundAt then
+              for _, t in ipairs(targets) do if t.foundState then fstate = t.foundState; break end end
             end
-            if anyStale then
-              if #fresh > 0 then targets = fresh end
-              -- keep looking for the actor itself: the replacement place may be only a cell, not a person
-              entry.liveIds = obj.targets
-              local foundAt, fstate
-              for _, t in ipairs(targets) do if t.found then foundAt = t.space; break end end
-              if not foundAt then
-                for _, t in ipairs(targets) do if t.foundState then fstate = t.foundState; break end end
-              end
-              local note
-              if fstate == 'dead' then
-                note = tr('hint_actor_dead')
-              elseif fstate == 'away' then
-                note = tr('hint_actor_away')
-              elseif foundAt then
-                local w = self.data and self.data.world and self.data:world()
-                local sp = w and w.spaces and w.spaces[foundAt]
-                local place = foundAt == '@ext' and tr('place_outdoors') or (sp and sp.name) or foundAt
-                note = tr('hint_actor_found', { place = place })
-              else
-                note = tr('hint_actor_moved')
-              end
-              entry.hint = ((entry.hint or ''):gsub('%.$', '')) .. ' ' .. note .. '.'
+            local note
+            if fstate == 'dead' then
+              note = tr('hint_actor_dead')
+            elseif fstate == 'away' then
+              note = tr('hint_actor_away')
+            elseif foundAt then
+              local w = self.data and self.data.world and self.data:world()
+              local sp = w and w.spaces and w.spaces[foundAt]
+              local place = foundAt == '@ext' and tr('place_outdoors') or (sp and sp.name) or foundAt
+              note = tr('hint_actor_found', { place = place })
+            else
+              note = tr('hint_actor_moved')
             end
+            entry.hint = ((entry.hint or ''):gsub('%.$', '')) .. ' ' .. note .. '.'
           end
           entry.targets = targets
           -- A script can spawn a quest actor with no placement in the ESM.
@@ -412,7 +419,9 @@ function Resolver:resolve(group, ctx)
                 d.action, d.deadId, d.sub = 'kill', m.req.id, 'dead'
                 d.hint = m.need > 1 and tr('hint_kill_progress', { name = nm, have = m.have, need = m.need }) or tr('hint_kill', { name = nm })
                 d.targetName = nm
-                d.targets = self:candidates({ m.req.id }, ctx)
+                local moved
+                d.targets, moved = self:candidates({ m.req.id }, ctx)
+                if moved then d.liveIds = { m.req.id } end
                 d.key = key .. ':dead:' .. tostring(m.req.id)
               else
                 d.action, d.sub, d.gold = 'note', 'gold', true
@@ -446,7 +455,6 @@ function Resolver:resolve(group, ctx)
         end
       end
       for _, rest in pairs(byParent) do for _, e in ipairs(rest) do out[#out + 1] = e end end -- parent missing/hidden
-      -- an unheard topic is only noted, never reordered: the NPC the step names often introduces the topic himself
       for _, e in ipairs(out) do list[#list + 1] = e end
     end
   end
@@ -479,7 +487,13 @@ function Resolver.signature(list)
   for i, o in ipairs(list) do
     -- Invalidate a cached empty route when a scripted actor appears, without
     -- recalculating the route every time the actor moves.
-    parts[i] = o.liveIds and #o.liveIds > 0 and (o.key .. ':unplaced') or o.key
+    local key = o.liveIds and #o.liveIds > 0 and (o.key .. ':unplaced') or o.key
+    for _, target in ipairs(o.targets or {}) do
+      if target.found or target.stale or target.alt then
+        key = key .. ':' .. (target.found and 'found' or target.stale and 'stale' or 'alt') .. ':' .. target.space
+      end
+    end
+    parts[i] = key
   end
   return table.concat(parts, '|')
 end

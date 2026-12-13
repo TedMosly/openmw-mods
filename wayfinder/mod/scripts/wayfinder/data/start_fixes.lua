@@ -22,6 +22,8 @@ local function with(t, name, op, value)
 end
 -- Globals read from the conditions shared by every INFO that starts the quest (Morrowind/Tribunal/Bloodmoon.esm).
 return {
+  -- The separate rescue start is unavailable once Thrud's quest has begun.
+  ms_barbarianbook_b = { excludedBy = { 'ms_barbarianbook', 'ms_barbarianbookc' } },
   -- vampire clan quests: only for a vampire of that clan (VampClan 1 = Aundae, 2 = Berne)
   va_vamphunter = g('vampclan', '==', 1),
   va_vampcountess = g('vampclan', '==', 2),
