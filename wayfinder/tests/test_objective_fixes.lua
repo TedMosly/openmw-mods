@@ -289,4 +289,18 @@ for _, info in pairs(data:index().groups) do
 end
 H.eq(#uncovered, 0, 'no unconditioned activation beside a gated one: ' .. table.concat(uncovered, '; '))
 
+-- Hircine's Hunt: with Carius following, the Glowing Key that opens the maze gate is the first step
+if data:groupOf('bm_wildhunt') then
+  for _, stage in ipairs({ 42, 49 }) do
+    local _, list = objectivesOf('bm_wildhunt', { bm_wildhunt = stage })
+    local first = list[1]
+    H.eq(first and first.action, 'get', 'Hunt ' .. stage .. ': first step is a pick-up')
+    H.eq(
+      first and first.targets[1] and first.targets[1].id,
+      'key_hircine1',
+      'Hunt ' .. stage .. ': the Glowing Key'
+    )
+  end
+end
+
 H.done('test_objective_fixes')

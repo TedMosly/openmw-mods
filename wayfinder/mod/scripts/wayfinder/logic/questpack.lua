@@ -5,6 +5,27 @@ if not okFix or type(fixes) ~= 'table' then
   fixes = {}
 end
 
+-- a stage row named by its rule id, or by { src = 'info:<id>' / 'script:<name>' } (the same in every locale's pack)
+local function rowMatches(rules, row, g)
+  if type(g) == 'table' then
+    return g.src ~= nil and rules[row[1]]().src == g.src
+  end
+  return row[1] == g
+end
+
+-- `first`: the step a stage waits for, which the generator listed last, goes to the front
+local function moveFirst(stage, rows, rules, list)
+  for k = #(list or {}), 1, -1 do
+    for j, index in ipairs(stage.objectives) do
+      if rowMatches(rules, rows[index], list[k]) then
+        table.remove(stage.objectives, j)
+        table.insert(stage.objectives, 1, index)
+        break
+      end
+    end
+  end
+end
+
 return function(name, rows, quests)
   local rules = require('scripts.wayfinder.data.rules.' .. name)
   local function expand(stage)
@@ -101,6 +122,7 @@ return function(name, rows, quests)
                 have[t[1]] = true
               end
             end
+            moveFirst(stage, rows, rules, spec.first)
           end
         end
       end

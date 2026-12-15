@@ -86,6 +86,9 @@ local fixes = {
   ['a3e96773764e9896'] = journalAtLeast('tr08_hlaalu', 70),
 }
 fixes.stages = {
+  -- Hircine's Hunt: once Carius follows you, the Glowing Key in the Outer Ring opens the maze gate
+  -- (mazegate1Script); Carius only stops to talk (cariustalk) on the way there. The key comes first.
+  bm_wildhunt = { at = { 42, 49 }, first = { { src = 'script:hircinekeyscript' } } },
   bm_stones = {
     at = { 60, 62, 64, 66, 68, 70 },
     rows = {
