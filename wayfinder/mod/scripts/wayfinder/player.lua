@@ -460,11 +460,15 @@ local function initNav()
   nav = Nav.new({ world = world, log = log })
   -- names as the journal shows them: the game's own (translated) name where the data uses it, the installed game's
   -- name for records the generated names lack, nothing for unnamed markers (the step then says "go to the destination")
-  nav.names = setmetatable({}, { __index = function(_, id)
-    local ok, n = pcall(data.name, data, id)
-    if ok and type(n) == 'string' and n ~= '' then return n end
-    return nil
-  end })
+  nav.names = setmetatable({}, {
+    __index = function(_, id)
+      local ok, n = pcall(data.name, data, id)
+      if ok and type(n) == 'string' and n ~= '' then
+        return n
+      end
+      return nil
+    end,
+  })
   local RouteText = require('scripts.wayfinder.logic.routetext')
   nav.describeFn = function(route)
     return RouteText.describe(route, { world = world, names = nav.names, tr = l10n })

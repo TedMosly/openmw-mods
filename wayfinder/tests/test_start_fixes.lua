@@ -109,9 +109,13 @@ do
   local function st(quests, globals)
     local S = State.new({ data = data })
     S:resync(quests)
-    if globals then S:setGlobals(globals) end
+    if globals then
+      S:setGlobals(globals)
+    end
     local out = {}
-    for _, g in ipairs(S:unstartedGroups()) do out[g.id] = g.status end
+    for _, g in ipairs(S:unstartedGroups()) do
+      out[g.id] = g.status
+    end
     return out
   end
   local s0 = st({}, { pcwerewolf = 0 })
@@ -119,11 +123,18 @@ do
   local s1 = st({}, { pcwerewolf = 1 })
   H.ok(s1.bm_ceremony2 ~= nil, 'werewolf: Hircine quest listed')
   if H.locale == 'en' then
-    H.eq(data:starts().bm_ceremony2.hint:find('werechange2script', 1, true), nil, 'start hint no longer names the script')
+    H.eq(
+      data:starts().bm_ceremony2.hint:find('werechange2script', 1, true),
+      nil,
+      'start hint no longer names the script'
+    )
   end
   H.eq(st({}).tr_mhattack, 'locked', 'Mournhold attack locked before the Mazed Band')
-  H.eq(st({ tr_mazedband = { stage = 100, started = true, finished = true } }).tr_mhattack, 'available',
-    'Mournhold attack available after the Mazed Band')
+  H.eq(
+    st({ tr_mazedband = { stage = 100, started = true, finished = true } }).tr_mhattack,
+    'available',
+    'Mournhold attack available after the Mazed Band'
+  )
 end
 
 -- rival Great Houses: a member of one never sees the others' quests; nothing hidden before factions are read
@@ -131,19 +142,29 @@ do
   local function st(factions)
     local S = State.new({ data = data })
     S:resync({})
-    if factions then S:setFactions(factions) end
+    if factions then
+      S:setFactions(factions)
+    end
     local out = {}
-    for _, g in ipairs(S:unstartedGroups()) do out[g.id] = g.status end
+    for _, g in ipairs(S:unstartedGroups()) do
+      out[g.id] = g.status
+    end
     return out
   end
   local none = st(nil)
-  H.ok(none.hr_mudcrabnest ~= nil and none.hh_eggmine ~= nil and none.ht_muck ~= nil, 'factions unknown: all houses listed')
+  H.ok(
+    none.hr_mudcrabnest ~= nil and none.hh_eggmine ~= nil and none.ht_muck ~= nil,
+    'factions unknown: all houses listed'
+  )
   local red = st({ 'Redoran', 'Fighters Guild' })
   H.ok(red.hr_mudcrabnest ~= nil, 'Redoran member: Redoran quest listed')
   H.eq(red.hh_eggmine, nil, 'Redoran member: Hlaalu quest hidden')
   H.eq(red.ht_muck, nil, 'Redoran member: Telvanni quest hidden')
   local both = st({ 'Hlaalu', 'Redoran' })
-  H.ok(both.hh_eggmine ~= nil and both.hr_mudcrabnest ~= nil, 'Hlaalu and Redoran (glitch): both houses listed')
+  H.ok(
+    both.hh_eggmine ~= nil and both.hr_mudcrabnest ~= nil,
+    'Hlaalu and Redoran (glitch): both houses listed'
+  )
   H.eq(both.ht_muck, nil, 'Hlaalu and Redoran (glitch): Telvanni hidden')
   local guild = st({ 'Mages Guild' })
   H.ok(guild.hh_eggmine ~= nil and guild.ht_muck ~= nil, 'no house yet: every house quest listed')
@@ -156,11 +177,17 @@ end
 do
   local function st(factions)
     local S = State.new({ data = data })
-    S.factionName = function(id) return id == 'fighters guild' and 'Gilda dei Guerrieri' or nil end
+    S.factionName = function(id)
+      return id == 'fighters guild' and 'Gilda dei Guerrieri' or nil
+    end
     S:resync({})
-    if factions then S:setFactions(factions) end
+    if factions then
+      S:setFactions(factions)
+    end
     local m = {}
-    for _, g in ipairs(S:unstartedGroups()) do m[g.id] = g end
+    for _, g in ipairs(S:unstartedGroups()) do
+      m[g.id] = g
+    end
     return m
   end
   local g = st(nil)['fg_bigbosses']
@@ -178,16 +205,24 @@ end
 do
   local function st(factions, ranks)
     local S = State.new({ data = data })
-    S.factionName = function(id) return id == 'mages guild' and 'Gilda dei Maghi' or nil end
-    S.factionRankName = function(id, r) return id == 'mages guild' and r == 2 and 'Gilda dei Maghi: Evocatore' or nil end
+    S.factionName = function(id)
+      return id == 'mages guild' and 'Gilda dei Maghi' or nil
+    end
+    S.factionRankName = function(id, r)
+      return id == 'mages guild' and r == 2 and 'Gilda dei Maghi: Evocatore' or nil
+    end
     S:resync({})
-    if factions then S:setFactions(factions, ranks) end
+    if factions then
+      S:setFactions(factions, ranks)
+    end
     local m = {}
-    for _, g in ipairs(S:unstartedGroups()) do m[g.id] = g end
+    for _, g in ipairs(S:unstartedGroups()) do
+      m[g.id] = g
+    end
     return m.mg_joinus
   end
-  local base = st({ 'Mages Guild' })
-  H.eq(base and base.status, 'available', 'rank unknown: guild quest as before')
+  local unread = st({ 'Mages Guild' })
+  H.eq(unread and unread.status, 'available', 'rank unknown: guild quest as before')
   local g = st({ 'Mages Guild' }, { ['Mages Guild'] = 1 })
   H.eq(g and g.status, 'locked', 'Mages Guild rank 1 (from 0): rank-2 quest locked')
   H.eq(g and g.locked[1] and g.locked[1].name, 'Gilda dei Maghi: Evocatore', 'locked reason names the rank')
@@ -202,14 +237,14 @@ do
   H.eq(S:setFactions({ 'mages guild' }, { ['mages guild'] = 1 }), false, 'ranks: same rank, no change')
   H.eq(S:setFactions({ 'Mages Guild' }, { ['Mages Guild'] = 2 }), true, 'ranks: promotion is a change')
   local fx = require('scripts.wayfinder.data.start_fixes')
-  local n = 0
+  local ranked = 0
   for _, e in pairs(fx) do
     if type(e) == 'table' and e.requireRank then
-      n = n + 1
+      ranked = ranked + 1
       H.ok(e.requireFaction ~= nil, 'a rank always comes with its faction')
     end
   end
-  H.eq(n, 12, 'twelve quests with a minimum rank')
+  H.eq(ranked, 12, 'twelve quests with a minimum rank')
 end
 
 H.done('test_start_fixes')

@@ -86,9 +86,13 @@ H.ok(data:places() and data:locations('caius cosades'), 'locations and places')
 do
   local P = data:places()
   local wildEn, wildIt = 0, 0
-  for key, a in pairs(P.areas or {}) do
+  for _, a in pairs(P.areas or {}) do
     if a.wild and P.regions and P.regions[a.region] then
-      if a.name == P.regions[a.region].name then wildIt = wildIt + 1 else wildEn = wildEn + 1 end
+      if a.name == P.regions[a.region].name then
+        wildIt = wildIt + 1
+      else
+        wildEn = wildEn + 1
+      end
     end
   end
   H.ok(wildIt > 0, 'wilderness areas translated with their region (' .. wildIt .. ')')

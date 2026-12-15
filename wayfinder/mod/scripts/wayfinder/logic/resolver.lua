@@ -665,6 +665,26 @@ local function resolveEntry(self, ctx, group, objs, obj, entry, keepTarget, miss
   appendObjectives(self, ctx, objs, obj, entry, missing, stageList, tr)
 end
 
+-- The same step often comes from several game sources (two dialogue lines, a line and a script) and reached the
+-- journal twice, the copy listed under "other options". Keep the first of entries with the same action, text
+-- and targets; entries with the same text but other targets (three different stalagmites) stay.
+local function uniqueSteps(list)
+  local seen, out = {}, {}
+  for _, e in ipairs(list) do
+    local ids = {}
+    for _, t in ipairs(e.targets or {}) do
+      ids[#ids + 1] = tostring(t.id) .. '@' .. tostring(t.space)
+    end
+    table.sort(ids)
+    local k = (e.action or '') .. '|' .. (e.hint or '') .. '|' .. table.concat(ids, ',')
+    if not seen[k] then
+      seen[k] = true
+      out[#out + 1] = e
+    end
+  end
+  return out
+end
+
 --- Resolve objectives of a group.
 -- ctx = { space=, from={space,x,y,z}, stageOf=function(id)->stage,started,finished, count=function(itemId)->n,
 --         dead=function(recordId)->kills, gold=function()->n, manual=function(objectiveKey)->bool,
@@ -752,23 +772,7 @@ function Resolver:resolve(group, ctx)
     end
   end
   appendLocked(self, group, list, shownHints, lockedSteps, tr)
-  -- The same step often comes from several game sources (two dialogue lines, a line and a script) and reached the
-  -- journal twice, the copy listed under "other options". Keep the first of entries with the same action, text
-  -- and targets; entries with the same text but other targets (three different stalagmites) stay.
-  local seen, out = {}, {}
-  for _, e in ipairs(list) do
-    local ids = {}
-    for _, t in ipairs(e.targets or {}) do
-      ids[#ids + 1] = tostring(t.id) .. '@' .. tostring(t.space)
-    end
-    table.sort(ids)
-    local k = (e.action or '') .. '|' .. (e.hint or '') .. '|' .. table.concat(ids, ',')
-    if not seen[k] then
-      seen[k] = true
-      out[#out + 1] = e
-    end
-  end
-  return out, items
+  return uniqueSteps(list), items
 end
 
 --- Stable signature of a resolved list (used to detect changes that need a new route).

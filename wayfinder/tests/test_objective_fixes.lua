@@ -20,14 +20,20 @@ local function stonesOffered(stages)
   local list = res:resolve(st:group('bm_stones'), {
     space = '@ext',
     from = { space = '@ext', x = 0, y = 0, z = 0 },
-    stageOf = function(id) return st:stageOf(id) end,
-    count = function() return 0 end,
+    stageOf = function(id)
+      return st:stageOf(id)
+    end,
+    count = function()
+      return 0
+    end,
   })
   local out = {}
   for _, o in ipairs(list) do
     for _, t in ipairs(o.targets or {}) do
       local stone = type(t.id) == 'string' and t.id:match('^act_bm_stone_(%a+)_')
-      if stone and o.action == 'activate' then out[stone] = true end
+      if stone and o.action == 'activate' then
+        out[stone] = true
+      end
     end
   end
   return out
@@ -43,8 +49,14 @@ s = stonesOffered({ bm_stones = 66, bm_beasts = 50 })
 H.ok(s.beast, 'stage 66, beasts at 50 (not registered yet): Beast Stone offered')
 
 -- every stone with its ritual closed disappears at the stages that list it
-local rituals = { beast = 'bm_beasts', earth = 'bm_earth', tree = 'bm_trees', sun = 'bm_sun', wind = 'bm_wind',
-  water = 'bm_water' }
+local rituals = {
+  beast = 'bm_beasts',
+  earth = 'bm_earth',
+  tree = 'bm_trees',
+  sun = 'bm_sun',
+  wind = 'bm_wind',
+  water = 'bm_water',
+}
 for _, stage in ipairs({ 60, 62, 64, 66, 68, 70 }) do
   local open = stonesOffered({ bm_stones = stage })
   for stone, ritual in pairs(rituals) do
@@ -60,16 +72,25 @@ local function sunActions(stage, eye)
   local st = State.new({ data = data })
   st:resync({ bm_sun = { stage = stage, started = true, finished = false } })
   local list = Resolver.new(data):resolve(st:group('bm_sun'), {
-    space = '@ext', from = { space = '@ext', x = 0, y = 0, z = 0 },
-    stageOf = function(id) return st:stageOf(id) end,
-    count = function(id) return id == 'ingred_eyeball_unique' and eye or 0 end,
+    space = '@ext',
+    from = { space = '@ext', x = 0, y = 0, z = 0 },
+    stageOf = function(id)
+      return st:stageOf(id)
+    end,
+    count = function(id)
+      return id == 'ingred_eyeball_unique' and eye or 0
+    end,
   })
   local wall, getEye = false, false
   for _, o in ipairs(list) do
     for _, t in ipairs(o.targets or {}) do
-      if t.id == 'bm_ice_wall' then wall = true end
+      if t.id == 'bm_ice_wall' then
+        wall = true
+      end
     end
-    if o.action == 'get' then getEye = true end
+    if o.action == 'get' then
+      getEye = true
+    end
   end
   return wall, getEye
 end
@@ -88,16 +109,25 @@ end
 local function objectivesOf(gid, stages)
   local st = State.new({ data = data })
   local quests = {}
-  for id, n in pairs(stages) do quests[id] = { stage = n, started = true, finished = n >= 100 } end
+  for id, n in pairs(stages) do
+    quests[id] = { stage = n, started = true, finished = n >= 100 }
+  end
   st:resync(quests)
   local list = Resolver.new(data):resolve(st:group(gid), {
-    space = '@ext', from = { space = '@ext', x = 0, y = 0, z = 0 },
-    stageOf = function(id) return st:stageOf(id) end, count = function() return 0 end,
+    space = '@ext',
+    from = { space = '@ext', x = 0, y = 0, z = 0 },
+    stageOf = function(id)
+      return st:stageOf(id)
+    end,
+    count = function()
+      return 0
+    end,
   })
-  local targets, locked = {}, false
+  local targets = {}
   for _, o in ipairs(list) do
-    for _, t in ipairs(o.targets or {}) do targets[t.id] = true end
-    if (o.hint or ''):find('hint_locked_after', 1, true) or o.locked then locked = true end
+    for _, t in ipairs(o.targets or {}) do
+      targets[t.id] = true
+    end
   end
   return targets, list
 end
@@ -116,40 +146,67 @@ end
 if data:groupOf('bm_earth') then
   for _, stage in ipairs({ 30, 40 }) do
     local t, list = objectivesOf('bm_earth', { bm_earth = stage })
-    H.ok(t.act_bm_pipe_01 and t.act_bm_pipe_02 and t.act_bm_pipe_03, 'Earth ' .. stage .. ': the three stalagmites')
+    H.ok(
+      t.act_bm_pipe_01 and t.act_bm_pipe_02 and t.act_bm_pipe_03,
+      'Earth ' .. stage .. ': the three stalagmites'
+    )
     H.eq(t.act_bm_pipe_05, nil, 'Earth ' .. stage .. ': not the invisible music loop')
     if H.locale == 'en' then
-      H.ok((list[1].hint or ''):find(stage == 30 and 'middle, north, south, north' or 'south, north, middle, south',
-        1, true), 'Earth ' .. stage .. ': the strike order is in the hint')
+      H.ok(
+        (list[1].hint or ''):find(
+          stage == 30 and 'middle, north, south, north' or 'south, north, middle, south',
+          1,
+          true
+        ),
+        'Earth ' .. stage .. ': the strike order is in the hint'
+      )
     end
   end
 end
 
 -- Skaal stones, every stage 60-70 x every set of done rituals: each open stone listed exactly once, done ones never
 do
-  local ritualOf = { beast = 'bm_beasts', earth = 'bm_earth', tree = 'bm_trees', sun = 'bm_sun', wind = 'bm_wind',
-    water = 'bm_water' }
+  local ritualOf = {
+    beast = 'bm_beasts',
+    earth = 'bm_earth',
+    tree = 'bm_trees',
+    sun = 'bm_sun',
+    wind = 'bm_wind',
+    water = 'bm_water',
+  }
   local names = { 'beast', 'earth', 'tree', 'sun', 'wind', 'water' }
   local bad = {}
   for _, stage in ipairs({ 60, 62, 64, 66, 68, 70 }) do
     for mask = 0, 63 do
       local stages = { bm_stones = stage }
       for b, n in ipairs(names) do
-        if math.floor(mask / 2 ^ (b - 1)) % 2 == 1 then stages[ritualOf[n]] = 100 end
+        if math.floor(mask / 2 ^ (b - 1)) % 2 == 1 then
+          stages[ritualOf[n]] = 100
+        end
       end
       local st = State.new({ data = data })
       local quests = {}
-      for id, n in pairs(stages) do quests[id] = { stage = n, started = true, finished = n >= 100 } end
+      for id, n in pairs(stages) do
+        quests[id] = { stage = n, started = true, finished = n >= 100 }
+      end
       st:resync(quests)
       local list = Resolver.new(data):resolve(st:group('bm_stones'), {
-        space = '@ext', from = { space = '@ext', x = 0, y = 0, z = 0 },
-        stageOf = function(id) return st:stageOf(id) end, count = function() return 0 end,
+        space = '@ext',
+        from = { space = '@ext', x = 0, y = 0, z = 0 },
+        stageOf = function(id)
+          return st:stageOf(id)
+        end,
+        count = function()
+          return 0
+        end,
       })
       local seen = {}
       for _, o in ipairs(list) do
         for _, t in ipairs(o.targets or {}) do
           local stone = type(t.id) == 'string' and t.id:match('^act_bm_stone_(%a+)_')
-          if stone and o.action == 'activate' then seen[stone] = (seen[stone] or 0) + 1 end
+          if stone and o.action == 'activate' then
+            seen[stone] = (seen[stone] or 0) + 1
+          end
         end
       end
       for _, n in ipairs(names) do
@@ -160,7 +217,11 @@ do
       end
     end
   end
-  H.eq(#bad, 0, 'stones at every stage and every combination: ' .. table.concat(bad, ' ', 1, math.min(#bad, 8)))
+  H.eq(
+    #bad,
+    0,
+    'stones at every stage and every combination: ' .. table.concat(bad, ' ', 1, math.min(#bad, 8))
+  )
 end
 
 -- stages that had no step although the game moves on from them
@@ -169,12 +230,17 @@ local function packHasRow(qid, rule)
   local q = data:quest(qid)
   for _, st in pairs(q and q.stages or {}) do
     for _, o in ipairs(st.objectives or {}) do
-      if o.src and rule.src == o.src then return true end
+      if o.src and rule.src == o.src then
+        return true
+      end
     end
   end
   return false
 end
-for _, c in ipairs({ { 'tg_ss_churchpolice', 60, 'info:12110311893013414604' }, { 'romance_ahnassi', 90, 'info:26858293782045022526' } }) do
+for _, c in ipairs({
+  { 'tg_ss_churchpolice', 60, 'info:12110311893013414604' },
+  { 'romance_ahnassi', 90, 'info:26858293782045022526' },
+}) do
   if data:groupOf(c[1]) and packHasRow(c[1], { src = c[3] }) then
     local _, list = objectivesOf(data:groupOf(c[1]), { [c[1]] = c[2] })
     H.ok(#list > 0, c[1] .. ' ' .. c[2] .. ': a step is shown')
@@ -184,7 +250,9 @@ end
 -- Guard for regenerated data: an "activate" row with no condition next to the same activation gated on another
 -- quest's step (the Skaal stone pattern) must carry a fix. Talk rows are left out on purpose: the same speaker
 -- often has a gated topic and an unrelated one, and hiding the second would be wrong.
-local function key(o) return (o.action or '') .. '|' .. table.concat(o.targets or {}, ',') end
+local function key(o)
+  return (o.action or '') .. '|' .. table.concat(o.targets or {}, ',')
+end
 local uncovered = {}
 for _, info in pairs(data:index().groups) do
   for _, qid in ipairs(info.ids or {}) do
@@ -192,11 +260,18 @@ for _, info in pairs(data:index().groups) do
     if q then
       local gated = {}
       local stages = { q.start }
-      for _, st in pairs(q.stages) do stages[#stages + 1] = st end
+      for _, st in pairs(q.stages) do
+        stages[#stages + 1] = st
+      end
       for _, st in ipairs(stages) do
         for _, o in ipairs(st.objectives or {}) do
           for _, r in ipairs(o.requires or {}) do
-            if o.action == 'activate' and r.type == 'journal' and r.id ~= qid and (r.op == '==' or r.op == '=') then
+            if
+              o.action == 'activate'
+              and r.type == 'journal'
+              and r.id ~= qid
+              and (r.op == '==' or r.op == '=')
+            then
               gated[key(o)] = true
             end
           end

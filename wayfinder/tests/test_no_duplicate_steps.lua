@@ -21,16 +21,26 @@ for _, info in pairs(data:index().groups) do
         if g then
           stages = stages + 1
           local list = Resolver.new(data):resolve(g, {
-            space = '@ext', from = { space = '@ext', x = 0, y = 0, z = 0 },
-            stageOf = function(id) return S:stageOf(id) end, count = function() return 0 end,
+            space = '@ext',
+            from = { space = '@ext', x = 0, y = 0, z = 0 },
+            stageOf = function(id)
+              return S:stageOf(id)
+            end,
+            count = function()
+              return 0
+            end,
           })
           local seen = {}
           for _, e in ipairs(list) do
             local ids = {}
-            for _, t in ipairs(e.targets or {}) do ids[#ids + 1] = tostring(t.id) .. '@' .. tostring(t.space) end
+            for _, t in ipairs(e.targets or {}) do
+              ids[#ids + 1] = tostring(t.id) .. '@' .. tostring(t.space)
+            end
             table.sort(ids)
             local k = (e.action or '') .. '|' .. (e.hint or '') .. '|' .. table.concat(ids, ',')
-            if seen[k] then dups[#dups + 1] = qid .. ' ' .. n .. ': ' .. (e.hint or '') end
+            if seen[k] then
+              dups[#dups + 1] = qid .. ' ' .. n .. ': ' .. (e.hint or '')
+            end
             seen[k] = true
           end
         end

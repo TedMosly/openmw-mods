@@ -431,7 +431,11 @@ function State:unstartedGroups()
       end
       -- a member below the rank the starting dialogue asks for (only once that rank was read)
       local need = s.requireRank
-      local have = fac and need and self.factions and self.factions[fac] and self.factionRanks
+      local have = fac
+        and need
+        and self.factions
+        and self.factions[fac]
+        and self.factionRanks
         and self.factionRanks[fac]
       if have and have < need then
         local n = (self.factionRankName and self.factionRankName(fac, need))

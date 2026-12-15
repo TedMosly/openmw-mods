@@ -12,10 +12,12 @@
 -- The Ritual of the Sun (bm_sun): icewallScript breaks the wall only at BM_Sun 30 and only while the player carries
 -- ingred_eyeball_unique (the Flaming Eye, dropped by Grahl the Lightkeeper, BM_ice_troll_sun, in the Halls of
 -- Penumbra); before that the wall just says it is impenetrable. The row was offered from stage 10 with no condition.
-local iceWall = { requires = {
-  { type = 'journal', id = 'bm_sun', op = '==', value = 30 },
-  { type = 'item', id = 'ingred_eyeball_unique', count = 1 },
-} }
+local iceWall = {
+  requires = {
+    { type = 'journal', id = 'bm_sun', op = '==', value = 30 },
+    { type = 'item', id = 'ingred_eyeball_unique', count = 1 },
+  },
+}
 -- Script conditions on another quest, read from the scripts that write the journal step:
 -- Pilgrimages of the Four Corners (shrinealdsotha, vampiremolag): Ald Sotha counts only after Dagon Fel (Malacath),
 -- Bal Ur only after both; UESP lists the same order (Malacath -> Mehrunes Dagon -> Molag Bal of the House of Troubles).
@@ -32,18 +34,30 @@ end
 -- then south, north, middle, south. Stage 30 (author override) and stage 40 pointed at Act_BM_pipe_05, the
 -- invisible music loop, with no order; stage 40 also showed the record id.
 local stalagmites = { 'act_bm_pipe_01', 'act_bm_pipe_02', 'act_bm_pipe_03' }
-local earthFirst = { action = 'activate', any = true, targets = stalagmites, hintIf = {
-  ['Strike the hollow stalagmites to repeat the notes.'] =
-    'Strike the hollow stalagmites in this order: middle, north, south, north.',
-} }
-local earthSecond = { action = 'activate', any = true, targets = stalagmites, hintIf = {
-  ['Go to act_bm_pipe_05.'] = 'Strike the hollow stalagmites in the new order: south, north, middle, south.',
-}, requires = { { type = 'journal', id = 'bm_earth', op = '==', value = 40 } } }
+local earthFirst = {
+  action = 'activate',
+  any = true,
+  targets = stalagmites,
+  hintIf = {
+    ['Strike the hollow stalagmites to repeat the notes.'] = 'Strike the hollow stalagmites in this order: middle, north, south, north.',
+  },
+}
+local earthSecond = {
+  action = 'activate',
+  any = true,
+  targets = stalagmites,
+  hintIf = {
+    ['Go to act_bm_pipe_05.'] = 'Strike the hollow stalagmites in the new order: south, north, middle, south.',
+  },
+  requires = { { type = 'journal', id = 'bm_earth', op = '==', value = 40 } },
+}
 -- `closing`: the ritual step at which the stone's own gated row ("ritual at 40/50 -> activate the stone") takes over;
 -- the generic row steps aside there so the stone is not listed twice.
 local function ritualOpen(id, closing)
   local r = { { type = 'journal', id = id, op = '<', value = 100 } }
-  if closing then r[2] = { type = 'journal', id = id, op = '~=', value = closing } end
+  if closing then
+    r[2] = { type = 'journal', id = id, op = '~=', value = closing }
+  end
   return { requires = r }
 end
 -- Stage additions: `stages = { [quest] = { at = { stages }, rows = { rule ids }, gated = { rule ids } } }` adds a pack
@@ -52,11 +66,15 @@ end
 -- Beasts 66, Sun 68, Wind 70), so the stage only says which stone was done last; the generated stages list only some
 -- stones (stage 62 has no Water). Every stage 60-70 gets all six, each shown while its ritual is open (see above).
 local fixes = {
-  ['aefc20458a37439e'] = ritualOpen('bm_beasts', 50), ['6fb366b2c6fd34d7'] = ritualOpen('bm_beasts', 50),
-  ['265ef52066bfb10f'] = ritualOpen('bm_earth', 50), ['d0ede4d5d21ba7a8'] = ritualOpen('bm_earth', 50),
+  ['aefc20458a37439e'] = ritualOpen('bm_beasts', 50),
+  ['6fb366b2c6fd34d7'] = ritualOpen('bm_beasts', 50),
+  ['265ef52066bfb10f'] = ritualOpen('bm_earth', 50),
+  ['d0ede4d5d21ba7a8'] = ritualOpen('bm_earth', 50),
   ['bff01028cedc12fa'] = ritualOpen('bm_trees', 40),
-  ['845133be77aa7b09'] = ritualOpen('bm_sun', 40), ['bec87a0533b8cb93'] = ritualOpen('bm_sun', 40),
-  ['75dcf5bd3e3ca008'] = ritualOpen('bm_wind', 50), ['fd25031c54891542'] = ritualOpen('bm_wind', 50),
+  ['845133be77aa7b09'] = ritualOpen('bm_sun', 40),
+  ['bec87a0533b8cb93'] = ritualOpen('bm_sun', 40),
+  ['75dcf5bd3e3ca008'] = ritualOpen('bm_wind', 50),
+  ['fd25031c54891542'] = ritualOpen('bm_wind', 50),
   ['23cd44e250370560'] = ritualOpen('bm_water'),
   ['dfa21b80d1e9d41d'] = iceWall,
   ['8490346c54bdd0da'] = earthFirst,
@@ -70,10 +88,22 @@ local fixes = {
 fixes.stages = {
   bm_stones = {
     at = { 60, 62, 64, 66, 68, 70 },
-    rows = { '23cd44e250370560', '265ef52066bfb10f', 'bff01028cedc12fa', 'aefc20458a37439e', '845133be77aa7b09',
-      '75dcf5bd3e3ca008' },
+    rows = {
+      '23cd44e250370560',
+      '265ef52066bfb10f',
+      'bff01028cedc12fa',
+      'aefc20458a37439e',
+      '845133be77aa7b09',
+      '75dcf5bd3e3ca008',
+    },
     -- the gated closing rows (Earth 50, Trees 40, Beasts 50, Sun 40, Wind 50), added where the stage lacks them
-    gated = { '6f7667ec49abb5ee', '8e1d6c63c33532d4', 'a707bb28c49b809a', '09e0647c1fc1c8ca', 'eca0fda471506994' },
+    gated = {
+      '6f7667ec49abb5ee',
+      '8e1d6c63c33532d4',
+      'a707bb28c49b809a',
+      '09e0647c1fc1c8ca',
+      'eca0fda471506994',
+    },
   },
   -- Stages with no step although the game moves on from them: the dialogue that writes the next stage requires a stage
   -- range that includes this one, and its row already exists in the quest.

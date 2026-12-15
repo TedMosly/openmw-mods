@@ -72,10 +72,8 @@ return {
     ['Go to active_bm_smugglers.'] = G .. ' (covo dei contrabbandieri).',
     ['Go to active_frostattack_unique.'] = G .. '.',
     ['Go to act_bm_pipe_05.'] = G .. ' (stalagmite cava).',
-    ['Strike the hollow stalagmites in this order: middle, north, south, north.'] =
-      'Colpisci le stalagmiti cave in questo ordine: centro, nord, sud, nord.',
-    ['Strike the hollow stalagmites in the new order: south, north, middle, south.'] =
-      'Colpisci le stalagmiti cave nel nuovo ordine: sud, nord, centro, sud.',
+    ['Strike the hollow stalagmites in this order: middle, north, south, north.'] = 'Colpisci le stalagmiti cave in questo ordine: centro, nord, sud, nord.',
+    ['Strike the hollow stalagmites in the new order: south, north, middle, south.'] = 'Colpisci le stalagmiti cave nel nuovo ordine: sud, nord, centro, sud.',
     ['Go to active_bm_stalreset.'] = G .. ' (stalagmiti).',
     ['Go to active_bm_penumbra.'] = G .. '.',
     ['Go to active_bm_penumbra2.'] = G .. '.',

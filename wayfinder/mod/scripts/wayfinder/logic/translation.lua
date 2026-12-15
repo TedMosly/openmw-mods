@@ -26,6 +26,15 @@ M.plainReplace = plainReplace
 
 --- opts = { tr = data/it/tr.lua table, enNames = english names table, liveName = function(id) -> string|nil,
 ---          liveTopic = function(infoId, expectedTopic) -> string|nil }
+-- a wilderness area carries its region's name: rename it with the region table
+local function renameAreas(areas, regions)
+  for _, a in pairs(areas or {}) do
+    if type(a) == 'table' and type(a.name) == 'string' then
+      a.name = regions[a.name] or a.name
+    end
+  end
+end
+
 function M.new(opts)
   local self = {
     tr = opts.tr or {},
@@ -242,11 +251,7 @@ function M.new(opts)
       end
       -- areas too: a wilderness area carries its region's name, which otherwise stayed in English under a
       -- translated region header ("Solstheim, Hirstaang Forest (wilderness)" below "Solstheim, Foresta di Hirstaang")
-      for _, a in pairs(mod.areas or {}) do
-        if type(a) == 'table' and type(a.name) == 'string' then
-          a.name = regions[a.name] or a.name
-        end
-      end
+      renameAreas(mod.areas, regions)
     end
   end
 

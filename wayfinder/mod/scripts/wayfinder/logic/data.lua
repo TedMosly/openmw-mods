@@ -202,7 +202,9 @@ function Data:name(id)
       c = (ok and type(lv) == 'string' and lv ~= '') and lv or false
       self._liveNames[id] = c
     end
-    if c then return c end
+    if c then
+      return c
+    end
   end
   return n
 end
