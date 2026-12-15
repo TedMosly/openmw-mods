@@ -125,6 +125,44 @@ if data:groupOf('bm_earth') then
   end
 end
 
+-- Skaal stones, every stage 60-70 x every set of done rituals: each open stone listed exactly once, done ones never
+do
+  local ritualOf = { beast = 'bm_beasts', earth = 'bm_earth', tree = 'bm_trees', sun = 'bm_sun', wind = 'bm_wind',
+    water = 'bm_water' }
+  local names = { 'beast', 'earth', 'tree', 'sun', 'wind', 'water' }
+  local bad = {}
+  for _, stage in ipairs({ 60, 62, 64, 66, 68, 70 }) do
+    for mask = 0, 63 do
+      local stages = { bm_stones = stage }
+      for b, n in ipairs(names) do
+        if math.floor(mask / 2 ^ (b - 1)) % 2 == 1 then stages[ritualOf[n]] = 100 end
+      end
+      local st = State.new({ data = data })
+      local quests = {}
+      for id, n in pairs(stages) do quests[id] = { stage = n, started = true, finished = n >= 100 } end
+      st:resync(quests)
+      local list = Resolver.new(data):resolve(st:group('bm_stones'), {
+        space = '@ext', from = { space = '@ext', x = 0, y = 0, z = 0 },
+        stageOf = function(id) return st:stageOf(id) end, count = function() return 0 end,
+      })
+      local seen = {}
+      for _, o in ipairs(list) do
+        for _, t in ipairs(o.targets or {}) do
+          local stone = type(t.id) == 'string' and t.id:match('^act_bm_stone_(%a+)_')
+          if stone and o.action == 'activate' then seen[stone] = (seen[stone] or 0) + 1 end
+        end
+      end
+      for _, n in ipairs(names) do
+        local want = stages[ritualOf[n]] == 100 and 0 or 1
+        if (seen[n] or 0) ~= want then
+          bad[#bad + 1] = string.format('%d/%02d %s=%d', stage, mask, n, seen[n] or 0)
+        end
+      end
+    end
+  end
+  H.eq(#bad, 0, 'stones at every stage and every combination: ' .. table.concat(bad, ' ', 1, math.min(#bad, 8)))
+end
+
 -- Guard for regenerated data: an "activate" row with no condition next to the same activation gated on another
 -- quest's step (the Skaal stone pattern) must carry a fix. Talk rows are left out on purpose: the same speaker
 -- often has a gated topic and an unrelated one, and hiding the second would be wrong.

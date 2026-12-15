@@ -39,13 +39,24 @@ local earthFirst = { action = 'activate', any = true, targets = stalagmites, hin
 local earthSecond = { action = 'activate', any = true, targets = stalagmites, hintIf = {
   ['Go to act_bm_pipe_05.'] = 'Strike the hollow stalagmites in the new order: south, north, middle, south.',
 }, requires = { { type = 'journal', id = 'bm_earth', op = '==', value = 40 } } }
-local function ritualOpen(id) return { requires = { { type = 'journal', id = id, op = '<', value = 100 } } } end
-return {
-  ['aefc20458a37439e'] = ritualOpen('bm_beasts'), ['6fb366b2c6fd34d7'] = ritualOpen('bm_beasts'),
-  ['265ef52066bfb10f'] = ritualOpen('bm_earth'), ['d0ede4d5d21ba7a8'] = ritualOpen('bm_earth'),
-  ['bff01028cedc12fa'] = ritualOpen('bm_trees'),
-  ['845133be77aa7b09'] = ritualOpen('bm_sun'), ['bec87a0533b8cb93'] = ritualOpen('bm_sun'),
-  ['75dcf5bd3e3ca008'] = ritualOpen('bm_wind'), ['fd25031c54891542'] = ritualOpen('bm_wind'),
+-- `closing`: the ritual step at which the stone's own gated row ("ritual at 40/50 -> activate the stone") takes over;
+-- the generic row steps aside there so the stone is not listed twice.
+local function ritualOpen(id, closing)
+  local r = { { type = 'journal', id = id, op = '<', value = 100 } }
+  if closing then r[2] = { type = 'journal', id = id, op = '~=', value = closing } end
+  return { requires = r }
+end
+-- Stage additions: `stages = { [quest] = { at = { stages }, rows = { rule ids }, gated = { rule ids } } }` adds a pack
+-- row to a stage: `rows` when no unconditioned row there has the same first target, `gated` when that exact row is
+-- missing. Each stone script sets BM_Stones to a fixed stage (Water 60, Earth 62, Trees 64,
+-- Beasts 66, Sun 68, Wind 70), so the stage only says which stone was done last; the generated stages list only some
+-- stones (stage 62 has no Water). Every stage 60-70 gets all six, each shown while its ritual is open (see above).
+local fixes = {
+  ['aefc20458a37439e'] = ritualOpen('bm_beasts', 50), ['6fb366b2c6fd34d7'] = ritualOpen('bm_beasts', 50),
+  ['265ef52066bfb10f'] = ritualOpen('bm_earth', 50), ['d0ede4d5d21ba7a8'] = ritualOpen('bm_earth', 50),
+  ['bff01028cedc12fa'] = ritualOpen('bm_trees', 40),
+  ['845133be77aa7b09'] = ritualOpen('bm_sun', 40), ['bec87a0533b8cb93'] = ritualOpen('bm_sun', 40),
+  ['75dcf5bd3e3ca008'] = ritualOpen('bm_wind', 50), ['fd25031c54891542'] = ritualOpen('bm_wind', 50),
   ['23cd44e250370560'] = ritualOpen('bm_water'),
   ['dfa21b80d1e9d41d'] = iceWall,
   ['8490346c54bdd0da'] = earthFirst,
@@ -56,3 +67,13 @@ return {
   ['6f42ce7ddd53b238'] = journalAtLeast('tr08_hlaalu', 70),
   ['a3e96773764e9896'] = journalAtLeast('tr08_hlaalu', 70),
 }
+fixes.stages = {
+  bm_stones = {
+    at = { 60, 62, 64, 66, 68, 70 },
+    rows = { '23cd44e250370560', '265ef52066bfb10f', 'bff01028cedc12fa', 'aefc20458a37439e', '845133be77aa7b09',
+      '75dcf5bd3e3ca008' },
+    -- the gated closing rows (Earth 50, Trees 40, Beasts 50, Sun 40, Wind 50), added where the stage lacks them
+    gated = { '6f7667ec49abb5ee', '8e1d6c63c33532d4', 'a707bb28c49b809a', '09e0647c1fc1c8ca', 'eca0fda471506994' },
+  },
+}
+return fixes

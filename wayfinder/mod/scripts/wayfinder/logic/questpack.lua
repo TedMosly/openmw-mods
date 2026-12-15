@@ -36,6 +36,46 @@ return function(name, rows, quests)
       stage.objectives[i] = obj
     end
   end
+  -- stage additions (data/objective_fixes.lua `stages`): rows of this pack added to stages that miss their target
+  local add = fixes.stages
+  if type(add) == 'table' then
+    local rowOf = {}
+    for i, row in ipairs(rows) do rowOf[row[1]] = rowOf[row[1]] or i end
+    for qid, spec in pairs(add) do
+      local q = quests[qid]
+      if q then
+        for _, n in ipairs(spec.at or {}) do
+          local stage = q.stages[n]
+          if stage then
+            local have = {}
+            -- only unconditioned rows count: a row gated on another step (e.g. "ritual at 40") is a different step
+            for _, index in ipairs(stage.objectives) do
+              local r = rules[rows[index][1]]()
+              local t = r.targets
+              if t and t[1] and #(r.requires or {}) == 0 then have[t[1]] = true end
+            end
+            local hashes = {}
+            for _, index in ipairs(stage.objectives) do hashes[rows[index][1]] = true end
+            for _, h in ipairs(spec.gated or {}) do
+              local i = rowOf[h]
+              if i and not hashes[h] then
+                stage.objectives[#stage.objectives + 1] = i
+                hashes[h] = true
+              end
+            end
+            for _, h in ipairs(spec.rows or {}) do
+              local i = rowOf[h]
+              local t = i and rules[h]().targets
+              if i and t and t[1] and not have[t[1]] then
+                stage.objectives[#stage.objectives + 1] = i
+                have[t[1]] = true
+              end
+            end
+          end
+        end
+      end
+    end
+  end
   for _, q in pairs(quests) do
     expand(q.start)
     for _, stage in pairs(q.stages) do
