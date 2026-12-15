@@ -264,6 +264,21 @@ local fixes = {
   co_12a = carnius,
   co_13a = carnius,
 }
+-- Prerequisites the generator missed: every line that can start the quest (directly, through the choice
+-- that leads to it, or through every line that teaches its topic) needs these journal stages, with and without
+-- Patch for Purists. Only those not already implied by the quest's other gates.
+local prerequisites = {
+  bm_airship_c = { { id = 'bm_airship_a', op = '>=', value = 10 } },
+  bm_cursedcaptain_a = { { id = 'bm_cursedcaptain', op = '>=', value = 30 } },
+  bm_meadhall_a = { { id = 'bm_meadhall', op = '>=', value = 100 } },
+  bm_meadhall_b = { { id = 'bm_meadhall', op = '>=', value = 70 } },
+  bm_meadhall_c = { { id = 'bm_meadhall', op = '>=', value = 70 } },
+  eb_clients = { { id = 'eb_express', op = '>=', value = 50 }, { id = 'eb_pest', op = '>=', value = 40 } },
+  ht_minecure = { { id = 'ht_baladasally', op = '>=', value = 100 } },
+  ms_gold_kanet_flower = { { id = 'eb_false', op = '>=', value = 60 } },
+  mt_db_assernerairan = { { id = 'mt_db_carecalmo', op = '>=', value = 100 } },
+  tt_hairshirt = { { id = 'tt_supplymonk', op = '>=', value = 100 } },
+}
 -- minimum faction rank (from 0) of the dialogue that starts the quest. Kept only where every INFO that writes
 -- the journal needs that rank (in its own filter, through the choice that leads to it, or through every line
 -- that teaches its topic) or an already started quest, no script writes it, and the same holds with Patch for
@@ -324,6 +339,10 @@ for faction, ids in pairs(requireFaction) do
     fixes[q] = fixes[q] or {}
     fixes[q].requireFaction = faction
   end
+end
+for q, gates in pairs(prerequisites) do
+  fixes[q] = fixes[q] or {}
+  fixes[q].gates = gates
 end
 for faction, ranks in pairs(minRank) do
   for q, rank in pairs(ranks) do

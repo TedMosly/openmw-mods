@@ -274,4 +274,42 @@ do
   H.eq(g and g.status, 'locked', 'Dagoth Tanis: not before the Duel of Honor')
 end
 
+-- prerequisites taught by the starting dialogue: locked before them, offered once every gate holds
+do
+  local allStarts = data:starts()
+  local function offerOf(qid, done)
+    local S = State.new({ data = data })
+    local quests = {}
+    if done then
+      for _, g in ipairs(allStarts[qid].gates or {}) do
+        quests[g.id] = { stage = g.value, started = true, finished = g.value >= 100 }
+      end
+    end
+    S:resync(quests)
+    for _, g in ipairs(S:unstartedGroups()) do
+      if g.id == qid then
+        return g.status
+      end
+    end
+  end
+  local prereq = {
+    bm_airship_c = 'bm_airship_a',
+    eb_clients = 'eb_pest',
+    ht_minecure = 'ht_baladasally',
+    tt_hairshirt = 'tt_supplymonk',
+    mt_db_assernerairan = 'mt_db_carecalmo',
+  }
+  for qid, need in pairs(prereq) do
+    if allStarts[qid] then
+      local has = false
+      for _, g in ipairs(allStarts[qid].gates or {}) do
+        has = has or g.id == need
+      end
+      H.ok(has, qid .. ': gated on ' .. need)
+      H.eq(offerOf(qid, false), 'locked', qid .. ': locked before its prerequisites')
+      H.eq(offerOf(qid, true), 'available', qid .. ': offered once they are done')
+    end
+  end
+end
+
 H.done('test_start_fixes')
