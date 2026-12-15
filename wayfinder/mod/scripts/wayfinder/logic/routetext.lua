@@ -102,7 +102,8 @@ function M.describe(route, ctx)
         txt = txt .. ' (' .. tr('rt_needs', { item = (names and names[s.requires]) or s.requires }) .. ')'
       end
     else
-      local nm = s.id ~= nil and ((names and names[s.id]) or tostring(s.id)) or nil
+      -- no name (an invisible marker such as a script trigger): the generic line, never the record id
+      local nm = s.id ~= nil and names and names[s.id] or nil
       if s.target then
         txt = nm and tr('rt_target', { name = nm }) or tr('rt_target_default')
       else
