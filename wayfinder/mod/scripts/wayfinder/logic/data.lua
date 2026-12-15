@@ -180,7 +180,20 @@ function Data:name(id)
     end
   end
   local N = self:load('names')
-  return N and N[id] or nil
+  local n = N and N[id] or nil
+  -- a record the generated names don't cover (e.g. an item only a fix refers to): ask the installed game
+  -- (remembered, misses included: names are asked for every frame)
+  if n == nil and not self.preferLive and self.live and id ~= nil then
+    self._liveNames = self._liveNames or {}
+    local c = self._liveNames[id]
+    if c == nil then
+      local ok, lv = pcall(self.live, id)
+      c = (ok and type(lv) == 'string' and lv ~= '') and lv or false
+      self._liveNames[id] = c
+    end
+    if c then return c end
+  end
+  return n
 end
 
 return Data

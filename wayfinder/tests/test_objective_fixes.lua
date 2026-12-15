@@ -55,6 +55,35 @@ for _, stage in ipairs({ 60, 62, 64, 66, 68, 70 }) do
   end
 end
 
+-- Ritual of the Sun: the ice wall breaks only at BM_Sun 30 with the Flaming Eye (icewallScript)
+local function sunActions(stage, eye)
+  local st = State.new({ data = data })
+  st:resync({ bm_sun = { stage = stage, started = true, finished = false } })
+  local list = Resolver.new(data):resolve(st:group('bm_sun'), {
+    space = '@ext', from = { space = '@ext', x = 0, y = 0, z = 0 },
+    stageOf = function(id) return st:stageOf(id) end,
+    count = function(id) return id == 'ingred_eyeball_unique' and eye or 0 end,
+  })
+  local wall, getEye = false, false
+  for _, o in ipairs(list) do
+    for _, t in ipairs(o.targets or {}) do
+      if t.id == 'bm_ice_wall' then wall = true end
+    end
+    if o.action == 'get' then getEye = true end
+  end
+  return wall, getEye
+end
+if data:groupOf('bm_sun') then
+  local wall, getEye = sunActions(10, 0)
+  H.eq(wall, false, 'Sun 10: ice wall not offered yet')
+  wall = sunActions(20, 0)
+  H.eq(wall, false, 'Sun 20: ice wall not offered yet')
+  wall, getEye = sunActions(30, 0)
+  H.ok(wall and getEye, 'Sun 30 without the eye: get the eye, then the wall')
+  wall, getEye = sunActions(30, 1)
+  H.ok(wall and not getEye, 'Sun 30 with the eye: the wall only')
+end
+
 -- Guard for regenerated data: an "activate" row with no condition next to the same activation gated on another
 -- quest's step (the Skaal stone pattern) must carry a fix. Talk rows are left out on purpose: the same speaker
 -- often has a gated topic and an unrelated one, and hiding the second would be wrong.
