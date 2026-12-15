@@ -55,4 +55,37 @@ for _, stage in ipairs({ 60, 62, 64, 66, 68, 70 }) do
   end
 end
 
+-- Guard for regenerated data: an "activate" row with no condition next to the same activation gated on another
+-- quest's step (the Skaal stone pattern) must carry a fix. Talk rows are left out on purpose: the same speaker
+-- often has a gated topic and an unrelated one, and hiding the second would be wrong.
+local function key(o) return (o.action or '') .. '|' .. table.concat(o.targets or {}, ',') end
+local uncovered = {}
+for _, info in pairs(data:index().groups) do
+  for _, qid in ipairs(info.ids or {}) do
+    local q = data:quest(qid)
+    if q then
+      local gated = {}
+      local stages = { q.start }
+      for _, st in pairs(q.stages) do stages[#stages + 1] = st end
+      for _, st in ipairs(stages) do
+        for _, o in ipairs(st.objectives or {}) do
+          for _, r in ipairs(o.requires or {}) do
+            if o.action == 'activate' and r.type == 'journal' and r.id ~= qid and (r.op == '==' or r.op == '=') then
+              gated[key(o)] = true
+            end
+          end
+        end
+      end
+      for _, st in ipairs(stages) do
+        for _, o in ipairs(st.objectives or {}) do
+          if gated[key(o)] and #(o.requires or {}) == 0 then
+            uncovered[#uncovered + 1] = qid .. ' ' .. key(o)
+          end
+        end
+      end
+    end
+  end
+end
+H.eq(#uncovered, 0, 'no unconditioned activation beside a gated one: ' .. table.concat(uncovered, '; '))
+
 H.done('test_objective_fixes')
