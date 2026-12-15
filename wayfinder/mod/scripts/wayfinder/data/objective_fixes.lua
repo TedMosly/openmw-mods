@@ -13,6 +13,17 @@ local iceWall = { requires = {
   { type = 'journal', id = 'bm_sun', op = '==', value = 30 },
   { type = 'item', id = 'ingred_eyeball_unique', count = 1 },
 } }
+-- Script conditions on another quest, read from the scripts that write the journal step:
+-- Pilgrimages of the Four Corners (shrinealdsotha, vampiremolag): Ald Sotha counts only after Dagon Fel (Malacath),
+-- Bal Ur only after both; UESP lists the same order (Malacath -> Mehrunes Dagon -> Molag Bal of the House of Troubles).
+-- House Hlaalu writs (writalen, writberano, writhloggar): the kill is logged only once TR08_Hlaalu is at 70 or later.
+local function journalAtLeast(...)
+  local r = {}
+  for i = 1, select('#', ...), 2 do
+    r[#r + 1] = { type = 'journal', id = select(i, ...), op = '>=', value = select(i + 1, ...) }
+  end
+  return { requires = r }
+end
 local function ritualOpen(id) return { requires = { { type = 'journal', id = id, op = '<', value = 100 } } } end
 return {
   ['aefc20458a37439e'] = ritualOpen('bm_beasts'), ['6fb366b2c6fd34d7'] = ritualOpen('bm_beasts'),
@@ -22,4 +33,9 @@ return {
   ['75dcf5bd3e3ca008'] = ritualOpen('bm_wind'), ['fd25031c54891542'] = ritualOpen('bm_wind'),
   ['23cd44e250370560'] = ritualOpen('bm_water'),
   ['dfa21b80d1e9d41d'] = iceWall,
+  ['928d490f5d60432a'] = journalAtLeast('tt_dagonfel', 100),
+  ['ae13ea9528b1abf4'] = journalAtLeast('tt_dagonfel', 100, 'tt_aldsotha', 100),
+  ['594c93124ea5b86f'] = journalAtLeast('tr08_hlaalu', 70),
+  ['6f42ce7ddd53b238'] = journalAtLeast('tr08_hlaalu', 70),
+  ['a3e96773764e9896'] = journalAtLeast('tr08_hlaalu', 70),
 }

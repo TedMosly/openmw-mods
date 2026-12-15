@@ -84,6 +84,34 @@ if data:groupOf('bm_sun') then
   H.ok(wall and not getEye, 'Sun 30 with the eye: the wall only')
 end
 
+-- script conditions on another quest: shrines of the Four Corners, Hlaalu writs
+local function objectivesOf(gid, stages)
+  local st = State.new({ data = data })
+  local quests = {}
+  for id, n in pairs(stages) do quests[id] = { stage = n, started = true, finished = n >= 100 } end
+  st:resync(quests)
+  local list = Resolver.new(data):resolve(st:group(gid), {
+    space = '@ext', from = { space = '@ext', x = 0, y = 0, z = 0 },
+    stageOf = function(id) return st:stageOf(id) end, count = function() return 0 end,
+  })
+  local targets, locked = {}, false
+  for _, o in ipairs(list) do
+    for _, t in ipairs(o.targets or {}) do targets[t.id] = true end
+    if (o.hint or ''):find('hint_locked_after', 1, true) or o.locked then locked = true end
+  end
+  return targets, list
+end
+if data:groupOf('tt_aldsotha') then
+  local t = objectivesOf('tt_aldsotha', { tt_aldsotha = 10 })
+  H.eq(t.active_dae_mehrunes_as, nil, 'Ald Sotha before Dagon Fel: statue not offered as a step')
+  t = objectivesOf('tt_aldsotha', { tt_aldsotha = 10, tt_dagonfel = 100 })
+  H.ok(t.active_dae_mehrunes_as, 'Ald Sotha after Dagon Fel: statue offered')
+  t = objectivesOf('tt_balur', { tt_balur = 10, tt_dagonfel = 100 })
+  H.eq(t.active_dae_molagbal2, nil, 'Bal Ur before Ald Sotha: statue not offered as a step')
+  t = objectivesOf('tt_balur', { tt_balur = 10, tt_dagonfel = 100, tt_aldsotha = 100 })
+  H.ok(t.active_dae_molagbal2, 'Bal Ur after both: statue offered')
+end
+
 -- Guard for regenerated data: an "activate" row with no condition next to the same activation gated on another
 -- quest's step (the Skaal stone pattern) must carry a fix. Talk rows are left out on purpose: the same speaker
 -- often has a gated topic and an unrelated one, and hiding the second would be wrong.
