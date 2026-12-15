@@ -609,6 +609,7 @@ end
 local checks = RouteChecks.new(doorPresent, walkable)
 local deadChanged = false
 local relevantDead = {} -- recordIds required dead by the current objectives
+local corpseOk = {} -- recordIds a "go to" step leads to: their body is the place to reach
 
 local function scanLive(wanted, now, space)
   local idx, parts = {}, {}
@@ -633,7 +634,7 @@ local function scanLive(wanted, now, space)
           end
         end
       end
-      if wanted[rid] and not corpse and o.enabled ~= false then
+      if wanted[rid] and (not corpse or corpseOk[rid]) and o.enabled ~= false then
         local p = o.position
         local a = idx[rid]
         if not a then
@@ -659,6 +660,7 @@ local function scanLive(wanted, now, space)
 end
 
 local function collectIds(w, list)
+  Resolver.corpseTargets(list, corpseOk)
   for _, o in ipairs(list) do
     if o.deadId then
       relevantDead[o.deadId] = true
@@ -763,6 +765,7 @@ local function scanGroups(group, tracked, now, space, force)
   local ctx, wanted = makeCtx(space), {}
   ctx.live = nil
   relevantDead = {}
+  corpseOk = {}
   if group then
     collectIds(wanted, resolver:resolve(group, ctx))
   end
