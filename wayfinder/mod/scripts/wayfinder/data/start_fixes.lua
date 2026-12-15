@@ -2,6 +2,7 @@
 -- The generator keeps only journal conditions; these quests are gated on a global variable in their starting INFO.
 --   gates      : added to the entry's gates (all must hold)
 --   excludedBy : the quest can no longer be started once one holds ({id, op, value}, or a quest id = "started")
+--   hintIf     : { [generated English hint] = better hint }, applied only while the entry still has that text
 --   requireGlobals : mwscript globals the starting INFO requires ({global, op, value}); read in game through the
 --                    GLOBAL script globals.lua. Not met -> the quest is not listed; value unknown -> no effect.
 --
@@ -26,8 +27,19 @@ local function with(t, name, op, value)
   out.requireGlobals = { { global = name, op = op, value = value } }
   return out
 end
+-- Bloodmoon werewolf quests: werechange2Script runs only while PCWerewolf == 1 and starts them in dreams while the
+-- werewolf sleeps (Ceremony, then the Skaal hunt, then the frost giant). The generated hint named the script.
+local werewolfHint = { ['Continue the quest (unknown trigger: script werechange2script).'] =
+  'As a werewolf, sleep: Hircine calls you in a dream.' }
+local function werewolf()
+  return { requireGlobals = { { global = 'pcwerewolf', op = '==', value = 1 } }, hintIf = werewolfHint }
+end
 -- Globals read from the conditions shared by every INFO that starts the quest (Morrowind/Tribunal/Bloodmoon.esm).
 return {
+  bm_ceremony2 = werewolf(), bm_bearhunt2 = werewolf(), bm_frostgiant2 = werewolf(),
+  -- The Mournhold attack: fab_attack_1 starts it once Almalexia has the Mazed Band (TR_MazedBand 100) and a day
+  -- has passed; the generated hint says so but had no gate.
+  tr_mhattack = { gates = { { id = 'tr_mazedband', op = '>=', value = 100 } } },
   -- The separate rescue start is unavailable once Thrud's quest has begun.
   ms_barbarianbook_b = { excludedBy = { 'ms_barbarianbook', 'ms_barbarianbookc' } },
   -- vampire clan quests: only for a vampire of that clan (VampClan 1 = Aundae, 2 = Berne)

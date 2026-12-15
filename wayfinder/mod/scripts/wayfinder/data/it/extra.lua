@@ -46,6 +46,9 @@ return {
   },
   -- replacement "how to start" text for unstarted quests whose generated start is misleading
   startHints = {
+    bm_ceremony2 = 'Da lupo mannaro, dormi: Hircine ti chiamerà in sogno.',
+    bm_bearhunt2 = 'Da lupo mannaro, dormi: Hircine ti chiamerà in sogno.',
+    bm_frostgiant2 = 'Da lupo mannaro, dormi: Hircine ti chiamerà in sogno.',
     ms_summoner = 'Chiedi a Drathas Reyas (Grande Bazar) delle ultime voci. Poi esci dalla zona e torna verso il negozio di magia del Bazar: Ovis Velas comparirà e ti attaccherà. Uccidilo e prendi la chiave dal suo corpo.',
     ms_barbarianbook_b = 'Dilborn è tenuto in ostaggio dalla banda di Drathas Nerus nelle fogne residenziali della Vecchia Mournhold: elimina la banda e parla con lui. Di solito ci arrivi con «Il barbaro e il libro», chiedendo a Thrud del suo amico scomparso.',
   },

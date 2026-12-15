@@ -93,7 +93,7 @@ H.ok(sg.ms_jobashaabolitionist ~= nil, '31 slaves freed: abolitionist quest list
 local names = stg:globalNames()
 H.eq(
   table.concat(names, ','),
-  'colonystate,freedslavescounter,skaalattack,vampclan',
+  'colonystate,freedslavescounter,pcwerewolf,skaalattack,vampclan',
   'globals the player script asks for'
 )
 H.eq(stg:setGlobals({ vampclan = 0 }), false, 'same value: no change, no revision bump')
@@ -103,5 +103,27 @@ local _, pending = statusG({})
 H.ok(pending:select('ms_jobashaabolitionist'), 'select before first global reply')
 pending:setGlobals({ freedslavescounter = 0 })
 H.eq(pending.selected, nil, 'clear selection when the reply excludes the quest')
+
+-- werewolf quests only for a werewolf; the Mournhold attack only after the Mazed Band
+do
+  local function st(quests, globals)
+    local S = State.new({ data = data })
+    S:resync(quests)
+    if globals then S:setGlobals(globals) end
+    local out = {}
+    for _, g in ipairs(S:unstartedGroups()) do out[g.id] = g.status end
+    return out
+  end
+  local s0 = st({}, { pcwerewolf = 0 })
+  H.eq(s0.bm_ceremony2, nil, 'not a werewolf: Hircine quest hidden')
+  local s1 = st({}, { pcwerewolf = 1 })
+  H.ok(s1.bm_ceremony2 ~= nil, 'werewolf: Hircine quest listed')
+  if H.locale == 'en' then
+    H.eq(data:starts().bm_ceremony2.hint:find('werechange2script', 1, true), nil, 'start hint no longer names the script')
+  end
+  H.eq(st({}).tr_mhattack, 'locked', 'Mournhold attack locked before the Mazed Band')
+  H.eq(st({ tr_mazedband = { stage = 100, started = true, finished = true } }).tr_mhattack, 'available',
+    'Mournhold attack available after the Mazed Band')
+end
 
 H.done('test_start_fixes')
