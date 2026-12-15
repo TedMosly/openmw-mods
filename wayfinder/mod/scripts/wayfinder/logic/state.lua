@@ -350,9 +350,11 @@ local function excludedStart(self, s)
   -- excludedBy: alternative quests; once one of them has started, this one can no longer be started
   local excluded = false
   -- a member of a rival Great House can never start it; factions not read yet -> no effect
-  for _, f in ipairs(s.excludeIfFaction or {}) do
-    if self.factions and self.factions[f] then
-      return true
+  if not (s.unlessFaction and self.factions and self.factions[s.unlessFaction]) then
+    for _, f in ipairs(s.excludeIfFaction or {}) do
+      if self.factions and self.factions[f] then
+        return true
+      end
     end
   end
   -- mwscript globals the starting dialogue requires: not met -> not offered; not read yet -> no effect

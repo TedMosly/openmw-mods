@@ -2,7 +2,8 @@
 -- The generator keeps only journal conditions; these quests are gated on a global variable in their starting INFO.
 --   gates      : added to the entry's gates (all must hold)
 --   excludedBy : the quest can no longer be started once one holds ({id, op, value}, or a quest id = "started")
---   excludeIfFaction : factions; the quest is not offered while the player belongs to one of them
+--   excludeIfFaction : factions; the quest is not offered while the player belongs to one of them,
+--                      unless the player also belongs to `unlessFaction`
 --   hintIf     : { [generated English hint] = better hint }, applied only while the entry still has that text
 --   requireGlobals : mwscript globals the starting INFO requires ({global, op, value}); read in game through the
 --                    GLOBAL script globals.lua. Not met -> the quest is not listed; value unknown -> no effect.
@@ -36,7 +37,8 @@ local function werewolf()
   return { requireGlobals = { { global = 'pcwerewolf', op = '==', value = 1 } }, hintIf = werewolfHint }
 end
 -- Great Houses: the INFOs that start these quests require the player to belong to that house (PC faction), and the
--- three houses exclude each other, so a member of a rival house can never start them.
+-- three houses exclude each other, so a member of a rival house can never start them (UESP: only one house, except
+-- an exploitable glitch that allows Hlaalu plus Redoran or Telvanni; hence `unlessFaction`).
 local houses = {
   hlaalu = { 'hh_bankfraud', 'hh_eggmine', 'hh_indesp1', 'hh_indesp2', 'hh_odirniran', 'hh_retaliation',
     'hh_stronghold', 'hh_winsaryoni' },
@@ -90,6 +92,8 @@ for house, ids in pairs(houses) do
   for _, q in ipairs(ids) do
     fixes[q] = fixes[q] or {}
     fixes[q].excludeIfFaction = rivals
+    -- a known glitch lets a player join Hlaalu and Redoran or Telvanni: a member of the quest's own house keeps it
+    fixes[q].unlessFaction = house
   end
 end
 return fixes

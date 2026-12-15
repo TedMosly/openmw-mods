@@ -105,6 +105,7 @@ function Data:starts()
       e.gates = g
       if fx.excludeIfFaction then
         e.excludeIfFaction = fx.excludeIfFaction
+        e.unlessFaction = fx.unlessFaction
       end
       if fx.hintIf and type(e.hint) == 'string' and fx.hintIf[e.hint] then
         e.hint = fx.hintIf[e.hint]
