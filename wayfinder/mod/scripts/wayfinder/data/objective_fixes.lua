@@ -48,7 +48,7 @@ local function ritualOpen(id, closing)
 end
 -- Stage additions: `stages = { [quest] = { at = { stages }, rows = { rule ids }, gated = { rule ids } } }` adds a pack
 -- row to a stage: `rows` when no unconditioned row there has the same first target, `gated` when that exact row is
--- missing. Each stone script sets BM_Stones to a fixed stage (Water 60, Earth 62, Trees 64,
+-- missing (a rule id, or { src = 'info:<id>' } to find the row of that dialogue in any locale's pack). Each stone script sets BM_Stones to a fixed stage (Water 60, Earth 62, Trees 64,
 -- Beasts 66, Sun 68, Wind 70), so the stage only says which stone was done last; the generated stages list only some
 -- stones (stage 62 has no Water). Every stage 60-70 gets all six, each shown while its ritual is open (see above).
 local fixes = {
@@ -75,5 +75,12 @@ fixes.stages = {
     -- the gated closing rows (Earth 50, Trees 40, Beasts 50, Sun 40, Wind 50), added where the stage lacks them
     gated = { '6f7667ec49abb5ee', '8e1d6c63c33532d4', 'a707bb28c49b809a', '09e0647c1fc1c8ca', 'eca0fda471506994' },
   },
+  -- Stages with no step although the game moves on from them: the dialogue that writes the next stage requires a stage
+  -- range that includes this one, and its row already exists in the quest.
+  -- Bal Molagmer, The Dwemer Goblet: at 60 Danso Indules refused the goblet; Gentleman Jim Stacey takes it (-> 100,
+  -- his INFO needs TG_SS_ChurchPolice >= 50).
+  tg_ss_churchpolice = { at = { 60 }, gated = { { src = 'info:12110311893013414604' } } },
+  -- Ahnassi: at 90 she gave the tip about the passage; thanking her writes 95 (INFO needs Romance_Ahnassi >= 85).
+  romance_ahnassi = { at = { 90 }, gated = { { src = 'info:26858293782045022526' } } },
 }
 return fixes

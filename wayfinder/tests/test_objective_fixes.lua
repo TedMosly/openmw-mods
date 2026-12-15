@@ -163,6 +163,24 @@ do
   H.eq(#bad, 0, 'stones at every stage and every combination: ' .. table.concat(bad, ' ', 1, math.min(#bad, 8)))
 end
 
+-- stages that had no step although the game moves on from them
+-- (only where the locale's pack has the row: native builds may lack a dialogue row, e.g. de/fr/ru for the goblet)
+local function packHasRow(qid, rule)
+  local q = data:quest(qid)
+  for _, st in pairs(q and q.stages or {}) do
+    for _, o in ipairs(st.objectives or {}) do
+      if o.src and rule.src == o.src then return true end
+    end
+  end
+  return false
+end
+for _, c in ipairs({ { 'tg_ss_churchpolice', 60, 'info:12110311893013414604' }, { 'romance_ahnassi', 90, 'info:26858293782045022526' } }) do
+  if data:groupOf(c[1]) and packHasRow(c[1], { src = c[3] }) then
+    local _, list = objectivesOf(data:groupOf(c[1]), { [c[1]] = c[2] })
+    H.ok(#list > 0, c[1] .. ' ' .. c[2] .. ': a step is shown')
+  end
+end
+
 -- Guard for regenerated data: an "activate" row with no condition next to the same activation gated on another
 -- quest's step (the Skaal stone pattern) must carry a fix. Talk rows are left out on purpose: the same speaker
 -- often has a gated topic and an unrelated one, and hiding the second would be wrong.

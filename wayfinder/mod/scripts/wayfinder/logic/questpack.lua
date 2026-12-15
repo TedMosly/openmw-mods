@@ -56,8 +56,16 @@ return function(name, rows, quests)
             end
             local hashes = {}
             for _, index in ipairs(stage.objectives) do hashes[rows[index][1]] = true end
-            for _, h in ipairs(spec.gated or {}) do
-              local i = rowOf[h]
+            for _, g in ipairs(spec.gated or {}) do
+              -- a rule id, or { src = 'info:<id>' }: the same game dialogue in every locale's pack
+              local h = g
+              if type(g) == 'table' and g.src then
+                h = nil
+                for _, row in ipairs(rows) do
+                  if rules[row[1]]().src == g.src then h = row[1]; break end
+                end
+              end
+              local i = h and rowOf[h]
               if i and not hashes[h] then
                 stage.objectives[#stage.objectives + 1] = i
                 hashes[h] = true
