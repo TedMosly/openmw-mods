@@ -244,7 +244,34 @@ do
       H.ok(e.requireFaction ~= nil, 'a rank always comes with its faction')
     end
   end
-  H.eq(ranked, 12, 'twelve quests with a minimum rank')
+  H.eq(ranked, 33, 'thirty-three quests with a minimum rank')
+end
+
+-- rank taught through the topic: Faral Retheran names Dagoth Tanis only to a House Brother, after the Duel of Honor
+do
+  local function st(stages, rank)
+    local S = State.new({ data = data })
+    S.factionName = function(id)
+      return id == 'redoran' and 'Grande Casata Redoran' or nil
+    end
+    local quests = {}
+    for id, stage in pairs(stages) do
+      quests[id] = { stage = stage, started = true, finished = stage >= 100 }
+    end
+    S:resync(quests)
+    S:setFactions({ 'Redoran', 'Telvanni' }, { Redoran = rank, Telvanni = 5 })
+    for _, g in ipairs(S:unstartedGroups()) do
+      if g.id == 'hr_dagothtanis' then
+        return g
+      end
+    end
+  end
+  local g = st({ hr_cowarddisgrace = 100 }, 6)
+  H.eq(g and g.status, 'available', 'Dagoth Tanis: House Brother after the duel')
+  g = st({ hr_cowarddisgrace = 100 }, 0)
+  H.eq(g and g.status, 'locked', 'Dagoth Tanis: Hireling is too low')
+  g = st({}, 6)
+  H.eq(g and g.status, 'locked', 'Dagoth Tanis: not before the Duel of Honor')
 end
 
 H.done('test_start_fixes')

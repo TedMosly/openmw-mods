@@ -234,6 +234,9 @@ local fixes = {
   -- The Mournhold attack: fab_attack_1 starts it once Almalexia has the Mazed Band (TR_MazedBand 100) and a day
   -- has passed; the generated hint says so but had no gate.
   tr_mhattack = { gates = { { id = 'tr_mazedband', op = '>=', value = 100 } } },
+  -- Faral Retheran names Dagoth Tanis only in his duties after the Duel of Honor (and the topic is taught nowhere
+  -- else), so the quest cannot start before it.
+  hr_dagothtanis = { gates = { { id = 'hr_cowarddisgrace', op = '>=', value = 100 } } },
   -- The separate rescue start is unavailable once Thrud's quest has begun.
   ms_barbarianbook_b = { excludedBy = { 'ms_barbarianbook', 'ms_barbarianbookc' } },
   -- vampire clan quests: only for a vampire of that clan (VampClan 1 = Aundae, 2 = Berne)
@@ -261,27 +264,72 @@ local fixes = {
   co_12a = carnius,
   co_13a = carnius,
 }
--- minimum faction rank (from 0) of the starting INFO, kept only where every INFO that writes the journal needs
--- that rank or an already started quest, and no script writes it: no other way to start these
+-- minimum faction rank (from 0) of the dialogue that starts the quest. Kept only where every INFO that writes
+-- the journal needs that rank (in its own filter, through the choice that leads to it, or through every line
+-- that teaches its topic) or an already started quest, no script writes it, and the same holds with Patch for
+-- Purists loaded. Membership is implied: these quests also get requireFaction.
 local minRank = {
-  fg_killbosses = 7,
-  fg_killcronies = 7,
-  hr_guardsarethi = 3,
-  ht_baladasally = 3,
-  ic28_urjorad = 3,
-  mg_joinus = 2,
-  mg_staffmagnus = 6,
-  mg_warlocksring = 6,
-  mt_writbaladas = 9,
-  mt_writbero = 9,
-  mt_writtherana = 9,
-  mt_writvarro = 9,
+  ['fighters guild'] = {
+    fg_killbosses = 7,
+    fg_killcronies = 7,
+    fg_killhardheart = 7,
+  },
+  ['hlaalu'] = {
+    hh_bankfraud = 4,
+    hh_crassius = 3,
+    hh_literacycampaign = 4,
+    hh_winsaryoni = 7,
+  },
+  ['imperial cult'] = {
+    ic28_urjorad = 3,
+  },
+  ['mages guild'] = {
+    mg_bethamez = 4,
+    mg_joinus = 2,
+    mg_mzuleft = 4,
+    mg_soulgem2 = 7,
+    mg_staffmagnus = 6,
+    mg_stopcompetition = 2,
+    mg_warlocksring = 6,
+  },
+  ['morag tong'] = {
+    mt_db_carecalmo = 2,
+    mt_writbaladas = 9,
+    mt_writbero = 9,
+    mt_writtherana = 9,
+    mt_writvarro = 9,
+  },
+  ['redoran'] = {
+    hr_dagothtanis = 6,
+    hr_guardsarethi = 3,
+  },
+  ['telvanni'] = {
+    ht_archmagister = 5,
+    ht_baladasally = 3,
+    ht_dahrkmezalf = 4,
+    ht_eddieamulet = 6,
+    ht_eddiering = 6,
+    ht_minecure = 4,
+    ht_recruiteddie = 5,
+    ht_wizardspells = 4,
+  },
+  ['temple'] = {
+    tt_felmscleaver = 4,
+    tt_hairshirt = 4,
+    tt_llothiscrosier = 4,
+  },
 }
 for faction, ids in pairs(requireFaction) do
   for _, q in ipairs(ids) do
     fixes[q] = fixes[q] or {}
     fixes[q].requireFaction = faction
-    fixes[q].requireRank = minRank[q]
+  end
+end
+for faction, ranks in pairs(minRank) do
+  for q, rank in pairs(ranks) do
+    fixes[q] = fixes[q] or {}
+    fixes[q].requireFaction = faction
+    fixes[q].requireRank = rank
   end
 end
 for house, ids in pairs(houses) do
