@@ -1783,6 +1783,20 @@ local function tick()
     if #globalsRead.names > 0 then
       core.sendGlobalEvent('WayfinderGetGlobals', { player = self, names = globalsRead.names })
     end
+    -- the player's factions: rival Great Houses close each other's quests
+    -- (the engine may hand back a userdata list: copy it by index, ipairs does not walk those in LuaJIT)
+    local okF, facs = pcall(function()
+      local raw, out = types.NPC.getFactions(self), {}
+      for i = 1, #raw do
+        out[i] = tostring(raw[i])
+      end
+      return out
+    end)
+    if okF and state:setFactions(facs) then
+      dbg('factions changed: quest offers updated')
+      pendingForce = true
+      settingsRev = settingsRev + 1
+    end
   end
   checkEncoding(now)
   ensureSpell(now)

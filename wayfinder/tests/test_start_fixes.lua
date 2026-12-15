@@ -126,4 +126,27 @@ do
     'Mournhold attack available after the Mazed Band')
 end
 
+-- rival Great Houses: a member of one never sees the others' quests; nothing hidden before factions are read
+do
+  local function st(factions)
+    local S = State.new({ data = data })
+    S:resync({})
+    if factions then S:setFactions(factions) end
+    local out = {}
+    for _, g in ipairs(S:unstartedGroups()) do out[g.id] = g.status end
+    return out
+  end
+  local none = st(nil)
+  H.ok(none.hr_mudcrabnest ~= nil and none.hh_eggmine ~= nil and none.ht_muck ~= nil, 'factions unknown: all houses listed')
+  local red = st({ 'Redoran', 'Fighters Guild' })
+  H.ok(red.hr_mudcrabnest ~= nil, 'Redoran member: Redoran quest listed')
+  H.eq(red.hh_eggmine, nil, 'Redoran member: Hlaalu quest hidden')
+  H.eq(red.ht_muck, nil, 'Redoran member: Telvanni quest hidden')
+  local guild = st({ 'Mages Guild' })
+  H.ok(guild.hh_eggmine ~= nil and guild.ht_muck ~= nil, 'no house yet: every house quest listed')
+  local S = State.new({ data = data })
+  H.eq(S:setFactions({ 'Hlaalu' }), true, 'first read: change')
+  H.eq(S:setFactions({ 'hlaalu' }), false, 'same set: no change')
+end
+
 H.done('test_start_fixes')

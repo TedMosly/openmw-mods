@@ -2,6 +2,7 @@
 -- The generator keeps only journal conditions; these quests are gated on a global variable in their starting INFO.
 --   gates      : added to the entry's gates (all must hold)
 --   excludedBy : the quest can no longer be started once one holds ({id, op, value}, or a quest id = "started")
+--   excludeIfFaction : factions; the quest is not offered while the player belongs to one of them
 --   hintIf     : { [generated English hint] = better hint }, applied only while the entry still has that text
 --   requireGlobals : mwscript globals the starting INFO requires ({global, op, value}); read in game through the
 --                    GLOBAL script globals.lua. Not met -> the quest is not listed; value unknown -> no effect.
@@ -34,8 +35,21 @@ local werewolfHint = { ['Continue the quest (unknown trigger: script werechange2
 local function werewolf()
   return { requireGlobals = { { global = 'pcwerewolf', op = '==', value = 1 } }, hintIf = werewolfHint }
 end
+-- Great Houses: the INFOs that start these quests require the player to belong to that house (PC faction), and the
+-- three houses exclude each other, so a member of a rival house can never start them.
+local houses = {
+  hlaalu = { 'hh_bankfraud', 'hh_eggmine', 'hh_indesp1', 'hh_indesp2', 'hh_odirniran', 'hh_retaliation',
+    'hh_stronghold', 'hh_winsaryoni' },
+  redoran = { 'hr_archmaster', 'hr_attackrethan', 'hr_attackuvirith', 'hr_calderacorrupt', 'hr_clearsarethi',
+    'hr_courier', 'hr_finddalobar', 'hr_findgiladren', 'hr_foundershelm', 'hr_guardsarethi', 'hr_honorchallenge',
+    'hr_koalcave', 'hr_mudcrabnest', 'hr_oldbluefin', 'hr_shurinbaal', 'hr_sixthhousebase', 'hr_stronghold',
+    'hr_taxcollector' },
+  telvanni = { 'ht_attackindarys', 'ht_attackrethan', 'ht_baladasally', 'ht_blackjinx', 'ht_dahrkmezalf',
+    'ht_fleshamulet', 'ht_muck', 'ht_odirniran', 'ht_recruiteddie', 'ht_silverdawn', 'ht_slaverebellion',
+    'ht_sloadsoap', 'ht_spybaladas', 'ht_stronghold', 'ht_theranaclothes' },
+}
 -- Globals read from the conditions shared by every INFO that starts the quest (Morrowind/Tribunal/Bloodmoon.esm).
-return {
+local fixes = {
   bm_ceremony2 = werewolf(), bm_bearhunt2 = werewolf(), bm_frostgiant2 = werewolf(),
   -- The Mournhold attack: fab_attack_1 starts it once Almalexia has the Mazed Band (TR_MazedBand 100) and a day
   -- has passed; the generated hint says so but had no gate.
@@ -67,3 +81,15 @@ return {
   co_12a = carnius,
   co_13a = carnius,
 }
+for house, ids in pairs(houses) do
+  local rivals = {}
+  for other in pairs(houses) do
+    if other ~= house then rivals[#rivals + 1] = other end
+  end
+  table.sort(rivals)
+  for _, q in ipairs(ids) do
+    fixes[q] = fixes[q] or {}
+    fixes[q].excludeIfFaction = rivals
+  end
+end
+return fixes

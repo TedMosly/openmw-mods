@@ -301,6 +301,35 @@ function State:setGlobals(values)
   return changed
 end
 
+--- Factions the player belongs to (list of ids). Returns true when the set changed.
+function State:setFactions(list)
+  if type(list) ~= 'table' then
+    return false
+  end
+  local set = {}
+  for _, f in ipairs(list) do
+    if type(f) == 'string' then
+      set[f:lower()] = true
+    end
+  end
+  local old, changed = self.factions or {}, self.factions == nil
+  for k in pairs(set) do
+    if not old[k] then
+      changed = true
+    end
+  end
+  for k in pairs(old) do
+    if not set[k] then
+      changed = true
+    end
+  end
+  if changed then
+    self.factions = set
+    self.rev = (self.rev or 0) + 1
+  end
+  return changed
+end
+
 --- Names of the mwscript globals some start entry depends on.
 function State:globalNames()
   local seen, out = {}, {}
@@ -320,6 +349,12 @@ end
 local function excludedStart(self, s)
   -- excludedBy: alternative quests; once one of them has started, this one can no longer be started
   local excluded = false
+  -- a member of a rival Great House can never start it; factions not read yet -> no effect
+  for _, f in ipairs(s.excludeIfFaction or {}) do
+    if self.factions and self.factions[f] then
+      return true
+    end
+  end
   -- mwscript globals the starting dialogue requires: not met -> not offered; not read yet -> no effect
   for _, r in ipairs(s.requireGlobals or {}) do
     local v = self.globals and self.globals[r.global]
