@@ -103,6 +103,9 @@ function Data:starts()
         g[#g + 1] = x
       end
       e.gates = g
+      if fx.requireFaction then
+        e.requireFaction = fx.requireFaction
+      end
       if fx.excludeIfFaction then
         e.excludeIfFaction = fx.excludeIfFaction
         e.unlessFaction = fx.unlessFaction

@@ -429,6 +429,14 @@ local state = State.new({
     return JournalTitle.resolve(core.dialogue.journal.records, id, dataChoice.locale)
   end,
 })
+-- faction names for locked starts ("Fighters Guild" in the game's language)
+state.factionName = function(id)
+  local ok, n = pcall(function()
+    local r = core.factions and core.factions.records and core.factions.records[id]
+    return r and r.name
+  end)
+  return ok and type(n) == 'string' and n ~= '' and n or nil
+end
 ---@type WayfinderNav?
 local nav
 local places = Places.new(data)

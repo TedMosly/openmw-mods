@@ -152,4 +152,26 @@ do
   H.eq(S:setFactions({ 'hlaalu' }), false, 'same set: no change')
 end
 
+-- faction quests: locked for a non-member (named after the faction), available for a member, untouched while unknown
+do
+  local function st(factions)
+    local S = State.new({ data = data })
+    S.factionName = function(id) return id == 'fighters guild' and 'Gilda dei Guerrieri' or nil end
+    S:resync({})
+    if factions then S:setFactions(factions) end
+    local m = {}
+    for _, g in ipairs(S:unstartedGroups()) do m[g.id] = g end
+    return m
+  end
+  local g = st(nil)['fg_bigbosses']
+  H.eq(g and g.status, 'available', 'factions unknown: guild quest as before')
+  g = st({ 'Mages Guild' })['fg_bigbosses']
+  H.eq(g and g.status, 'locked', 'not in the Fighters Guild: guild quest locked')
+  H.eq(g and g.locked[1] and g.locked[1].name, 'Gilda dei Guerrieri', 'locked reason names the faction')
+  g = st({ 'Fighters Guild' })['fg_bigbosses']
+  H.eq(g and g.status, 'available', 'Fighters Guild member: guild quest available')
+  local h = st({ 'Mages Guild' }).hr_mudcrabnest
+  H.eq(h and h.status, 'locked', 'no house yet: house quest locked until joining')
+end
+
 H.done('test_start_fixes')

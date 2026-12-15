@@ -404,6 +404,13 @@ function State:unstartedGroups()
         ids[#ids + 1] = id
       end
       local locked, seen = {}, {}
+      -- the starting dialogue needs a faction the player is not in (only once factions were read)
+      local fac = s.requireFaction
+      if fac and self.factions and not self.factions[fac] then
+        local n = (self.factionName and self.factionName(fac)) or Text.humanize(fac)
+        seen[n] = true
+        locked[#locked + 1] = { id = 'faction:' .. fac, name = n }
+      end
       for _, gate in ipairs(s.gates or {}) do
         if not compare(gate.op or '>=', self:stageOf(gate.id) or 0, gate.value or 0) then
           local n = gateName(self, gate.id)

@@ -2,6 +2,7 @@
 -- The generator keeps only journal conditions; these quests are gated on a global variable in their starting INFO.
 --   gates      : added to the entry's gates (all must hold)
 --   excludedBy : the quest can no longer be started once one holds ({id, op, value}, or a quest id = "started")
+--   requireFaction : the player must belong to it; not a member -> locked (named after the faction)
 --   excludeIfFaction : factions; the quest is not offered while the player belongs to one of them,
 --                      unless the player also belongs to `unlessFaction`
 --   hintIf     : { [generated English hint] = better hint }, applied only while the entry still has that text
@@ -50,6 +51,37 @@ local houses = {
     'ht_fleshamulet', 'ht_muck', 'ht_odirniran', 'ht_recruiteddie', 'ht_silverdawn', 'ht_slaverebellion',
     'ht_sloadsoap', 'ht_spybaladas', 'ht_stronghold', 'ht_theranaclothes' },
 }
+-- Quest starts whose starting INFOs all require the player to belong to a faction (PC faction), read from the
+-- dialogue of Morrowind/Tribunal/Bloodmoon.esm. Not a member (factions known) -> listed as locked, with the faction.
+local requireFaction = {
+  ['east empire company'] = { 'co_1', 'co_2', 'co_6' },
+  ['fighters guild'] = { 'fg_beneranbounty', 'fg_bigbosses', 'fg_corprusstalker', 'fg_debtstoine', 'fg_deseledebt',
+    'fg_dissaplamine', 'fg_duniraisupply', 'fg_egg_poachers', 'fg_elithpalsupply', 'fg_engaerbounty',
+    'fg_khajiitbounty', 'fg_killbosses', 'fg_killcronies', 'fg_nchurdamz', 'fg_orcbounty', 'fg_silencetaxgirl',
+    'fg_sottilde', 'fg_suranbandits', 'fg_vas' },
+  ['hlaalu'] = { 'hh_bankfraud', 'hh_eggmine', 'hh_indesp1', 'hh_indesp2', 'hh_odirniran', 'hh_retaliation',
+    'hh_stronghold', 'hh_winsaryoni' },
+  ['imperial cult'] = { 'ic28_urjorad' },
+  ['imperial legion'] = { 'il_courtesy', 'il_damsel', 'il_knightshield', 'il_scrapmetal', 'il_smuggler',
+    'il_talostreason', 'il_widowland' },
+  ['mages guild'] = { 'mg_bcshrooms', 'mg_bethamez', 'mg_flowers', 'mg_guildmaster', 'mg_joinus', 'mg_killnecro1',
+    'mg_killtelvanni', 'mg_mzuleft', 'mg_paydues', 'mg_potion', 'mg_returnbook', 'mg_sabotage', 'mg_soulgem2',
+    'mg_staffmagnus', 'mg_stolenreport', 'mg_stopcompetition', 'mg_vampvol2', 'mg_warlocksring', 'mg_wisewoman' },
+  ['morag tong'] = { 'mt_db_contact', 'mt_grandmaster', 'mt_writbaladas', 'mt_writbero', 'mt_writtherana',
+    'mt_writvarro' },
+  ['redoran'] = { 'hr_archmaster', 'hr_attackrethan', 'hr_attackuvirith', 'hr_calderacorrupt', 'hr_clearsarethi',
+    'hr_courier', 'hr_finddalobar', 'hr_findgiladren', 'hr_foundershelm', 'hr_guardsarethi', 'hr_honorchallenge',
+    'hr_koalcave', 'hr_mudcrabnest', 'hr_oldbluefin', 'hr_shurinbaal', 'hr_sixthhousebase', 'hr_stronghold',
+    'hr_taxcollector' },
+  ['telvanni'] = { 'ht_attackindarys', 'ht_attackrethan', 'ht_baladasally', 'ht_blackjinx', 'ht_dahrkmezalf',
+    'ht_fleshamulet', 'ht_muck', 'ht_odirniran', 'ht_recruiteddie', 'ht_silverdawn', 'ht_slaverebellion',
+    'ht_sloadsoap', 'ht_spybaladas', 'ht_stronghold', 'ht_theranaclothes' },
+  ['temple'] = { 'tt_assarnibibi', 'tt_dagonfel', 'tt_felmscleaver', 'tt_mountkand', 'tt_staralor' },
+  ['thieves guild'] = { 'tg_aldruhndefenses', 'tg_bitterbribe', 'tg_brotherbragor', 'tg_brotherthief',
+    'tg_dartsjudgement', 'tg_diamonds', 'tg_enemyparley', 'tg_hostage', 'tg_killhardheart', 'tg_killienith',
+    'tg_manorkey', 'tg_masterhelm', 'tg_overduepayments', 'tg_ss_churchpolice', 'tg_ss_enamor',
+    'tg_ss_generosity2', 'tg_ss_plutocrats', 'tg_ss_yngling', 'tg_withershins' },
+}
 -- Globals read from the conditions shared by every INFO that starts the quest (Morrowind/Tribunal/Bloodmoon.esm).
 local fixes = {
   bm_ceremony2 = werewolf(), bm_bearhunt2 = werewolf(), bm_frostgiant2 = werewolf(),
@@ -83,6 +115,12 @@ local fixes = {
   co_12a = carnius,
   co_13a = carnius,
 }
+for faction, ids in pairs(requireFaction) do
+  for _, q in ipairs(ids) do
+    fixes[q] = fixes[q] or {}
+    fixes[q].requireFaction = faction
+  end
+end
 for house, ids in pairs(houses) do
   local rivals = {}
   for other in pairs(houses) do
