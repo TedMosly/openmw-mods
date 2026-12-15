@@ -82,5 +82,17 @@ for qid in pairs(data:index().quest_group) do
   H.ok(data:quest(qid), 'load fallback quest ' .. qid)
 end
 H.ok(data:places() and data:locations('caius cosades'), 'locations and places')
+-- wilderness areas carry their region's name: translated like the region, not left in English under it
+do
+  local P = data:places()
+  local wildEn, wildIt = 0, 0
+  for key, a in pairs(P.areas or {}) do
+    if a.wild and P.regions and P.regions[a.region] then
+      if a.name == P.regions[a.region].name then wildIt = wildIt + 1 else wildEn = wildEn + 1 end
+    end
+  end
+  H.ok(wildIt > 0, 'wilderness areas translated with their region (' .. wildIt .. ')')
+  H.eq(wildEn, 0, 'no wilderness area left with a different name than its region')
+end
 H.eq(next(data.errors), nil, 'translation succeeded')
 H.done('test_italian')

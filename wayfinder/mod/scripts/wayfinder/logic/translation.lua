@@ -240,6 +240,13 @@ function M.new(opts)
           r.name = regions[r.name] or r.name
         end
       end
+      -- areas too: a wilderness area carries its region's name, which otherwise stayed in English under a
+      -- translated region header ("Solstheim, Hirstaang Forest (wilderness)" below "Solstheim, Foresta di Hirstaang")
+      for _, a in pairs(mod.areas or {}) do
+        if type(a) == 'table' and type(a.name) == 'string' then
+          a.name = regions[a.name] or a.name
+        end
+      end
     end
   end
 
