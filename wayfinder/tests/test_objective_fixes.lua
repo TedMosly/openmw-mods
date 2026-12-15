@@ -1,0 +1,58 @@
+-- data/objective_fixes.lua against the generated data: a Skaal stone whose ritual is done is no longer offered.
+local H = dofile('tests/helper.lua')
+local Data = require('scripts.wayfinder.logic.data')
+local State = require('scripts.wayfinder.logic.state')
+local Resolver = require('scripts.wayfinder.logic.resolver')
+local data = Data.new({ prefix = H.dataPrefix })
+if not data:load('quests_index') or not data:groupOf('bm_stones') then
+  print('test_objective_fixes: no generated Bloodmoon data, skipped')
+  return
+end
+
+local function stonesOffered(stages)
+  local st = State.new({ data = data })
+  local quests = {}
+  for id, n in pairs(stages) do
+    quests[id] = { stage = n, started = true, finished = false }
+  end
+  st:resync(quests)
+  local res = Resolver.new(data)
+  local list = res:resolve(st:group('bm_stones'), {
+    space = '@ext',
+    from = { space = '@ext', x = 0, y = 0, z = 0 },
+    stageOf = function(id) return st:stageOf(id) end,
+    count = function() return 0 end,
+  })
+  local out = {}
+  for _, o in ipairs(list) do
+    for _, t in ipairs(o.targets or {}) do
+      local stone = type(t.id) == 'string' and t.id:match('^act_bm_stone_(%a+)_')
+      if stone and o.action == 'activate' then out[stone] = true end
+    end
+  end
+  return out
+end
+
+-- the reported save: stage 66, Ritual of Beasts closed (100), Sun not started
+local s = stonesOffered({ bm_stones = 66, bm_beasts = 100 })
+H.eq(s.beast, nil, 'stage 66, beasts done: Beast Stone not offered')
+H.ok(s.sun, 'stage 66: Sun Stone still offered')
+
+-- before the fix this stone showed: the same stage while the ritual is still open keeps it
+s = stonesOffered({ bm_stones = 66, bm_beasts = 50 })
+H.ok(s.beast, 'stage 66, beasts at 50 (not registered yet): Beast Stone offered')
+
+-- every stone with its ritual closed disappears at the stages that list it
+local rituals = { beast = 'bm_beasts', earth = 'bm_earth', tree = 'bm_trees', sun = 'bm_sun', wind = 'bm_wind',
+  water = 'bm_water' }
+for _, stage in ipairs({ 60, 62, 64, 66, 68, 70 }) do
+  local open = stonesOffered({ bm_stones = stage })
+  for stone, ritual in pairs(rituals) do
+    if open[stone] then
+      local done = stonesOffered({ bm_stones = stage, [ritual] = 100 })
+      H.eq(done[stone], nil, string.format('stage %d: %s stone hidden once %s is 100', stage, stone, ritual))
+    end
+  end
+end
+
+H.done('test_objective_fixes')

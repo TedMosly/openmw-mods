@@ -1,5 +1,8 @@
 -- Decode only the requested pack. A rule creates fresh targets and requirements
 -- for each occurrence, even when multiple stages use the same localized row.
+local okFix, fixes = pcall(require, 'scripts.wayfinder.data.objective_fixes')
+if not okFix or type(fixes) ~= 'table' then fixes = {} end
+
 return function(name, rows, quests)
   local rules = require('scripts.wayfinder.data.rules.' .. name)
   local function expand(stage)
@@ -7,6 +10,18 @@ return function(name, rows, quests)
       local row = rows[index]
       local obj = rules[row[1]]()
       obj.hint, obj.topic, obj.choice, obj.space = row[2], row[3], row[4], row[5]
+      local fx = fixes[row[1]]
+      if fx and fx.requires then
+        -- fresh tables: requirements are per occurrence (see above)
+        local reqs = {}
+        for _, r in ipairs(obj.requires or {}) do reqs[#reqs + 1] = r end
+        for _, r in ipairs(fx.requires) do
+          local c = {}
+          for k, v in pairs(r) do c[k] = v end
+          reqs[#reqs + 1] = c
+        end
+        obj.requires = reqs
+      end
       stage.objectives[i] = obj
     end
   end
