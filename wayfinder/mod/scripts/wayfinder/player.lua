@@ -1796,7 +1796,9 @@ local function tick()
     local okF, facs = pcall(function()
       local raw, out = types.NPC.getFactions(self), {}
       for i = 1, #raw do
-        out[i] = tostring(raw[i])
+        -- only faction ids count: anything else means this API differs, and factions stay unknown (no effect)
+        assert(type(raw[i]) == 'string', 'faction id expected')
+        out[i] = raw[i]
       end
       return out
     end)
