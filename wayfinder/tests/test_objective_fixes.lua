@@ -112,6 +112,19 @@ if data:groupOf('tt_aldsotha') then
   H.ok(t.active_dae_molagbal2, 'Bal Ur after both: statue offered')
 end
 
+-- Ritual of Earth: both strike orders point at the three hollow stalagmites, not the music loop
+if data:groupOf('bm_earth') then
+  for _, stage in ipairs({ 30, 40 }) do
+    local t, list = objectivesOf('bm_earth', { bm_earth = stage })
+    H.ok(t.act_bm_pipe_01 and t.act_bm_pipe_02 and t.act_bm_pipe_03, 'Earth ' .. stage .. ': the three stalagmites')
+    H.eq(t.act_bm_pipe_05, nil, 'Earth ' .. stage .. ': not the invisible music loop')
+    if H.locale == 'en' then
+      H.ok((list[1].hint or ''):find(stage == 30 and 'middle, north, south, north' or 'south, north, middle, south',
+        1, true), 'Earth ' .. stage .. ': the strike order is in the hint')
+    end
+  end
+end
+
 -- Guard for regenerated data: an "activate" row with no condition next to the same activation gated on another
 -- quest's step (the Skaal stone pattern) must carry a fix. Talk rows are left out on purpose: the same speaker
 -- often has a gated topic and an unrelated one, and hiding the second would be wrong.

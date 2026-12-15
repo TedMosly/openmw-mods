@@ -1,6 +1,9 @@
 -- Objective corrections applied when quest packs are decoded, for every locale (logic/questpack.lua).
 -- Keyed by objective rule id (the hash shared by data/rules and data/<locale>/quests).
 --   requires : added to the objective's requirements (all must hold)
+--   action, any, targets : replace the generated ones
+--   hintIf : { [generated English hint] = better hint }; applied only when the row still has that text, so native
+--            translations keep theirs (overlay locales translate the new text in data/<locale>/extra.lua)
 --
 -- The Skaal Test of Loyalty (bm_stones): each stage lists the stones still to visit, but the generic "Activate the
 -- <X> Stone" rows carry no condition, so a stone whose ritual is done kept being offered (e.g. stage 66 after the
@@ -24,6 +27,18 @@ local function journalAtLeast(...)
   end
   return { requires = r }
 end
+-- The Ritual of Earth (bm_earth): stalresetScript checks two strike orders on the hollow stalagmites
+-- (Act_BM_pipe_02, _03, _01, _03, then _01, _03, _02, _01). UESP names them by position: middle, north, south, north,
+-- then south, north, middle, south. Stage 30 (author override) and stage 40 pointed at Act_BM_pipe_05, the
+-- invisible music loop, with no order; stage 40 also showed the record id.
+local stalagmites = { 'act_bm_pipe_01', 'act_bm_pipe_02', 'act_bm_pipe_03' }
+local earthFirst = { action = 'activate', any = true, targets = stalagmites, hintIf = {
+  ['Strike the hollow stalagmites to repeat the notes.'] =
+    'Strike the hollow stalagmites in this order: middle, north, south, north.',
+} }
+local earthSecond = { action = 'activate', any = true, targets = stalagmites, hintIf = {
+  ['Go to act_bm_pipe_05.'] = 'Strike the hollow stalagmites in the new order: south, north, middle, south.',
+}, requires = { { type = 'journal', id = 'bm_earth', op = '==', value = 40 } } }
 local function ritualOpen(id) return { requires = { { type = 'journal', id = id, op = '<', value = 100 } } } end
 return {
   ['aefc20458a37439e'] = ritualOpen('bm_beasts'), ['6fb366b2c6fd34d7'] = ritualOpen('bm_beasts'),
@@ -33,6 +48,8 @@ return {
   ['75dcf5bd3e3ca008'] = ritualOpen('bm_wind'), ['fd25031c54891542'] = ritualOpen('bm_wind'),
   ['23cd44e250370560'] = ritualOpen('bm_water'),
   ['dfa21b80d1e9d41d'] = iceWall,
+  ['8490346c54bdd0da'] = earthFirst,
+  ['f65debdf56235f32'] = earthSecond,
   ['928d490f5d60432a'] = journalAtLeast('tt_dagonfel', 100),
   ['ae13ea9528b1abf4'] = journalAtLeast('tt_dagonfel', 100, 'tt_aldsotha', 100),
   ['594c93124ea5b86f'] = journalAtLeast('tr08_hlaalu', 70),

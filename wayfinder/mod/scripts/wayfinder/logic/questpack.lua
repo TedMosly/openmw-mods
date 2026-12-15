@@ -11,6 +11,17 @@ return function(name, rows, quests)
       local obj = rules[row[1]]()
       obj.hint, obj.topic, obj.choice, obj.space = row[2], row[3], row[4], row[5]
       local fx = fixes[row[1]]
+      if fx then
+        if fx.action then obj.action = fx.action end
+        if fx.any ~= nil then obj.any = fx.any end
+        if fx.targets then
+          local t = {}
+          for k, v in ipairs(fx.targets) do t[k] = v end
+          obj.targets = t
+        end
+        -- text only where the pack still has the generated English row: native translations keep their own
+        if fx.hintIf and fx.hintIf[obj.hint] then obj.hint = fx.hintIf[obj.hint] end
+      end
       if fx and fx.requires then
         -- fresh tables: requirements are per occurrence (see above)
         local reqs = {}
