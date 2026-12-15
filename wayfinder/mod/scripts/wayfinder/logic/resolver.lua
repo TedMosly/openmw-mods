@@ -775,16 +775,18 @@ function Resolver:resolve(group, ctx)
   return uniqueSteps(list), items
 end
 
---- Actor ids a "go to" step leads to. Once dead, their body is still the place to reach: the Ristaag's hunt
---- kills Sattir the Bold where he walked to, far from his placement, and the journal waits for the player there.
+--- Actor ids whose body is still the place to reach once they die: the target of a "go to" step (the Ristaag's
+--- hunt kills Sattir the Bold where he walked to, far from his placement) and anyone carrying a wanted item (the
+--- second Glowing Key is looted from Tharsten Heart-Fang's body in Hircine's Hunt).
 function Resolver.corpseTargets(list, out)
   out = out or {}
   for _, o in ipairs(list or {}) do
-    if o.action == 'goto' then
-      for _, t in ipairs(o.targets or {}) do
-        if t.id then
-          out[t.id] = true
-        end
+    for _, t in ipairs(o.targets or {}) do
+      if t.id and o.action == 'goto' then
+        out[t.id] = true
+      end
+      if t.holder then
+        out[t.holder] = true
       end
     end
   end

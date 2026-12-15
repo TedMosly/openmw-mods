@@ -35,4 +35,27 @@ H.eq(merged.a, nil, 'talk targets are not added')
 H.ok(merged.b, 'existing entries are kept')
 H.eq(next(Resolver.corpseTargets(nil)), nil, 'no list, no targets')
 
+-- Hircine's Hunt: the second Glowing Key is looted from Tharsten Heart-Fang's body
+if data:groupOf('bm_wildhunt') then
+  local st = State.new({ data = data })
+  st:resync({ bm_wildhunt = { stage = 69, started = true, finished = false } })
+  local list = Resolver.new(data):resolve(st:group('bm_wildhunt'), {
+    space = '@ext',
+    from = { space = '@ext', x = 0, y = 0, z = 0 },
+    stageOf = function(id)
+      return st:stageOf(id)
+    end,
+    count = function()
+      return 0
+    end,
+  })
+  H.ok(
+    Resolver.corpseTargets(list)['tharsten heart-fang2'],
+    'Hunt 69: the key holder keeps his body in the scan'
+  )
+end
+local held = Resolver.corpseTargets({ { action = 'get', targets = { { id = 'key', holder = 'npc' } } } })
+H.ok(held.npc, 'a holder of a wanted item is kept')
+H.eq(held.key, nil, 'the item itself is not an actor to keep')
+
 H.done('test_corpse_targets')
