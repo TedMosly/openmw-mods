@@ -105,6 +105,7 @@ function Data:starts()
       e.gates = g
       if fx.requireFaction then
         e.requireFaction = fx.requireFaction
+        e.requireRank = fx.requireRank
       end
       if fx.excludeIfFaction then
         e.excludeIfFaction = fx.excludeIfFaction

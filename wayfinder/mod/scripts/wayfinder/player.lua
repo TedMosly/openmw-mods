@@ -437,6 +437,19 @@ state.factionName = function(id)
   end)
   return ok and type(n) == 'string' and n ~= '' and n or nil
 end
+-- "Faction: rank title" for a rank counted from 0 (the record's rank list starts at 1)
+state.factionRankName = function(id, rank)
+  local ok, n = pcall(function()
+    local r = core.factions.records[id]
+    local x = r and r.ranks and r.ranks[rank + 1]
+    return x and x.name
+  end)
+  local f = state.factionName(id)
+  if ok and type(n) == 'string' and n ~= '' and f then
+    return f .. ': ' .. n
+  end
+  return nil
+end
 ---@type WayfinderNav?
 local nav
 local places = Places.new(data)
@@ -1802,7 +1815,18 @@ local function tick()
       end
       return out
     end)
-    if okF and state:setFactions(facs) then
+    -- ranks: getFactionRank counts from 1 (checked in game: GetPCRank 5 = Lua 6); stored from 0 like the dialogue
+    -- filter. Anything unexpected leaves that rank unknown, which never locks a quest.
+    local ranks = {}
+    if okF then
+      for _, f in ipairs(facs) do
+        local okR, r = pcall(types.NPC.getFactionRank, self, f)
+        if okR and type(r) == 'number' and r >= 1 then
+          ranks[f:lower()] = r - 1
+        end
+      end
+    end
+    if okF and state:setFactions(facs, ranks) then
       dbg('factions changed: quest offers updated')
       pendingForce = true
       settingsRev = settingsRev + 1

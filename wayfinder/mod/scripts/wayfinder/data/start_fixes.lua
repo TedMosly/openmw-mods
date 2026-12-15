@@ -3,6 +3,8 @@
 --   gates      : added to the entry's gates (all must hold)
 --   excludedBy : the quest can no longer be started once one holds ({id, op, value}, or a quest id = "started")
 --   requireFaction : the player must belong to it; not a member -> locked (named after the faction)
+--   requireRank    : with requireFaction, the minimum rank the starting INFO asks for (counted from 0, as in
+--                    the dialogue filter and GetPCRank); a member below it -> locked (named after the rank)
 --   excludeIfFaction : factions; the quest is not offered while the player belongs to one of them,
 --                      unless the player also belongs to `unlessFaction`
 --   hintIf     : { [generated English hint] = better hint }, applied only while the entry still has that text
@@ -115,10 +117,19 @@ local fixes = {
   co_12a = carnius,
   co_13a = carnius,
 }
+-- minimum faction rank (from 0) of the starting INFO, kept only where every INFO that writes the journal needs
+-- that rank or an already started quest, and no script writes it: no other way to start these
+local minRank = {
+  fg_killbosses = 7, fg_killcronies = 7,
+  hr_guardsarethi = 3, ht_baladasally = 3, ic28_urjorad = 3,
+  mg_joinus = 2, mg_staffmagnus = 6, mg_warlocksring = 6,
+  mt_writbaladas = 9, mt_writbero = 9, mt_writtherana = 9, mt_writvarro = 9,
+}
 for faction, ids in pairs(requireFaction) do
   for _, q in ipairs(ids) do
     fixes[q] = fixes[q] or {}
     fixes[q].requireFaction = faction
+    fixes[q].requireRank = minRank[q]
   end
 end
 for house, ids in pairs(houses) do

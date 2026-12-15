@@ -174,4 +174,42 @@ do
   H.eq(h and h.status, 'locked', 'no house yet: house quest locked until joining')
 end
 
+-- minimum rank: a member below it sees the quest locked (named after the rank); unknown rank changes nothing
+do
+  local function st(factions, ranks)
+    local S = State.new({ data = data })
+    S.factionName = function(id) return id == 'mages guild' and 'Gilda dei Maghi' or nil end
+    S.factionRankName = function(id, r) return id == 'mages guild' and r == 2 and 'Gilda dei Maghi: Evocatore' or nil end
+    S:resync({})
+    if factions then S:setFactions(factions, ranks) end
+    local m = {}
+    for _, g in ipairs(S:unstartedGroups()) do m[g.id] = g end
+    return m.mg_joinus
+  end
+  local base = st({ 'Mages Guild' })
+  H.eq(base and base.status, 'available', 'rank unknown: guild quest as before')
+  local g = st({ 'Mages Guild' }, { ['Mages Guild'] = 1 })
+  H.eq(g and g.status, 'locked', 'Mages Guild rank 1 (from 0): rank-2 quest locked')
+  H.eq(g and g.locked[1] and g.locked[1].name, 'Gilda dei Maghi: Evocatore', 'locked reason names the rank')
+  g = st({ 'Mages Guild' }, { ['Mages Guild'] = 2 })
+  H.eq(g and g.status, 'available', 'Mages Guild rank 2: quest available')
+  g = st({ 'Mages Guild' }, { ['Mages Guild'] = 5 })
+  H.eq(g and g.status, 'available', 'higher rank: quest available')
+  g = st({ 'Fighters Guild' }, { ['Fighters Guild'] = 9 })
+  H.eq(g and g.locked[1] and g.locked[1].name, 'Gilda dei Maghi', 'not a member: still the faction lock')
+  local S = State.new({ data = data })
+  H.eq(S:setFactions({ 'Mages Guild' }, { ['Mages Guild'] = 1 }), true, 'ranks: first read')
+  H.eq(S:setFactions({ 'mages guild' }, { ['mages guild'] = 1 }), false, 'ranks: same rank, no change')
+  H.eq(S:setFactions({ 'Mages Guild' }, { ['Mages Guild'] = 2 }), true, 'ranks: promotion is a change')
+  local fx = require('scripts.wayfinder.data.start_fixes')
+  local n = 0
+  for _, e in pairs(fx) do
+    if type(e) == 'table' and e.requireRank then
+      n = n + 1
+      H.ok(e.requireFaction ~= nil, 'a rank always comes with its faction')
+    end
+  end
+  H.eq(n, 12, 'twelve quests with a minimum rank')
+end
+
 H.done('test_start_fixes')
