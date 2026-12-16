@@ -418,7 +418,10 @@ if meta.fallback then
 end
 local data = Data.new(dataOpts)
 local resolver = Resolver.new(data)
-resolver.altPlaces = data:load('actor_places')
+resolver.altPlaces = require('scripts.wayfinder.logic.actorplaces').merge(
+  data:load('actor_places'),
+  require('scripts.wayfinder.data.actor_place_fixes')
+)
 -- Use installed titles for indexed mainland quests and started records outside the index.
 local state = State.new({
   data = data,

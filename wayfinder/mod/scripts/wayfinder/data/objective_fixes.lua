@@ -79,6 +79,9 @@ local fixes = {
   ['dfa21b80d1e9d41d'] = iceWall,
   ['8490346c54bdd0da'] = earthFirst,
   ['f65debdf56235f32'] = earthSecond,
+  -- Razing the Forest: Unel Lloran is led to the roots in the abandoned mine shaft (colonyUnel); the rule has no
+  -- destination of its own
+  ['d104d96aa9a937f2'] = { escortTo = 'act_ex_colony_root_3' },
   ['928d490f5d60432a'] = journalAtLeast('tt_dagonfel', 100),
   ['ae13ea9528b1abf4'] = journalAtLeast('tt_dagonfel', 100, 'tt_aldsotha', 100),
   ['594c93124ea5b86f'] = journalAtLeast('tr08_hlaalu', 70),

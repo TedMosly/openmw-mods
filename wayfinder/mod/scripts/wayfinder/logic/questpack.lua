@@ -41,6 +41,9 @@ return function(name, rows, quests)
         if fx.any ~= nil then
           obj.any = fx.any
         end
+        if fx.escortTo then
+          obj.escortTo = fx.escortTo
+        end
         if fx.targets then
           local t = {}
           for k, v in ipairs(fx.targets) do

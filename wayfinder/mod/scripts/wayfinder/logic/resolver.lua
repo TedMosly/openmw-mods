@@ -389,7 +389,21 @@ end
 -- An escort leads to the destination while the companion keeps up with the player; when they are not seen close by
 -- (left behind, or still waiting at the start) the step points back at them.
 local ESCORT_NEAR = 2048
-local function escortTargets(ctx, obj, targets)
+local function escortDestination(self, obj)
+  if obj.space and obj.pos then
+    return { space = obj.space, x = obj.pos[1], y = obj.pos[2], z = obj.pos[3], id = obj.space }
+  end
+  local l = obj.escortTo and self.data and (self.data:locations(obj.escortTo) or {})[1]
+  if l then
+    return { space = l[1], x = l[2], y = l[3], z = l[4], id = obj.escortTo }
+  end
+end
+
+local function escortTargets(self, ctx, obj, targets)
+  local dest = escortDestination(self, obj)
+  if not dest then
+    return targets
+  end
   local from = ctx.from
   for _, t in ipairs(targets) do
     local near = t.live
@@ -399,7 +413,7 @@ local function escortTargets(ctx, obj, targets)
       and t.x
       and (t.x - from.x) ^ 2 + (t.y - from.y) ^ 2 <= ESCORT_NEAR ^ 2
     if near then
-      return { { space = obj.space, x = obj.pos[1], y = obj.pos[2], z = obj.pos[3], id = obj.space } }
+      return { dest }
     end
   end
   return targets
@@ -427,8 +441,8 @@ local function targetsFor(self, ctx, group, obj, entry, tr)
       and obj.targets[1] == 'tr_m1_senillos_tulnus'
     if inHall then
       entry.hint = tr('tr_beacon_hall')
-    elseif obj.action == 'escort' and obj.space and obj.pos and not group.mainland then
-      targets = escortTargets(ctx, obj, targets)
+    elseif obj.action == 'escort' and ((obj.space and obj.pos) or obj.escortTo) and not group.mainland then
+      targets = escortTargets(self, ctx, obj, targets)
     elseif group.mainland and obj.space and obj.pos and #(obj.targets or {}) == 1 then
       anyStale = false -- the stage override supersedes the original placement
       local observed = {}
