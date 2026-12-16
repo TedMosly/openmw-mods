@@ -93,5 +93,14 @@ return {
     ['Escort Delyna Mandas to tel fyr.'] = 'Scorta Delyna Mandas fino a Tel Fyr.',
     ['Escort Pemenie to gnaar mok.'] = 'Scorta Pemenie fino a Gnaar Mok.',
     ['Escort Paur Maston to molag mar.'] = 'Scorta Paur Maston fino a Molag Mar.',
+    -- steps that wait for a counter or for days to pass
+    ['Free more than 30 slaves, then talk to Jobasha about "Twin Lamps".'] = 'Libera più di 30 schiavi, poi parla con Jobasha di "Lampade Gemelle".',
+    ['Wait 7 days, then talk to Svenja Snow-Song about "mead hall business" (choose: "Order mead from Skyrim").'] = 'Aspetta 7 giorni, poi parla con Svenja Snow-Song di "affari alla Sala dell\'Idromele" (scegli l\'idromele da Skyrim).',
+    ['Wait 5 days, then talk to Svenja Snow-Song about "mead hall business" (choose: "Send out hunters to kill snow bears and snow wolves, and return with their pelts").'] = 'Aspetta 5 giorni, poi parla con Svenja Snow-Song di "affari alla Sala dell\'Idromele" (scegli i cacciatori di orsi e lupi delle nevi).',
+    ['Wait a day while Yagrum Bagarn studies the artifact, then give him the Unique Dwemer Artifact (ask about "mythopoeic enchantments") (choose: "Please activate Wraithguard.").'] = 'Aspetta un giorno che Yagrum Bagarn studi l\'artefatto, poi dagli l\'Artefatto dwemer unico (chiedi di "incantesimi mitopoietici" e fagli attivare Wraithguard).',
+    ['Wait a day while Yagrum Bagarn studies the artifact, then give him the Unique Dwemer Artifact (ask about "mythopoeic enchantments") (choose: "Please activate Wraithguard").'] = 'Aspetta un giorno che Yagrum Bagarn studi l\'artefatto, poi dagli l\'Artefatto dwemer unico (chiedi di "incantesimi mitopoietici" e fagli attivare Wraithguard).',
+    ['Come back another day, then talk to Nibani Maesa about "My judgement" (choose: "Continue > Tell how I got corprus disease and was cured").'] = 'Torna un altro giorno e parla con Nibani Maesa di "mio giudizio" (racconta come hai preso il corprus e come sei guarito).',
+    ['Kill all eight grahls in the Caverns of Karstaag, then talk to Krish.'] = 'Uccidi tutti e otto i grahl nelle Caverne di Karstaag, poi parla con Krish.',
+    ['Kill all eight grahls in the Caverns of Karstaag, then talk to Krish about "get upstairs".'] = 'Uccidi tutti e otto i grahl nelle Caverne di Karstaag, poi parla con Krish di "andare di sopra".',
   },
 }

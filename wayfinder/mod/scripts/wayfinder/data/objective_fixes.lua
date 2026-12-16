@@ -84,6 +84,12 @@ for _, nord in ipairs({
 }) do
   colonyNords[#colonyNords + 1] = { type = 'dead', id = nord, count = 1 }
 end
+-- Steps whose dialogue needs a script counter or a wait the generated rule does not show (the INFO checks a global or
+-- one of the speaker's local variables): the hint says what is still needed, so the step no longer sends the player to
+-- an NPC who has nothing to say yet.
+local function hintOnly(old, new)
+  return { hintIf = { [old] = new } }
+end
 local fixes = {
   ['aefc20458a37439e'] = ritualOpen('bm_beasts', 50),
   ['6fb366b2c6fd34d7'] = ritualOpen('bm_beasts', 50),
@@ -164,6 +170,53 @@ local fixes = {
       ['Escort Sondaale of Shimmerene to Telasero, Lower Level.'] = 'Escort Sondaale of Shimmerene out of Telasero.',
     },
   },
+  -- Jobasha's thanks (FreedSlavesCounter > 30, counted by the slave scripts when a slave is freed)
+  ['1273438b82645eab'] = hintOnly(
+    'Talk to Jobasha about "Twin Lamps".',
+    'Free more than 30 slaves, then talk to Jobasha about "Twin Lamps".'
+  ),
+  -- Arnsa Thendas sells the Droth Dagger for 600 gold (PCGold >= 600, removed in the result)
+  ['c947bb2f1ee2a258'] = { requires = { { type = 'gold', count = 600 } } },
+  -- Svenja reports the mead and the pelts after 7 and 5 days (localdaysPassed)
+  ['d2d09a72efc330d1'] = hintOnly(
+    'Talk to Svenja Snow-Song about "mead hall business" (choose: "Order mead from Skyrim").',
+    'Wait 7 days, then talk to Svenja Snow-Song about "mead hall business" (choose: "Order mead from Skyrim").'
+  ),
+  ['14541668323a3a7f'] = hintOnly(
+    'Talk to Svenja Snow-Song about "mead hall business" (choose: "Send out hunters to kill snow bears and snow wolves, and return with their pelts").',
+    'Wait 5 days, then talk to Svenja Snow-Song about "mead hall business" (choose: "Send out hunters to kill snow bears and snow wolves, and return with their pelts").'
+  ),
+  -- Yagrum Bagarn needs a day with the artifact (dayspassed >= 1)
+  ['efb950b11b2ded4b'] = hintOnly(
+    'Give Unique Dwemer Artifact to Yagrum Bagarn (ask about "mythopoeic enchantments") (choose: "Please activate Wraithguard.").',
+    'Wait a day while Yagrum Bagarn studies the artifact, then give him the Unique Dwemer Artifact (ask about "mythopoeic enchantments") (choose: "Please activate Wraithguard.").'
+  ),
+  ['1c49f8f2a522acea'] = hintOnly(
+    'Give Unique Dwemer Artifact to Yagrum Bagarn (ask about "mythopoeic enchantments") (choose: "Please activate Wraithguard.").',
+    'Wait a day while Yagrum Bagarn studies the artifact, then give him the Unique Dwemer Artifact (ask about "mythopoeic enchantments") (choose: "Please activate Wraithguard.").'
+  ),
+  ['5e64dacdd235ad1b'] = hintOnly(
+    'Give Unique Dwemer Artifact to Yagrum Bagarn (ask about "mythopoeic enchantments") (choose: "Please activate Wraithguard").',
+    'Wait a day while Yagrum Bagarn studies the artifact, then give him the Unique Dwemer Artifact (ask about "mythopoeic enchantments") (choose: "Please activate Wraithguard").'
+  ),
+  ['7565bc0483228d56'] = hintOnly(
+    'Give Unique Dwemer Artifact to Yagrum Bagarn (ask about "mythopoeic enchantments") (choose: "Please activate Wraithguard").',
+    'Wait a day while Yagrum Bagarn studies the artifact, then give him the Unique Dwemer Artifact (ask about "mythopoeic enchantments") (choose: "Please activate Wraithguard").'
+  ),
+  -- Nibani Maesa judges you only on a later day: her day counter (localdaysPassed) must reach 2
+  ['844933ecb0d9f13c'] = hintOnly(
+    'Talk to Nibani Maesa about "My judgement" (choose: "Continue > Tell how I got corprus disease and was cured").',
+    'Come back another day, then talk to Nibani Maesa about "My judgement" (choose: "Continue > Tell how I got corprus disease and was cured").'
+  ),
+  -- Krish opens the way upstairs only once the eight grahls are dead (trollsdead == 8)
+  ['99105bb130696283'] = hintOnly(
+    'Talk to Krish.',
+    'Kill all eight grahls in the Caverns of Karstaag, then talk to Krish.'
+  ),
+  ['8833776d59d929cf'] = hintOnly(
+    'Talk to Krish about "get upstairs".',
+    'Kill all eight grahls in the Caverns of Karstaag, then talk to Krish about "get upstairs".'
+  ),
   ['928d490f5d60432a'] = journalAtLeast('tt_dagonfel', 100),
   ['ae13ea9528b1abf4'] = journalAtLeast('tt_dagonfel', 100, 'tt_aldsotha', 100),
   ['594c93124ea5b86f'] = journalAtLeast('tr08_hlaalu', 70),
