@@ -105,6 +105,7 @@ return {
     ['Wait a day while Yagrum Bagarn studies the artifact, then give him the Unique Dwemer Artifact (ask about "mythopoeic enchantments") (choose: "Please activate Wraithguard.").'] = 'Aspetta un giorno che Yagrum Bagarn studi l\'artefatto, poi dagli l\'Artefatto dwemer unico (chiedi di "incantesimi mitopoietici" e fagli attivare Wraithguard).',
     ['Wait a day while Yagrum Bagarn studies the artifact, then give him the Unique Dwemer Artifact (ask about "mythopoeic enchantments") (choose: "Please activate Wraithguard").'] = 'Aspetta un giorno che Yagrum Bagarn studi l\'artefatto, poi dagli l\'Artefatto dwemer unico (chiedi di "incantesimi mitopoietici" e fagli attivare Wraithguard).',
     ['Come back another day, then talk to Nibani Maesa about "My judgement" (choose: "Continue > Tell how I got corprus disease and was cured").'] = 'Torna un altro giorno e parla con Nibani Maesa di "mio giudizio" (racconta come hai preso il corprus e come sei guarito).',
+    ['Take off all your clothes and armor, then talk to Crassius Curio.'] = "Togliti tutti i vestiti e l'armatura, poi parla con Crassius Curio.",
     ['Kill all eight grahls in the Caverns of Karstaag, then talk to Krish.'] = 'Uccidi tutti e otto i grahl nelle Caverne di Karstaag, poi parla con Krish.',
     ['Kill all eight grahls in the Caverns of Karstaag, then talk to Krish about "get upstairs".'] = 'Uccidi tutti e otto i grahl nelle Caverne di Karstaag, poi parla con Krish di "andare di sopra".',
   },

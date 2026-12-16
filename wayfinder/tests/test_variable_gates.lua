@@ -56,6 +56,7 @@ if H.locale == nil or H.locale == 'en' then
   H.ok(hintOf('bm_meadhall_b', 10, 'Wait 7 days'), 'mead hall: wait 7 days for the mead')
   H.ok(hintOf('bm_meadhall_c', 10, 'Wait 5 days'), 'mead hall: wait 5 days for the hunters')
   H.ok(hintOf('cx_backpath', 25, 'Wait a day while Yagrum Bagarn'), 'Yagrum Bagarn: wait a day')
+  H.ok(hintOf('hh_crassius', 10, 'Take off all your clothes'), 'Crassius Curio: undress first')
   H.ok(hintOf('a2_6_incarnate', 3, 'Come back another day'), 'Nibani Maesa: come back another day')
 
   -- every new English hint has its Italian text
@@ -70,11 +71,22 @@ if H.locale == nil or H.locale == 'en' then
     '844933ecb0d9f13c',
     '99105bb130696283',
     '8833776d59d929cf',
+    '7ff83c1ae6e72f72',
   }) do
     for _, text in pairs(fixes[h].hintIf) do
       H.ok(it[text] ~= nil, 'Italian text for: ' .. text)
     end
   end
 end
+
+-- Rabinna's Inner Beauty: Rabinna died on the way (101); Vorar Helas still explains and takes the moon sugar
+local after = {}
+for _, o in ipairs(steps('mv_slavemule', 101)) do
+  local t = o.targets and o.targets[1]
+  if t and t.id == 'vorar helas' then
+    after[#after + 1] = o
+  end
+end
+H.ok(#after >= 1, 'Rabinna dead: Vorar Helas is the next step')
 
 H.done('test_variable_gates')

@@ -217,6 +217,11 @@ local fixes = {
     'Talk to Krish about "get upstairs".',
     'Kill all eight grahls in the Caverns of Karstaag, then talk to Krish about "get upstairs".'
   ),
+  -- Crassius Curio promotes you only with nothing on (his INFO checks PCClothingModifier <= 0)
+  ['7ff83c1ae6e72f72'] = hintOnly(
+    'Talk to Crassius Curio.',
+    'Take off all your clothes and armor, then talk to Crassius Curio.'
+  ),
   ['928d490f5d60432a'] = journalAtLeast('tt_dagonfel', 100),
   ['ae13ea9528b1abf4'] = journalAtLeast('tt_dagonfel', 100, 'tt_aldsotha', 100),
   ['594c93124ea5b86f'] = journalAtLeast('tr08_hlaalu', 70),
@@ -253,5 +258,8 @@ fixes.stages = {
   tg_ss_churchpolice = { at = { 60 }, gated = { { src = 'info:12110311893013414604' } } },
   -- Ahnassi: at 90 she gave the tip about the passage; thanking her writes 95 (INFO needs Romance_Ahnassi >= 85).
   romance_ahnassi = { at = { 90 }, gated = { { src = 'info:26858293782045022526' } } },
+  -- Rabinna's Inner Beauty: if Rabinna dies on the way (101), Vorar Helas still talks about Relam Arinith (-> 103,
+  -- his INFO needs Rabinna dead) and takes the 20 moon sugar (-> 109); both rows exist at other stages.
+  mv_slavemule = { at = { 101 }, gated = { '7ade366f042454c8', 'a30abd65203767f5' } },
 }
 return fixes
