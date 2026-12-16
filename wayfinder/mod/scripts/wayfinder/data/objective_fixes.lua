@@ -82,6 +82,64 @@ local fixes = {
   -- Razing the Forest: Unel Lloran is led to the roots in the abandoned mine shaft (colonyUnel); the rule has no
   -- destination of its own
   ['d104d96aa9a937f2'] = { escortTo = 'act_ex_colony_root_3' },
+  -- Escorts the generated rules give no destination: the cell whose GetPCCell check ends the escort, or the NPC
+  -- the companion must reach (GetDistance), read from each escort script
+  ['18bab392b74b2008'] = { escortTo = { cell = 'koal cave' } },
+  ['53ea513aeff63b13'] = { escortTo = { cell = 'koal cave' } },
+  ['f8f586e13bdac990'] = { escortTo = { cell = 'ebonheart, hawkmoth legion garrison' } },
+  ['871dbf40c13beb0c'] = { escortTo = { cell = 'pelagiad, halfway tavern' } },
+  ['4cc8435e5ebea51c'] = { escortTo = { cell = 'fort frostmoth, imperial cult shrine' } },
+  ['7cdd57e187d883a3'] = { escortTo = { cell = 'fort frostmoth, imperial cult shrine' } },
+  ['9a62a4672dbd0a6b'] = { escortTo = { cell = 'ebonheart, argonian mission' } },
+  ['d68089e3652b33c9'] = { escortTo = { cell = "balmora, vorar helas' house" } },
+  ['710f470532a8fd9a'] = { escortTo = { cell = "vivec, jobasha's rare books" } },
+  ['0ed51b4bce1dcdbb'] = { escortTo = { cell = "zainab camp, ashkhan's yurt" } },
+  ['fe956338d027a541'] = { escortTo = { cell = "zainab camp, ashkhan's yurt" } },
+  ['c3e56af98b0c8464'] = { escortTo = { cell = 'maar gan, shrine' } },
+  ['087046fab9fb48e3'] = { escortTo = { cell = 'ald velothi, outpost' } },
+  ['2adeec28fc95da8c'] = { escortTo = { cell = 'ald velothi, outpost' } },
+  ['5d21b88d415f13ed'] = { escortTo = { cell = "sterdecan's farmhouse" } },
+  ['ac9db6dcb02e71cb'] = { escortTo = { cell = "sterdecan's farmhouse" } },
+  ['e40ce005c47927d1'] = { escortTo = { cell = 'pelagiad, halfway tavern' } },
+  ['e52348588000f7fd'] = { escortTo = { cell = 'pelagiad, halfway tavern' } },
+  ['4af0af10386b73bd'] = { escortTo = 'novor drethan' },
+  ['891c727bd129ad66'] = { escortTo = 'novor drethan' },
+  ['4e7a238e756098b3'] = { escortTo = 'athyn sarethi' },
+  ['51e6e4584c1fdf5f'] = { escortTo = 'remasa othril' },
+  ['c30f75860301f6a6'] = { escortTo = 'galyn arvel' },
+  ['d2195f9c64151459'] = { escortTo = 'galyn arvel' },
+  -- these scripts end the escort once the player is no longer in the cell: lead the companion out of it
+  ['604b15c634ac12a9'] = { hintIf = { ['Escort Dandsa to Abernanit.'] = 'Escort Dandsa out of Abernanit.' } },
+  ['0fe7aaabe86684c0'] = {
+    hintIf = {
+      ['Escort Hannat Zainsubani to Mamaea, Sanctum of Awakening.'] = 'Escort Hannat Zainsubani out of Mamaea.',
+    },
+  },
+  ['0f249f34bbeb151c'] = {
+    hintIf = {
+      ['Escort Ragash gra-Shuzgub to Gnisis, Arvs-Drelen.'] = 'Escort Ragash gra-Shuzgub out of Arvs-Drelen.',
+    },
+  },
+  ['1d6e09e864deb069'] = {
+    hintIf = {
+      ['Escort Frelene Acques to Vivec, Hlaalu Prison Cells.'] = 'Escort Frelene Acques out of the Hlaalu Prison Cells in Vivec.',
+    },
+  },
+  ['795614bd888ba10f'] = {
+    hintIf = {
+      ['Escort Frelene Acques to Vivec, Hlaalu Prison Cells.'] = 'Escort Frelene Acques out of the Hlaalu Prison Cells in Vivec.',
+    },
+  },
+  ['10a022ecc106170f'] = {
+    hintIf = {
+      ['Escort Sondaale of Shimmerene to Telasero, Lower Level.'] = 'Escort Sondaale of Shimmerene out of Telasero.',
+    },
+  },
+  ['7ff50a19d1c7949f'] = {
+    hintIf = {
+      ['Escort Sondaale of Shimmerene to Telasero, Lower Level.'] = 'Escort Sondaale of Shimmerene out of Telasero.',
+    },
+  },
   ['928d490f5d60432a'] = journalAtLeast('tt_dagonfel', 100),
   ['ae13ea9528b1abf4'] = journalAtLeast('tt_dagonfel', 100, 'tt_aldsotha', 100),
   ['594c93124ea5b86f'] = journalAtLeast('tr08_hlaalu', 70),

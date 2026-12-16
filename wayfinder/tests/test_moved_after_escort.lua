@@ -57,4 +57,50 @@ H.eq(t and t.id, 'act_ex_colony_root_3', 'Unel beside the player: the escort lea
 o = escort(stepsAt(60, nil))
 t = o and o.targets and o.targets[1]
 H.eq(t and t.id, 'unel lloran', 'Unel not seen: the escort leads back to him')
+-- escorts read from their scripts: a cell to enter, an NPC to reach, or a place to leave
+local function escortAt(q, stage, space, companion)
+  if not data:groupOf(q) then
+    return nil
+  end
+  local st = State.new({ data = data })
+  st:resync({ [q] = { stage = stage, started = true, finished = false } })
+  local list = Resolver.new(data):resolve(st:group(q), {
+    space = space,
+    liveSpace = space,
+    from = { space = space, x = 0, y = 0, z = 0 },
+    stageOf = function(id)
+      return st:stageOf(id)
+    end,
+    count = function()
+      return 0
+    end,
+    live = function(id)
+      if id == companion then
+        return { { space = space, x = 50, y = 50, z = 0 } }
+      end
+      return {}
+    end,
+  })
+  return escort(list)
+end
+local e = escortAt('hr_finddalobar', 50, '@ext', 'mathis dalobar')
+if e then
+  H.eq(e.targets[1] and e.targets[1].space, 'maar gan, shrine', 'Mathis Dalobar: led to the Maar Gan shrine')
+end
+e = escortAt('hr_rescuesarethi', 50, 'ald-ruhn, sarethi manor', 'varvur sarethi')
+if e then
+  H.eq(e.targets[1] and e.targets[1].id, 'athyn sarethi', 'Varvur Sarethi: led to his father')
+end
+e = escortAt('il_damsel', 10, 'abernanit', 'dandsa')
+if e then
+  H.eq(e.targets[1] and e.targets[1].id, 'dandsa', 'Dandsa: no destination inside Abernanit')
+  if H.locale == 'en' then
+    H.eq(e.hint, 'Escort Dandsa out of Abernanit.', 'Dandsa: the escort leads out of Abernanit')
+  end
+end
+H.ok(
+  fixes['mathis dalobar'] and fixes['mathis dalobar'][1] == 'maar gan, shrine',
+  'Mathis is looked for where the escort ends'
+)
+
 H.done('test_moved_after_escort')

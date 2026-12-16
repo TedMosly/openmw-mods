@@ -84,6 +84,12 @@ return {
     ['Talk to Mehra Helas about "latest rumors".'] = 'Chiedi a Mehra Helas delle "latest rumors": deve parlarti di una nuova malattia. Se parla d\'altro (succede dopo «Un attacco a Mournhold»), vai direttamente da Nerile Andaren.',
     -- ms_jobhunt: Bols only talks about it once Ilnori has gone, which happens when you leave and come back
     ['Talk to Bols Indalen about "Ilnori Faustus".'] = 'Esci dalla Craftsmen\'s Hall e rientra: Ilnori Faustus se ne va. Poi parla con Bols Indalen di "Ilnori Faustus".',
+    -- escorts that end once the player has left the place
+    ['Escort Dandsa out of Abernanit.'] = 'Scorta Dandsa fuori da Abernanit.',
+    ['Escort Hannat Zainsubani out of Mamaea.'] = 'Scorta Hannat Zainsubani fuori da Mamaea.',
+    ['Escort Ragash gra-Shuzgub out of Arvs-Drelen.'] = 'Scorta Ragash gra-Shuzgub fuori da Arvs-Drelen.',
+    ['Escort Frelene Acques out of the Hlaalu Prison Cells in Vivec.'] = 'Scorta Frelene Acques fuori dalle prigioni Hlaalu di Vivec.',
+    ['Escort Sondaale of Shimmerene out of Telasero.'] = 'Scorta Sondaale di Shimmerene fuori da Telasero.',
     ['Escort Delyna Mandas to tel fyr.'] = 'Scorta Delyna Mandas fino a Tel Fyr.',
     ['Escort Pemenie to gnaar mok.'] = 'Scorta Pemenie fino a Gnaar Mok.',
     ['Escort Paur Maston to molag mar.'] = 'Scorta Paur Maston fino a Molag Mar.',

@@ -393,9 +393,14 @@ local function escortDestination(self, obj)
   if obj.space and obj.pos then
     return { space = obj.space, x = obj.pos[1], y = obj.pos[2], z = obj.pos[3], id = obj.space }
   end
-  local l = obj.escortTo and self.data and (self.data:locations(obj.escortTo) or {})[1]
+  local to = obj.escortTo
+  if type(to) == 'table' and to.cell then
+    -- a cell to enter: lead there, like a place to look for someone
+    return { space = to.cell, space_only = true, id = to.cell }
+  end
+  local l = type(to) == 'string' and self.data and (self.data:locations(to) or {})[1]
   if l then
-    return { space = l[1], x = l[2], y = l[3], z = l[4], id = obj.escortTo }
+    return { space = l[1], x = l[2], y = l[3], z = l[4], id = to }
   end
 end
 
