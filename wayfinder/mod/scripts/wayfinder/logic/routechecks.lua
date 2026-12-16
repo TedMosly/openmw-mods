@@ -6,11 +6,16 @@ Checks.__index = Checks
 
 -- providerPresent(wp): whether the NPC offering a travel service is there (true/false; nil when unknown). A
 -- boatman the game has not enabled yet (Raven Rock before the colony grows) is skipped like a missing door.
-function Checks.new(doorPresent, walkable, providerPresent)
-  return setmetatable(
-    { doors = {}, doorPresent = doorPresent, walkable = walkable, providerPresent = providerPresent },
-    Checks
-  )
+-- doorDest(node): the door a door node leads to ({ node, kind, space, x, y, z }; nil when unknown), so a later
+-- door of the route can be checked at its outside end while that end is loaded.
+function Checks.new(doorPresent, walkable, providerPresent, doorDest)
+  return setmetatable({
+    doors = {},
+    doorPresent = doorPresent,
+    walkable = walkable,
+    providerPresent = providerPresent,
+    doorDest = doorDest,
+  }, Checks)
 end
 
 function Checks:present(wp)
@@ -64,6 +69,34 @@ local function confirmed(times, id, now, delay)
   return now - times[id] >= delay
 end
 
+-- exterior doors this close are in loaded cells (the active grid reaches a whole cell around the player)
+local LOOKAHEAD = 6000
+
+-- A later door of the route, inside a building, that leads out to an exterior door close by: when that outside
+-- door is not there (the Factor's Estate has an exit for each of its three sites, and only the built one is
+-- enabled), the route must not use it. Checked from outside, before the player walks in.
+local function lookahead(self, route, from, now)
+  if not self.doorDest or from.space ~= '@ext' or not (route and route.steps) then
+    return
+  end
+  for _, s in ipairs(route.steps) do
+    if s.kind == 'door' and s.node and s.space ~= '@ext' and not self.doors[s.node] then
+      local d = self.doorDest(s.node)
+      if d and d.space == '@ext' and d.x and Compass.dist2d(d.x, d.y, from.x, from.y) <= LOOKAHEAD then
+        local key = 'exit:' .. s.node
+        if self.doorPresent(d) == false then
+          if confirmed(self.missing, key, now, 2) then
+            self.missing[key], self.doors[s.node] = nil, d
+            return 'missing exit ' .. s.node
+          end
+        else
+          self.missing[key] = nil
+        end
+      end
+    end
+  end
+end
+
 -- Return a reason only when navigation needs a fresh route.
 function Checks:observe(primary, from, now)
   local healed = false
@@ -78,6 +111,10 @@ function Checks:observe(primary, from, now)
   if not primary and next(self.unreachable) then
     self.unreachable, self.gaveUp = {}, true
     return 'no alternative to the partial path'
+  end
+  local exit = lookahead(self, primary and primary.route, from, now)
+  if exit then
+    return exit
   end
   local wp = primary and primary.wp
   if not wp or wp.final or not wp.node or not near(wp, from) then

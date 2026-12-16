@@ -627,7 +627,27 @@ local function providerPresent(wp)
   return false
 end
 
-local checks = RouteChecks.new(doorPresent, walkable, providerPresent)
+-- where a door node leads, from the world graph
+local function doorDest(node)
+  local w = data:world()
+  if not w then
+    return nil
+  end
+  local e = w.edges and w.edges[node]
+  local sp, xs, ys, zs = w.node_space, w.node_x, w.node_y, w.node_z
+  if not (e and sp and xs and ys and zs) then
+    return nil
+  end
+  for i = 1, #e, 3 do
+    if e[i + 2] == 'door' then
+      local to = e[i]
+      return { node = to, kind = 'door', space = sp[to], x = xs[to], y = ys[to], z = zs[to] }
+    end
+  end
+  return nil
+end
+
+local checks = RouteChecks.new(doorPresent, walkable, providerPresent, doorDest)
 local deadChanged = false
 local relevantDead = {} -- recordIds required dead by the current objectives
 local corpseOk = {} -- recordIds a "go to" step leads to: their body is the place to reach
