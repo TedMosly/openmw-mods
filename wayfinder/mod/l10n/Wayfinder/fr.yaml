@@ -288,6 +288,7 @@ tr_danso: "Parler à Danso Indulès dans le quartier du Temple pour rencontrer l
 tr_beacon_hall: "Parler à Senillos dans la Grande Salle de la Vierge d’airain. Prévoir une heure pour la rencontre et changer de zone pour atteindre la balise."
 hint_locked_after: "Après « {quest} » – {step}."
 hint_topic_undiscussed: "(sujet absent du journal, vérifier les options de dialogue)"
+hint_disposition: "(demande une disposition d'au moins {need} : persuadez ou soudoyez d'abord)"
 hint_actor_moved: "(absent de son lieu habituel, a pu se déplacer)"
 hint_actor_found: "(a changé de lieu, se trouve maintenant à {place})"
 place_outdoors: "en plein air"

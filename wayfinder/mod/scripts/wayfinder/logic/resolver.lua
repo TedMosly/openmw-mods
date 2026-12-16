@@ -689,6 +689,13 @@ local function resolveEntry(self, ctx, group, objs, obj, entry, keepTarget, miss
       entry.hint = ((entry.hint or ''):gsub('%.$', '')) .. ' ' .. tr('hint_topic_undiscussed') .. '.'
     end
   end
+  if obj.disposition then
+    entry.disposition = obj.disposition
+    entry.hint = ((entry.hint or ''):gsub('%.$', ''))
+      .. ' '
+      .. tr('hint_disposition', { need = obj.disposition })
+      .. '.'
+  end
   if keepTarget then
     entry.deadId = keepTarget
   end

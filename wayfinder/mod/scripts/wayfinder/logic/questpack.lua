@@ -71,6 +71,10 @@ return function(name, rows, quests)
         end
         obj.requires = reqs
       end
+      local disposition = type(fixes.disposition) == 'table' and fixes.disposition[row[1]]
+      if disposition then
+        obj.disposition = disposition
+      end
       stage.objectives[i] = obj
     end
   end
