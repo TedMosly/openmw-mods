@@ -65,6 +65,25 @@ end
 -- missing (a rule id, or { src = 'info:<id>' } to find the row of that dialogue in any locale's pack). Each stone script sets BM_Stones to a fixed stage (Water 60, Earth 62, Trees 64,
 -- Beasts 66, Sun 68, Wind 70), so the stage only says which stone was done last; the generated stages list only some
 -- stones (stage 62 has no Water). Every stage 60-70 gets all six, each shown while its ritual is open (see above).
+-- Under Siege (co_13): Falco takes the Tattered Note only once ColonyNord is 10, i.e. all ten fake Skaal in Raven
+-- Rock Mine are dead (his INFO checks the global before the note; UESP 'Bloodmoon:Under Siege' lists them). Before
+-- that he keeps repeating "go into the mine" even with the note in hand. Six of them are the mine's _b copies; the
+-- plain records stand outside for Drastic Measures (co_13a).
+local colonyNords = {}
+for _, nord in ipairs({
+  'alfbrand_b',
+  'audmund_b',
+  'balfring',
+  'bryngrim_b',
+  'eifid',
+  'fjorkvar',
+  'ormvard_b',
+  'toralf_b',
+  'valgeir_b',
+  'vigunn',
+}) do
+  colonyNords[#colonyNords + 1] = { type = 'dead', id = nord, count = 1 }
+end
 local fixes = {
   ['aefc20458a37439e'] = ritualOpen('bm_beasts', 50),
   ['6fb366b2c6fd34d7'] = ritualOpen('bm_beasts', 50),
@@ -82,6 +101,11 @@ local fixes = {
   -- Razing the Forest: Unel Lloran is led to the roots in the abandoned mine shaft (colonyUnel); the rule has no
   -- destination of its own
   ['d104d96aa9a937f2'] = { escortTo = 'act_ex_colony_root_3' },
+  ['1a2396948c5d9ac1'] = { requires = colonyNords },
+  ['12eff33fc265e7cc'] = { requires = colonyNords },
+  -- the French edition's own dialogue ids
+  ['e83a310e387f8cf1'] = { requires = colonyNords },
+  ['4e414ba150e63d40'] = { requires = colonyNords },
   -- Escorts the generated rules give no destination: the cell whose GetPCCell check ends the escort, or the NPC
   -- the companion must reach (GetDistance), read from each escort script
   ['18bab392b74b2008'] = { escortTo = { cell = 'koal cave' } },
