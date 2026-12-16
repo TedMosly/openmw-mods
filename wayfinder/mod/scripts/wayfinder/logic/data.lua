@@ -32,6 +32,24 @@ local function copyText(value)
   return copy
 end
 
+-- data/quest_title_fixes.lua: name and list quests the index hid only because their title entry lacked its flag
+local function fixTitles(mod, fixes)
+  local groups = type(mod) == 'table' and mod.groups
+  if type(groups) ~= 'table' or type(fixes) ~= 'table' then
+    return mod
+  end
+  local copy = nil
+  for gid, title in pairs(fixes) do
+    local g = groups[gid]
+    if type(g) == 'table' and g.hidden and not g.unobtainable and type(title) == 'string' then
+      copy = copy or copyText(mod)
+      copy.groups[gid].name = title
+      copy.groups[gid].hidden = false
+    end
+  end
+  return copy or mod
+end
+
 function Data:load(name)
   local c = self.cache[name]
   if c ~= nil then
@@ -43,6 +61,10 @@ function Data:load(name)
     ok, mod = pcall(self.require, fallback .. name)
   end
   if ok and type(mod) == 'table' then
+    if name == 'quests_index' then
+      local okFix, fixes = pcall(self.require, 'scripts.wayfinder.data.quest_title_fixes')
+      mod = fixTitles(mod, okFix and fixes or nil)
+    end
     local translate = fallback
       and self.translate
       and (name == 'quests_index' or name == 'starts' or name == 'places' or name:match('^quests%.'))

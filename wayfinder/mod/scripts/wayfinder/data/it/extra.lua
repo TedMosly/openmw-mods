@@ -44,6 +44,11 @@ return {
       },
     },
   },
+  -- titles of quests named by data/quest_title_fixes.lua (the Italian journal's own title entry)
+  quests = {
+    ["East Empire Company: The Factor's Estate"] = "Compagnia dell'Impero Orientale: La Proprietà dell'Agente Commissionario",
+    ['Blood Ties'] = 'Legami di Sangue',
+  },
   -- replacement "how to start" text for unstarted quests whose generated start is misleading
   startHints = {
     bm_ceremony2 = 'Da lupo mannaro, dormi: Hircine ti chiamerà in sogno.',

@@ -53,6 +53,7 @@ function M.new(opts)
   local extraSteps = X.steps or X
   local startNotes = X.startNotes or {}
   local startHints = X.startHints or {}
+  local extraQuests = X.quests or {}
   local nameMemo = {}
   local function live(id)
     if type(id) ~= 'string' then
@@ -184,7 +185,7 @@ function M.new(opts)
     for _, g in pairs(mod.groups or {}) do
       if type(g) == 'table' and type(g.name) == 'string' and not g.name_en then
         g.name_en = g.name
-        g.name = quests[g.name] or g.name
+        g.name = quests[g.name] or extraQuests[g.name] or g.name
         -- the installed game's own (translated) journal title wins, so every place shows the same name
         if self.liveTitle and not g.hidden and type(g.ids) == 'table' and g.ids[1] then
           local ok, t = pcall(self.liveTitle, g.ids[1])
