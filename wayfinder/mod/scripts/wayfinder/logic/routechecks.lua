@@ -4,8 +4,24 @@ local Compass = require('scripts.wayfinder.logic.compass')
 local Checks = {}
 Checks.__index = Checks
 
-function Checks.new(doorPresent, walkable)
-  return setmetatable({ doors = {}, doorPresent = doorPresent, walkable = walkable }, Checks)
+-- providerPresent(wp): whether the NPC offering a travel service is there (true/false; nil when unknown). A
+-- boatman the game has not enabled yet (Raven Rock before the colony grows) is skipped like a missing door.
+function Checks.new(doorPresent, walkable, providerPresent)
+  return setmetatable(
+    { doors = {}, doorPresent = doorPresent, walkable = walkable, providerPresent = providerPresent },
+    Checks
+  )
+end
+
+function Checks:present(wp)
+  if wp.kind == 'travel' then
+    return self.providerPresent and self.providerPresent(wp)
+  end
+  return self.doorPresent(wp)
+end
+
+local function checksPresence(self, wp)
+  return wp.kind == 'door' or (wp.kind == 'travel' and wp.ref ~= nil and self.providerPresent ~= nil)
 end
 
 local function near(wp, from)
@@ -52,7 +68,7 @@ end
 function Checks:observe(primary, from, now)
   local healed = false
   for id, door in pairs(self.doors) do
-    if near(door, from) and self.doorPresent(door) then
+    if near(door, from) and self:present(door) then
       self.doors[id], healed = nil, true
     end
   end
@@ -68,12 +84,12 @@ function Checks:observe(primary, from, now)
     return
   end
   local id = wp.node
-  if wp.kind == 'door' and not self.doors[id] then
-    if self.doorPresent(wp) ~= false then
+  if checksPresence(self, wp) and not self.doors[id] then
+    if self:present(wp) ~= false then
       self.missing[id] = nil
     elseif confirmed(self.missing, id, now, 2) then
       self.missing[id], self.doors[id] = nil, wp
-      return 'missing door ' .. id
+      return 'missing ' .. wp.kind .. ' ' .. id
     end
   end
   if self.gaveUp or from.space == '@ext' or self.checked[id] then

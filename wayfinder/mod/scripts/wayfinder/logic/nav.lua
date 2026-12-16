@@ -152,6 +152,7 @@ function Nav.waypointOf(route, space)
         kind = s.kind,
         label = s.label,
         node = s.node,
+        ref = s.ref, -- the door or service NPC record, checked against the game near the waypoint
         final = last and (s.kind == 'walk' or s.kind == nil),
         index = i,
         steps = n,

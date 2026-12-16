@@ -606,7 +606,25 @@ local function walkable(wp)
   end
 end
 
-local checks = RouteChecks.new(doorPresent, walkable)
+-- the NPC of a travel service among the loaded actors, enabled and alive (nil when nothing is loaded)
+local function providerPresent(wp)
+  local any = false
+  for _, a in ipairs(nearby.actors) do
+    any = true
+    local ok, here = pcall(function()
+      return a.recordId == wp.ref and a.enabled ~= false and not types.Actor.isDead(a)
+    end)
+    if ok and here then
+      return true
+    end
+  end
+  if not any then
+    return nil
+  end
+  return false
+end
+
+local checks = RouteChecks.new(doorPresent, walkable, providerPresent)
 local deadChanged = false
 local relevantDead = {} -- recordIds required dead by the current objectives
 local corpseOk = {} -- recordIds a "go to" step leads to: their body is the place to reach
