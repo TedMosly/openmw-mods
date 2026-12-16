@@ -36,6 +36,7 @@ H.eq(s.co_4, 'locked', 'either-side quest locked before the choice')
 -- sided with Carnius (CO_Choice 50): his quests open, Falco's are gone
 s = status({ co_choice = q(50) })
 H.eq(s.co_6a, 'available', 'Carnius quest available after siding with him')
+H.ok(s.co_9a ~= nil, 'Stop the Messenger offered after siding with Carnius')
 H.eq(s.co_6, nil, 'Falco quest gone after siding with Carnius')
 H.eq(s.co_12, nil, 'Falco quest gone after siding with Carnius (co_12)')
 H.eq(s.co_4, 'available', 'either-side quest available')
@@ -46,6 +47,7 @@ H.eq(s.co_12, 'available', 'Falco quest available after siding with him (co_12)'
 H.eq(s.co_6, 'locked', 'co_6 still waits for its own generated gate (co_5 done)')
 H.eq(s.co_6a, nil, 'Carnius quest gone after siding with Falco')
 H.eq(s.co_13a, nil, 'Carnius quest gone after siding with Falco (co_13a)')
+H.eq(s.co_9a, nil, 'Stop the Messenger gone after siding with Falco')
 
 -- generated gates are kept, the fix only adds to them
 local co10 = starts.co_10

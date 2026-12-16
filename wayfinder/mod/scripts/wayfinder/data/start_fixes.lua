@@ -261,6 +261,9 @@ local fixes = {
   co_13 = with(falco, 'colonystate', '==', 21),
   -- Carnius Magius only (ColonySide == 2)
   co_6a = carnius,
+  -- Stop the Messenger: Carnius gives it (his "messenger" line, Journal CO_9a 10); Race Against the Clock (co_9)
+  -- is Falco's version of the same events
+  co_9a = carnius,
   co_12a = carnius,
   co_13a = carnius,
 }
