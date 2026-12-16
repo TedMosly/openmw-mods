@@ -74,6 +74,47 @@ local function addSearchLocations(self, ctx, tid, c, scanned, out)
   end
 end
 
+-- an exterior spot this close is in the loaded cells, so an actor that should stand there would have been seen
+local HOLDER_SEEN = 2000
+
+-- whether the place where a holder should stand was covered by the last scan of loaded actors
+local function holderSpotSeen(ctx, c)
+  local from = ctx.from
+  if not from or ctx.liveSpace ~= ctx.space or from.space ~= c.space then
+    return false
+  end
+  if type(c.space) == 'string' and c.space:sub(1, 1) ~= '@' then
+    return true
+  end
+  if not (c.x and from.x) then
+    return false
+  end
+  local dx, dy = c.x - from.x, c.y - from.y
+  return dx * dx + dy * dy <= HOLDER_SEEN * HOLDER_SEEN
+end
+
+-- an item carried by an actor: their live position(s) replace the data spot (returns true then); when that spot is
+-- loaded and they are not there (a disabled copy of the NPC, like Bereditte Jastal's outdoor one), the spot is
+-- stale (second result) so the item's other places come first
+local function holderCandidates(ctx, c, tid, out)
+  local hl = ctx.live(c.holder)
+  if hl and #hl > 0 then
+    for _, p in ipairs(hl) do
+      out[#out + 1] = {
+        space = p.space or ctx.space,
+        x = p.x,
+        y = p.y,
+        z = p.z,
+        id = tid,
+        holder = c.holder,
+        live = true,
+      }
+    end
+    return true, false
+  end
+  return false, (ctx.scannedActor and ctx.scannedActor(c.holder) and holderSpotSeen(ctx, c)) or false
+end
+
 local function limitCandidates(ctx, out, stale)
   -- Apply the same preference before capping both direct and derived targets.
   if stale then
@@ -134,20 +175,10 @@ function Resolver:candidates(ids, ctx)
         end
         skip = true -- replaced by the live position(s)
       elseif c.holder and c.space == ctx.space and ctx.live then
-        local hl = ctx.live(c.holder)
-        if hl and #hl > 0 then
-          for _, p in ipairs(hl) do
-            out[#out + 1] = {
-              space = p.space or ctx.space,
-              x = p.x,
-              y = p.y,
-              z = p.z,
-              id = tid,
-              holder = c.holder,
-              live = true,
-            }
-          end
-          skip = true
+        local liveHolder, absent = holderCandidates(ctx, c, tid, out)
+        skip = liveHolder
+        if absent then
+          c.stale, stale = true, true
         end
       end
       if not skip then
