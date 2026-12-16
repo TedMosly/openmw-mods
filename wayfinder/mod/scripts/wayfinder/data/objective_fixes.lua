@@ -90,6 +90,14 @@ end
 local function hintOnly(old, new)
   return { hintIf = { [old] = new } }
 end
+local function needs(...)
+  local r = {}
+  for i = 1, select('#', ...) do
+    local g = select(i, ...)
+    r[#r + 1] = { type = 'journal', id = g[1], op = g[2], value = g[3] }
+  end
+  return { requires = r }
+end
 local fixes = {
   ['aefc20458a37439e'] = ritualOpen('bm_beasts', 50),
   ['6fb366b2c6fd34d7'] = ritualOpen('bm_beasts', 50),
@@ -222,6 +230,125 @@ local fixes = {
     'Talk to Crassius Curio.',
     'Take off all your clothes and armor, then talk to Crassius Curio.'
   ),
+  -- Steps whose every dialogue variant needs another quest's stage, which the generated rule left out: the step is
+  -- now shown as locked behind that quest instead of sending the player to an NPC who does not answer yet.
+  ['74cb5f7a41ea6697'] = needs({ 'a1_v_vivecinformants', '>=', 1 }), -- a1_7huleeyainformant -> 2
+  ['b7bc5d0cb878b478'] = needs({ 'a2_1_meetsulmatuul', '>=', 60 }), -- a2_2_6thhouse -> 2
+  ['07112c806c5767a5'] = needs({ 'a2_1_meetsulmatuul', '>=', 60 }), -- a2_2_6thhouse -> 5
+  ['21ba597087a61a40'] = needs({ 'a2_1_meetsulmatuul', '>=', 60 }), -- a2_2_6thhouse -> 5
+  ['31ce55052e647bbd'] = needs({ 'a2_1_meetsulmatuul', '>=', 60 }), -- a2_2_6thhouse -> 5
+  ['cf3f15aeee3e17d4'] = needs({ 'a2_1_meetsulmatuul', '>=', 60 }), -- a2_2_6thhouse -> 5
+  ['8dc8de3165a3c9c3'] = needs({ 'a2_1_meetsulmatuul', '>=', 60 }), -- a2_2_6thhouse -> 7
+  ['ca223d7500e315c1'] = needs({ 'a2_3_corpruscure', '>=', 10 }), -- a2_3_corprussafe -> 100
+  ['05b63b4946903bca'] = needs({ 'a2_6_incarnate', '>=', 1 }), -- b1_unifyurshilaku -> 5
+  ['97ef566e196bedba'] = needs({ 'a2_6_incarnate', '>=', 50 }), -- b3_zainabbride -> 4
+  ['79c9c9afc145abe2'] = needs({ 'a2_6_incarnate', '>=', 50 }), -- b3_zainabbride -> 5
+  ['516db9ab4f21ee45'] = needs(
+    { 'b4_killwarlovers', '>=', 5 },
+    { 'b4_robe', '>=', 1 },
+    { 'b4_waraxe', '>=', 1 }
+  ), -- b4_heartfire -> 5
+  ['65a71c0647c2fabe'] = needs(
+    { 'b4_killwarlovers', '>=', 5 },
+    { 'b4_robe', '>=', 1 },
+    { 'b4_waraxe', '>=', 1 }
+  ), -- b4_heartfire -> 5
+  ['a7cde4e9d60f60a8'] = needs(
+    { 'b4_killwarlovers', '>=', 5 },
+    { 'b4_robe', '>=', 1 },
+    { 'b4_waraxe', '>=', 1 }
+  ), -- b4_heartfire -> 5
+  ['071c014297e915d4'] = needs(
+    { 'b4_heartfire', '>=', 1 },
+    { 'b4_killwarlovers', '>=', 5 },
+    { 'b4_waraxe', '>=', 1 }
+  ), -- b4_robe -> 5
+  ['0f564989d635d25f'] = needs(
+    { 'b4_heartfire', '>=', 1 },
+    { 'b4_killwarlovers', '>=', 5 },
+    { 'b4_waraxe', '>=', 1 }
+  ), -- b4_robe -> 5
+  ['8e360867d8258732'] = needs(
+    { 'b4_heartfire', '>=', 1 },
+    { 'b4_killwarlovers', '>=', 5 },
+    { 'b4_waraxe', '>=', 1 }
+  ), -- b4_robe -> 5
+  ['8a5042fed0968dbe'] = needs(
+    { 'b4_heartfire', '>=', 1 },
+    { 'b4_killwarlovers', '>=', 5 },
+    { 'b4_robe', '>=', 1 }
+  ), -- b4_waraxe -> 5
+  ['c97aa92eba8a1861'] = needs(
+    { 'b4_heartfire', '>=', 1 },
+    { 'b4_killwarlovers', '>=', 5 },
+    { 'b4_robe', '>=', 1 }
+  ), -- b4_waraxe -> 5
+  ['ccf19354b1c9d118'] = needs(
+    { 'b4_heartfire', '>=', 1 },
+    { 'b4_killwarlovers', '>=', 5 },
+    { 'b4_robe', '>=', 1 }
+  ), -- b4_waraxe -> 5
+  ['774e813a60a97f60'] = needs({ 'a2_6_incarnate', '>=', 50 }), -- b5_arobarhort -> 10
+  ['48fac9b7446d3607'] = needs({ 'b5_sarethihort', '>=', 50 }), -- b5_arobarhort -> 50
+  ['6a1b50e4283ef37e'] = needs({ 'b5_sarethihort', '>=', 50 }), -- b5_arobarhort -> 50
+  ['03cb4389d23e68fa'] = needs({ 'a2_6_incarnate', '>=', 50 }), -- b5_llethrihort -> 10
+  ['0d1122cd310e5954'] = needs({ 'b5_sarethihort', '>=', 50 }), -- b5_llethrihort -> 50
+  ['8a575f4306c0869d'] = needs({ 'b5_sarethihort', '>=', 50 }), -- b5_llethrihort -> 50
+  ['bae706f2cd01df0c'] = needs({ 'a2_6_incarnate', '>=', 50 }), -- b5_morvaynhort -> 10
+  ['dcfd212f639fc86f'] = needs({ 'b5_sarethihort', '>=', 50 }), -- b5_morvaynhort -> 50
+  ['e5d08ababb77b217'] = needs({ 'b5_sarethihort', '>=', 50 }), -- b5_morvaynhort -> 50
+  ['9a998519f726ed54'] = needs({ 'a2_6_incarnate', '>=', 50 }), -- b5_ramoranhort -> 10
+  ['0790c37a610213a4'] = needs({ 'b5_sarethihort', '>=', 50 }), -- b5_ramoranhort -> 50
+  ['db33bbb73d95d157'] = needs({ 'b5_sarethihort', '>=', 50 }), -- b5_ramoranhort -> 50
+  ['51566cf07c49d094'] = needs({ 'a2_6_incarnate', '>=', 50 }), -- b5_sarethihort -> 10
+  ['e41c4ca262ebad91'] = needs({ 'a2_6_incarnate', '>=', 50 }), -- b5_sarethihort -> 25
+  ['10b346b6bd52ceff'] = needs(
+    { 'b5_arobarhort', '>=', 50 },
+    { 'b5_llethrihort', '>=', 50 },
+    { 'b5_morvaynhort', '>=', 50 },
+    { 'b5_ramoranhort', '>=', 50 },
+    { 'b5_sarethihort', '>=', 50 }
+  ), -- b5_venimhort -> 30
+  ['a60ae18b29f36c2c'] = needs({ 'bm_wolfgiver_a', '==', 10 }), -- bm_wolfgiver -> 80
+  ['7668c4ba3826f34f'] = needs({ 'ht_chroniclesnchuleft', '>=', 100 }), -- ht_dwemerlaw -> 110
+  ['cfb2f402491a3657'] = needs({ 'ht_chroniclesnchuleft', '>=', 100 }), -- ht_dwemerlaw -> 110 (fr)
+  ['a0f4a8cece050940'] = needs({ 'ht_fireandfaith', '>=', 100 }), -- ht_dwemerlaw -> 120
+  ['72099bd050dd88a0'] = needs({ 'ht_fireandfaith', '>=', 100 }), -- ht_dwemerlaw -> 120 (fr)
+  ['9076162b803cb530'] = needs({ 'ht_chroniclesnchuleft', '>=', 100 }, { 'ht_fireandfaith', '>=', 100 }), -- ht_dwemerlaw -> 130
+  ['ce80e1810941cb16'] = needs({ 'ht_chroniclesnchuleft', '>=', 100 }, { 'ht_fireandfaith', '>=', 100 }), -- ht_dwemerlaw -> 130 (fr)
+  ['bb73517422cb91cc'] = needs({ 'ht_chroniclesnchuleft', '>=', 100 }, { 'ht_fireandfaith', '>=', 100 }), -- ht_dwemerlaw -> 130
+  ['a48004dd6a239e31'] = needs({ 'ht_chroniclesnchuleft', '>=', 100 }, { 'ht_fireandfaith', '>=', 100 }), -- ht_dwemerlaw -> 130 (fr)
+  ['72cd652d05dcd600'] = needs({ 'ic12_dinner', '>=', 1 }), -- ic12_benunius -> 5
+  ['6f6197553c58f628'] = needs({ 'ic15_missing_not', '~=', 1 }), -- ic15_missing_limeware -> 50
+  ['73ad9b8dd0fd8ac2'] = needs({ 'ic15_missing_not', '~=', 1 }), -- ic15_missing_limeware -> 50 (fr)
+  ['6fb95683cb548293'] = needs({ 'ic15_missing_not', '~=', 1 }), -- ic15_missing_limeware -> 50
+  ['732ea26deffd9405'] = needs({ 'ic15_missing_not', '~=', 1 }), -- ic15_missing_limeware -> 50 (fr)
+  ['2068e886fb35539f'] = needs({ 'ic16_haunting_not', '~=', 1 }), -- ic16_haunting -> 50
+  ['aef3fc884a55edee'] = needs({ 'ic16_haunting_not', '~=', 1 }), -- ic16_haunting -> 50
+  ['fbb8e0fa9d9a9019'] = needs({ 'ic17_witch_not', '~=', 1 }), -- ic17_witch -> 50
+  ['71cc55932c8e070e'] = needs({ 'ic19_restless_not', '~=', 1 }), -- ic19_restless_spirit -> 50
+  ['75eab63ed51444d1'] = needs({ 'ic26_amanin_free', '>=', 5 }), -- ic26_amanin -> 60
+  ['8d2f1cc6c4b6236a'] = needs({ 'ic26_amanin_free', '>=', 5 }), -- ic26_amanin -> 60
+  ['54d70f62376c001c'] = needs({ 'ic27_oracle', '>=', 1 }), -- ic27_oracle_a -> 40
+  ['8f153eb777ae04eb'] = needs({ 'ic27_oracle', '>=', 1 }), -- ic27_oracle_a -> 45
+  ['1fb64f4307a90808'] = needs({ 'il_scrapmetal', '>=', 100 }), -- il_damsel -> 200
+  ['5487e8729cc0ba4f'] = needs({ 'il_scrapmetal', '>=', 100 }), -- il_damsel -> 200 (fr)
+  ['94951d63ee395e48'] = needs({ 'ms_bouncer_galms', '>=', 50 }), -- ms_bouncer -> 120
+  ['ffb508a933798b48'] = needs({ 'ms_bouncer_galms', '>=', 50 }), -- ms_bouncer -> 120
+  ['5a7f6600dd6e83fe'] = needs({ 'tg_ss_enamor', '>=', 100 }), -- tg_ss_greedyslaver -> 10
+  ['8648b9917d018af7'] = needs({ 'tg_ss_enamor', '>=', 100 }), -- tg_ss_greedyslaver -> 10 (fr)
+  ['28b2fd1578706a45'] = needs({ 'town_tel_vos', '>=', 10 }), -- town_tel_vos_ashur -> 5
+  ['366398bd9d6a62bf'] = needs(
+    { 'tr08_hlaalu_alen', '>=', 1 },
+    { 'tr08_hlaalu_berano', '>=', 1 },
+    { 'tr08_hlaalu_hloggar', '>=', 1 }
+  ), -- tr08_hlaalu -> 100
+  ['dcc10df65c7a27da'] = needs(
+    { 'tr08_hlaalu_alen_a', '>=', 1 },
+    { 'tr08_hlaalu_berano', '>=', 1 },
+    { 'tr08_hlaalu_hloggar', '>=', 1 }
+  ), -- tr08_hlaalu -> 110
+  ['7b65b23b2f9dbdc5'] = needs({ 'tr09_gee-pop', '>=', 10 }), -- tr09_granny -> 20
   ['928d490f5d60432a'] = journalAtLeast('tt_dagonfel', 100),
   ['ae13ea9528b1abf4'] = journalAtLeast('tt_dagonfel', 100, 'tt_aldsotha', 100),
   ['594c93124ea5b86f'] = journalAtLeast('tr08_hlaalu', 70),
