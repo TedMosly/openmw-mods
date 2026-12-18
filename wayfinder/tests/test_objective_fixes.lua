@@ -258,6 +258,37 @@ if data:groupOf('bm_earth') then
   H.ok(hints[30] and hints[40] and hints[30] ~= hints[40], 'bm_earth: the two strike orders read differently')
 end
 
+-- Every fix must find its row in every locale's packs: rule ids hash the locale's own texts, so a fix keyed by the id of
+-- one locale reaches the other locales through the equivalent rule (logic/questpack.lua). A key that hits nothing here
+-- is a fix that silently does nothing.
+do
+  local fixes = require('scripts.wayfinder.data.objective_fixes')
+  local questpack = require('scripts.wayfinder.logic.questpack')
+  local hits = questpack.hits
+  for _, info in pairs(data:index().groups) do
+    for _, qid in ipairs(info.ids or {}) do
+      data:quest(qid)
+    end
+  end
+  -- variants of a2_2_6thhouse -> 5 (Caius' report) that the French pack has under another confidence only
+  local noVariant = { fr = { ['07112c806c5767a5'] = true, ['31ce55052e647bbd'] = true } }
+  local lost = {}
+  local function check(label, tbl)
+    for k in pairs(tbl) do
+      if k:match('^%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x$') and not (hits[tbl] and hits[tbl][k]) then
+        -- a locale whose game files lack the dialogue altogether (another edition's INFO ids) has nothing to fix
+        if questpack.seenSrc[questpack.keySrc[k]] and not (noVariant[H.locale] or {})[k] then
+          lost[#lost + 1] = label .. k
+        end
+      end
+    end
+  end
+  check('', fixes)
+  check('disposition ', fixes.disposition)
+  table.sort(lost)
+  H.eq(#lost, 0, 'fix keys that match no row in this locale: ' .. table.concat(lost, ' '))
+end
+
 -- Guard for regenerated data: an "activate" row with no condition next to the same activation gated on another
 -- quest's step (the Skaal stone pattern) must carry a fix. Talk rows are left out on purpose: the same speaker
 -- often has a gated topic and an unrelated one, and hiding the second would be wrong.

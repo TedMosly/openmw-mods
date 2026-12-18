@@ -1,5 +1,6 @@
 -- Objective corrections applied when quest packs are decoded, for every locale (logic/questpack.lua).
--- Keyed by objective rule id (the hash shared by data/rules and data/<locale>/quests).
+-- Keyed by objective rule id (the hash shared by data/rules and data/<locale>/quests). The id of one locale is enough:
+-- the other locales' rows of the same game rule (same dialogue, stage, targets) get the fix too (logic/questpack.lua).
 --   requires : added to the objective's requirements (all must hold)
 --   action, any, targets : replace the generated ones
 --   hintIf : { [generated English hint] = better hint }; applied only when the row still has that text, so native

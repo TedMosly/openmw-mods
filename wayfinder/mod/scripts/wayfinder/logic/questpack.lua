@@ -5,6 +5,43 @@ if not okFix or type(fixes) ~= 'table' then
   fixes = {}
 end
 
+-- Rule ids hash the locale's own texts (stat requirements, names), so one game rule has another id in each
+-- language. The fix tables are keyed by the id found in one locale; a row whose id is not listed still gets the
+-- fix of the listed rule that is the same game rule: same source dialogue, stage, action, targets and
+-- non-textual requirements. Stat texts and the count of unreadable conditions (`unk`) differ per locale and are left
+-- out; the listed rules of the base locale stay distinct without them.
+local function sigOf(r)
+  local reqs = {}
+  for _, q in ipairs(r.requires or {}) do
+    if q.type ~= 'stat' then
+      local keys = {}
+      for k, v in pairs(q) do
+        keys[#keys + 1] = k .. '=' .. tostring(v)
+      end
+      table.sort(keys)
+      reqs[#reqs + 1] = table.concat(keys, ',')
+    end
+  end
+  table.sort(reqs)
+  return table.concat({
+    tostring(r.src),
+    tostring(r.action),
+    tostring(r.any),
+    tostring(r.confidence),
+    tostring(r.next),
+    tostring(r.failure),
+    tostring(r.prereq_of),
+    table.concat(r.targets or {}, ','),
+    table.concat(reqs, ';'),
+  }, '|')
+end
+
+--- Ids of the fixes that were applied (by rule id or by equivalent rule), for tests: hits[table][id] = true.
+-- The ids listed for one game rule in several locales all count once any of them applies.
+local hits = {}
+-- source dialogues of the rows decoded so far, and of every listed fix key (a locale may lack a dialogue altogether)
+local seenSrc, keySrc = {}, {}
+
 -- a stage row named by its rule id, or by { src = 'info:<id>' / 'script:<name>' } (the same in every locale's pack)
 local function rowMatches(rules, row, g)
   if type(g) == 'table' then
@@ -26,14 +63,47 @@ local function moveFirst(stage, rows, rules, list)
   end
 end
 
-return function(name, rows, quests)
+local function decode(name, rows, quests)
   local rules = require('scripts.wayfinder.data.rules.' .. name)
+  -- rule signature -> fix table key, per fix table, for the listed rules of this pack
+  local bySig, byKey, listedSrc = {}, {}, {}
+  for _, tbl in ipairs({ fixes, type(fixes.disposition) == 'table' and fixes.disposition or {} }) do
+    local index, keys = {}, {}
+    for k in pairs(tbl) do
+      if type(k) == 'string' and rules[k] then
+        local r = rules[k]()
+        local sig = sigOf(r)
+        keySrc[k] = r.src
+        index[sig] = k
+        keys[sig] = keys[sig] or {}
+        table.insert(keys[sig], k)
+        listedSrc[tostring(r.src)] = true
+      end
+    end
+    bySig[tbl], byKey[tbl] = index, keys
+  end
+  -- the fix of a row: its own id first, else the listed rule that is the same game rule
+  local function lookup(tbl, id, sig)
+    hits[tbl] = hits[tbl] or {}
+    local k = tbl[id] ~= nil and id or sig and bySig[tbl][sig]
+    if k then
+      -- the listed ids of the same game rule (one per locale) all count as found
+      for _, alias in ipairs(sig and byKey[tbl][sig] or { k }) do
+        hits[tbl][alias] = true
+      end
+      hits[tbl][k] = true
+      return tbl[k]
+    end
+  end
   local function expand(stage)
     for i, index in ipairs(stage.objectives) do
       local row = rows[index]
       local obj = rules[row[1]]()
       obj.hint, obj.topic, obj.choice, obj.space = row[2], row[3], row[4], row[5]
-      local fx = fixes[row[1]]
+      -- taken before the fixes add requirements to the rule
+      seenSrc[obj.src] = true
+      local sig = listedSrc[tostring(obj.src)] and sigOf(obj) or nil
+      local fx = lookup(fixes, row[1], sig)
       if fx then
         if fx.action then
           obj.action = fx.action
@@ -71,7 +141,7 @@ return function(name, rows, quests)
         end
         obj.requires = reqs
       end
-      local disposition = type(fixes.disposition) == 'table' and fixes.disposition[row[1]]
+      local disposition = type(fixes.disposition) == 'table' and lookup(fixes.disposition, row[1], sig)
       if disposition then
         obj.disposition = disposition
       end
@@ -143,3 +213,9 @@ return function(name, rows, quests)
   end
   return quests
 end
+
+return setmetatable({ hits = hits, seenSrc = seenSrc, keySrc = keySrc }, {
+  __call = function(_, name, rows, quests)
+    return decode(name, rows, quests)
+  end,
+})
