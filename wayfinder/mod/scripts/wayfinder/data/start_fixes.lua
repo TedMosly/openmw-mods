@@ -40,6 +40,8 @@ end
 -- Bloodmoon werewolf quests: WereChangeScript (BMStartUpScript -> WereCheckScript -> WereChangeScript) runs only
 -- while PCWerewolf == 1 and writes them from the dream played at each change into wolf form (a night's first
 -- change or a sleeping one) once BM_SkaalAttack >= 30. The generated hint named another script (werechange2script).
+-- These fixes state the script's whole condition, so the generated gates are dropped (the TR editions' data infers
+-- bm_bearhunt2 from bm_ceremony2 alone and would lock the dream after the Skaal Ceremony).
 local werewolfHint = {
   en = 'As a werewolf, sleep: Hircine calls you in a dream.',
   de = 'Schlafe als Werwolf: Hircine ruft dich im Traum.',
@@ -51,6 +53,7 @@ local SKAAL_ATTACK = { { id = 'bm_skaalattack', op = '>=', value = 30 } }
 local function werewolf(extra)
   local fx = {
     requireGlobals = { { global = 'pcwerewolf', op = '==', value = 1 } },
+    resetGates = true,
     hintScript = 'werechange2script',
     hintText = werewolfHint,
   }

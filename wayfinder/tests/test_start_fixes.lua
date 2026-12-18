@@ -197,6 +197,10 @@ do
     'available',
     'frost giant dream after the Skaal bear hunt'
   )
+  -- the werewolf fixes carry the script's whole condition: generated gates (TR data adds some) must not stack on it
+  for _, id in ipairs({ 'bm_ceremony2', 'bm_bearhunt2', 'bm_frostgiant2' }) do
+    H.ok(fixes[id] and fixes[id].resetGates, id .. ' drops generated gates')
+  end
 end
 
 -- rival Great Houses: a member of one never sees the others' quests; nothing hidden before factions are read
