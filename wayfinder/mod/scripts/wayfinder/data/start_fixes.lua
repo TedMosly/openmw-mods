@@ -37,8 +37,9 @@ local function with(t, name, op, value)
   out.requireGlobals = { { global = name, op = op, value = value } }
   return out
 end
--- Bloodmoon werewolf quests: werechange2Script runs only while PCWerewolf == 1 and starts them in dreams while the
--- werewolf sleeps (Ceremony, then the Skaal hunt, then the frost giant). The generated hint named the script.
+-- Bloodmoon werewolf quests: WereChangeScript (BMStartUpScript -> WereCheckScript -> WereChangeScript) runs only
+-- while PCWerewolf == 1 and writes them from the dream played at each change into wolf form (a night's first
+-- change or a sleeping one) once BM_SkaalAttack >= 30. The generated hint named another script (werechange2script).
 local werewolfHint = {
   en = 'As a werewolf, sleep: Hircine calls you in a dream.',
   de = 'Schlafe als Werwolf: Hircine ruft dich im Traum.',
@@ -46,6 +47,7 @@ local werewolfHint = {
   it = 'Da lupo mannaro, dormi: Hircine ti chiamerà in sogno.',
   ru = 'Станьте оборотнем и поспите: задание продолжится во сне.',
 }
+local SKAAL_ATTACK = { { id = 'bm_skaalattack', op = '>=', value = 30 } }
 local function werewolf(extra)
   local fx = {
     requireGlobals = { { global = 'pcwerewolf', op = '==', value = 1 } },
@@ -251,18 +253,25 @@ local fixes = {
   tt_dagonfel = { resetGates = true },
   -- mt_db_contact: Miun-Gei's "Dark Brotherhood" INFO has no conditions and writes MT_DB_Contact 50; only Eno
   -- Hlaalu's line (stage 10) needs Morag Tong rank 2. So it is in no faction list.
-  -- Order of the dreams (werechange2script, wereDreamScript1-3): the Ceremony dream only while BM_Ceremony1 is
-  -- untouched; the bear hunt dream after either Ceremony part is done; the frost giant dream after either bear
-  -- hunt part. The scripts also ask BM_BearHunt1/BM_FrostGiant1 == 0 on one of their two paths only (and that
-  -- name is no global), so it is not used here: the quest is never hidden while a path can still start it.
-  bm_ceremony2 = werewolf({ excludedBy = { 'bm_ceremony1' } }),
+  -- Order of the dreams in WereChangeScript, all inside `if BM_SkaalAttack >= 30` (so all three need that stage):
+  -- the Ceremony dream only while BM_Ceremony1 is untouched; the bear hunt dream after either Ceremony part
+  -- is done (BM_Ceremony2 100 in the same dream sequence, or BM_Ceremony1 100 when first dreaming); the frost giant
+  -- dream after either bear hunt part. The script also asks BM_BearHunt1 == 0 / BM_FrostGiant1 == 0, but only on
+  -- the Skaal path (nothing dreamed yet); once the previous dream was played (dreamcount 1 or 2) the next quest
+  -- starts without it, so those checks would hide a quest that can still start and are not used.
+  bm_ceremony2 = werewolf({
+    excludedBy = { 'bm_ceremony1' },
+    gates = SKAAL_ATTACK,
+  }),
   bm_bearhunt2 = werewolf({
+    gates = SKAAL_ATTACK,
     gatesAny = {
       { id = 'bm_ceremony2', op = '>=', value = 100 },
       { id = 'bm_ceremony1', op = '>=', value = 100 },
     },
   }),
   bm_frostgiant2 = werewolf({
+    gates = SKAAL_ATTACK,
     gatesAny = {
       { id = 'bm_bearhunt2', op = '>=', value = 100 },
       { id = 'bm_bearhunt1', op = '>=', value = 100 },

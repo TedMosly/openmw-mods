@@ -156,15 +156,47 @@ do
     end
     return out
   end
-  local s0 = st({})
+  local s0 = st({ bm_skaalattack = 30 })
   H.eq(s0.bm_ceremony2, 'available', 'werewolf: Ceremony dream available')
   H.eq(s0.bm_bearhunt2, 'locked', 'bear hunt dream waits for the Ceremony')
   H.eq(s0.bm_frostgiant2, 'locked', 'frost giant dream waits for the bear hunt')
-  H.eq(st({ bm_ceremony1 = 10 }).bm_ceremony2, nil, 'Ceremony dream gone once the Skaal Ceremony began')
-  H.eq(st({ bm_ceremony2 = 100 }).bm_bearhunt2, 'available', 'bear hunt dream after the Ceremony dream')
-  H.eq(st({ bm_ceremony1 = 100 }).bm_bearhunt2, 'available', 'bear hunt dream after the Skaal Ceremony')
-  H.eq(st({ bm_bearhunt2 = 100 }).bm_frostgiant2, 'available', 'frost giant dream after the bear hunt dream')
-  H.eq(st({ bm_bearhunt1 = 100 }).bm_frostgiant2, 'available', 'frost giant dream after the Skaal bear hunt')
+  -- WereChangeScript plays the quest dreams only once BM_SkaalAttack >= 30
+  H.eq(st({ bm_skaalattack = 20 }).bm_ceremony2, 'locked', 'Ceremony dream locked before BM_SkaalAttack 30')
+  H.eq(
+    st({ bm_ceremony2 = 100, bm_skaalattack = 20 }).bm_bearhunt2,
+    'locked',
+    'bear hunt dream: Skaal attack gate'
+  )
+  H.eq(
+    st({ bm_bearhunt2 = 100, bm_skaalattack = 20 }).bm_frostgiant2,
+    'locked',
+    'frost giant dream: Skaal gate'
+  )
+  H.eq(
+    st({ bm_ceremony1 = 10, bm_skaalattack = 30 }).bm_ceremony2,
+    nil,
+    'Ceremony dream gone once the Skaal Ceremony began'
+  )
+  H.eq(
+    st({ bm_ceremony2 = 100, bm_skaalattack = 30 }).bm_bearhunt2,
+    'available',
+    'bear hunt dream after the Ceremony dream'
+  )
+  H.eq(
+    st({ bm_ceremony1 = 100, bm_skaalattack = 30 }).bm_bearhunt2,
+    'available',
+    'bear hunt dream after the Skaal Ceremony'
+  )
+  H.eq(
+    st({ bm_bearhunt2 = 100, bm_skaalattack = 30 }).bm_frostgiant2,
+    'available',
+    'frost giant dream after the bear hunt dream'
+  )
+  H.eq(
+    st({ bm_bearhunt1 = 100, bm_skaalattack = 30 }).bm_frostgiant2,
+    'available',
+    'frost giant dream after the Skaal bear hunt'
+  )
 end
 
 -- rival Great Houses: a member of one never sees the others' quests; nothing hidden before factions are read
