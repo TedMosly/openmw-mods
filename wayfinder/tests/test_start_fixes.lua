@@ -139,6 +139,33 @@ do
   )
 end
 
+-- werewolf dreams come in order: Ceremony (only while BM_Ceremony1 is untouched), bear hunt, frost giant
+do
+  local function st(stages)
+    local S = State.new({ data = data })
+    local quests = {}
+    for id, stage in pairs(stages) do
+      quests[id] = { stage = stage, started = true, finished = stage >= 100 }
+    end
+    S:resync(quests)
+    S:setGlobals({ pcwerewolf = 1 })
+    local out = {}
+    for _, g in ipairs(S:unstartedGroups()) do
+      out[g.id] = g.status
+    end
+    return out
+  end
+  local s0 = st({})
+  H.eq(s0.bm_ceremony2, 'available', 'werewolf: Ceremony dream available')
+  H.eq(s0.bm_bearhunt2, 'locked', 'bear hunt dream waits for the Ceremony')
+  H.eq(s0.bm_frostgiant2, 'locked', 'frost giant dream waits for the bear hunt')
+  H.eq(st({ bm_ceremony1 = 10 }).bm_ceremony2, nil, 'Ceremony dream gone once the Skaal Ceremony began')
+  H.eq(st({ bm_ceremony2 = 100 }).bm_bearhunt2, 'available', 'bear hunt dream after the Ceremony dream')
+  H.eq(st({ bm_ceremony1 = 100 }).bm_bearhunt2, 'available', 'bear hunt dream after the Skaal Ceremony')
+  H.eq(st({ bm_bearhunt2 = 100 }).bm_frostgiant2, 'available', 'frost giant dream after the bear hunt dream')
+  H.eq(st({ bm_bearhunt1 = 100 }).bm_frostgiant2, 'available', 'frost giant dream after the Skaal bear hunt')
+end
+
 -- rival Great Houses: a member of one never sees the others' quests; nothing hidden before factions are read
 do
   local function st(factions)

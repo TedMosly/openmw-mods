@@ -3,6 +3,7 @@
 --   gates      : added to the entry's gates (all must hold)
 --   resetGates : true = drop the generated gates of the entry first (they came from one of several starting lines
 --                and wrongly lock the others); the fix's own `gates` then apply alone
+--   gatesAny   : like gates, but one of them is enough (locked while none holds)
 --   excludedBy : the quest can no longer be started once one holds ({id, op, value}, or a quest id = "started")
 --   requireFaction : the player must belong to it; not a member -> locked (named after the faction)
 --   requireRank    : with requireFaction, the minimum rank the starting INFO asks for (counted from 0, as in
@@ -39,8 +40,12 @@ end
 local werewolfHint = {
   ['Continue the quest (unknown trigger: script werechange2script).'] = 'As a werewolf, sleep: Hircine calls you in a dream.',
 }
-local function werewolf()
-  return { requireGlobals = { { global = 'pcwerewolf', op = '==', value = 1 } }, hintIf = werewolfHint }
+local function werewolf(extra)
+  local fx = { requireGlobals = { { global = 'pcwerewolf', op = '==', value = 1 } }, hintIf = werewolfHint }
+  for k, v in pairs(extra or {}) do
+    fx[k] = v
+  end
+  return fx
 end
 -- Great Houses: the INFOs that start these quests require the player to belong to that house (PC faction), and the
 -- three houses exclude each other, so a member of a rival house can never start them (UESP: only one house, except
@@ -236,9 +241,23 @@ local fixes = {
   tt_dagonfel = { resetGates = true },
   -- mt_db_contact: Miun-Gei's "Dark Brotherhood" INFO has no conditions and writes MT_DB_Contact 50; only Eno
   -- Hlaalu's line (stage 10) needs Morag Tong rank 2. So it is in no faction list.
-  bm_ceremony2 = werewolf(),
-  bm_bearhunt2 = werewolf(),
-  bm_frostgiant2 = werewolf(),
+  -- Order of the dreams (werechange2script, wereDreamScript1-3): the Ceremony dream only while BM_Ceremony1 is
+  -- untouched; the bear hunt dream after either Ceremony part is done; the frost giant dream after either bear
+  -- hunt part. The scripts also ask BM_BearHunt1/BM_FrostGiant1 == 0 on one of their two paths only (and that
+  -- name is no global), so it is not used here: the quest is never hidden while a path can still start it.
+  bm_ceremony2 = werewolf({ excludedBy = { 'bm_ceremony1' } }),
+  bm_bearhunt2 = werewolf({
+    gatesAny = {
+      { id = 'bm_ceremony2', op = '>=', value = 100 },
+      { id = 'bm_ceremony1', op = '>=', value = 100 },
+    },
+  }),
+  bm_frostgiant2 = werewolf({
+    gatesAny = {
+      { id = 'bm_bearhunt2', op = '>=', value = 100 },
+      { id = 'bm_bearhunt1', op = '>=', value = 100 },
+    },
+  }),
   -- The Mournhold attack: fab_attack_1 starts it once Almalexia has the Mazed Band (TR_MazedBand 100) and a day
   -- has passed; the generated hint says so but had no gate.
   tr_mhattack = { gates = { { id = 'tr_mazedband', op = '>=', value = 100 } } },

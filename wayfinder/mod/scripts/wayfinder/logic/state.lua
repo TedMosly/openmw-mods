@@ -402,6 +402,58 @@ local function excludedStart(self, s)
   return excluded
 end
 
+--- Why a start cannot be taken yet: list of { id, name }, empty when nothing blocks it.
+local function startLocks(self, s)
+  local locked, seen = {}, {}
+  -- the starting dialogue needs a faction the player is not in (only once factions were read)
+  local fac = s.requireFaction
+  if fac and self.factions and not self.factions[fac] then
+    local n = (self.factionName and self.factionName(fac)) or Text.humanize(fac)
+    seen[n] = true
+    locked[#locked + 1] = { id = 'faction:' .. fac, name = n }
+  end
+  -- a member below the rank the starting dialogue asks for (only once that rank was read)
+  local need = s.requireRank
+  local have = fac
+    and need
+    and self.factions
+    and self.factions[fac]
+    and self.factionRanks
+    and self.factionRanks[fac]
+  if have and have < need then
+    local n = (self.factionRankName and self.factionRankName(fac, need))
+      or ((self.factionName and self.factionName(fac)) or Text.humanize(fac)) .. ' ' .. (need + 1)
+    seen[n] = true
+    locked[#locked + 1] = { id = 'rank:' .. fac .. ':' .. need, name = n }
+  end
+  for _, gate in ipairs(s.gates or {}) do
+    if not compare(gate.op or '>=', self:stageOf(gate.id) or 0, gate.value or 0) then
+      local n = gateName(self, gate.id)
+      if not seen[n] then
+        seen[n] = true
+        locked[#locked + 1] = { id = gate.id, name = n }
+      end
+    end
+  end
+  -- gatesAny: one of these journal conditions is enough (the starting scripts accept either predecessor)
+  if s.gatesAny and #s.gatesAny > 0 then
+    local names, met = {}, false
+    for _, gate in ipairs(s.gatesAny) do
+      if compare(gate.op or '>=', self:stageOf(gate.id) or 0, gate.value or 0) then
+        met = true
+        break
+      end
+      names[#names + 1] = gateName(self, gate.id)
+    end
+    local n = table.concat(names, ' / ')
+    if not met and not seen[n] then
+      seen[n] = true
+      locked[#locked + 1] = { id = s.gatesAny[1].id, name = n }
+    end
+  end
+  return locked
+end
+
 -- for every group of starts.lua with no started id. Sorted by name; rebuilt when the state revision changes.
 function State:unstartedGroups()
   if self._unst and self._unstRev == self.rev then
@@ -421,37 +473,7 @@ function State:unstartedGroups()
       for _, id in ipairs(info and info.ids or { gid }) do
         ids[#ids + 1] = id
       end
-      local locked, seen = {}, {}
-      -- the starting dialogue needs a faction the player is not in (only once factions were read)
-      local fac = s.requireFaction
-      if fac and self.factions and not self.factions[fac] then
-        local n = (self.factionName and self.factionName(fac)) or Text.humanize(fac)
-        seen[n] = true
-        locked[#locked + 1] = { id = 'faction:' .. fac, name = n }
-      end
-      -- a member below the rank the starting dialogue asks for (only once that rank was read)
-      local need = s.requireRank
-      local have = fac
-        and need
-        and self.factions
-        and self.factions[fac]
-        and self.factionRanks
-        and self.factionRanks[fac]
-      if have and have < need then
-        local n = (self.factionRankName and self.factionRankName(fac, need))
-          or ((self.factionName and self.factionName(fac)) or Text.humanize(fac)) .. ' ' .. (need + 1)
-        seen[n] = true
-        locked[#locked + 1] = { id = 'rank:' .. fac .. ':' .. need, name = n }
-      end
-      for _, gate in ipairs(s.gates or {}) do
-        if not compare(gate.op or '>=', self:stageOf(gate.id) or 0, gate.value or 0) then
-          local n = gateName(self, gate.id)
-          if not seen[n] then
-            seen[n] = true
-            locked[#locked + 1] = { id = gate.id, name = n }
-          end
-        end
-      end
+      local locked = startLocks(self, s)
       local g = {
         id = gid,
         name = name,

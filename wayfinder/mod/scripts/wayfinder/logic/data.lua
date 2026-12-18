@@ -125,6 +125,9 @@ function Data:starts()
         g[#g + 1] = x
       end
       e.gates = g
+      if fx.gatesAny then
+        e.gatesAny = fx.gatesAny
+      end
       if fx.requireFaction then
         e.requireFaction = fx.requireFaction
         e.requireRank = fx.requireRank
