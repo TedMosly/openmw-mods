@@ -15,7 +15,7 @@ Lua-моды для [OpenMW](https://openmw.org) — открытого движ
 
 | Мод | Что делает | Версия | Скачать |
 | --- | --- | --- | --- |
-| [**Wayfinder**](wayfinder/README.ru.md) | Журнал, компас и маршруты по Вварденфеллу и материку. Есть отдельные сборки для Tamriel Rebuilt. | 2.1.0 | [Релизы](https://github.com/volcmen/openmw-mods/releases/tag/wayfinder-v2.1.0) |
+| [**Wayfinder**](wayfinder/README.ru.md) | Журнал, компас и маршруты по Вварденфеллу и материку. Есть отдельные сборки для Tamriel Rebuilt. | 2.1.1 | [Релизы](https://github.com/volcmen/openmw-mods/releases/tag/wayfinder-v2.1.1) |
 
 <p align="center">
   <a href="wayfinder/README.ru.md"><img src="wayfinder/docs/media/cover.webp" alt="Wayfinder" width="820"></a>

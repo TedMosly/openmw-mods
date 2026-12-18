@@ -2,7 +2,7 @@
 
 <img src="docs/media/cover.webp" alt="Wayfinder" width="900">
 
-[English](README.md) · **Русский** · [Nexus Mods](https://www.nexusmods.com/morrowind/mods/61212) · [Скачать 2.1.0](https://github.com/volcmen/openmw-mods/releases/tag/wayfinder-v2.1.0)
+[English](README.md) · **Русский** · [Nexus Mods](https://www.nexusmods.com/morrowind/mods/61212) · [Скачать 2.1.1](https://github.com/volcmen/openmw-mods/releases/tag/wayfinder-v2.1.1)
 
 [Видео о моде · 48 с](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.0.0/Wayfinder-2.0.0.mp4) · [Субтитры](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.0.0/Wayfinder-2.0.0.ru.srt) · [15 снимков игры](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.0.0/Wayfinder-15-Lossless.zip)
 
@@ -54,15 +54,15 @@
 
 ## Установка
 
-В Base 495 записей. В каждой сборке с материком 1 523 записи, включая задания из Base. Часть заданий исключает друг друга.
+В Base 497 записей. В каждой сборке с материком 1 525 записей, включая задания из Base. Часть заданий исключает друг друга.
 
 Понадобятся [OpenMW](https://openmw.org/downloads/), *Morrowind*, *Tribunal* и *Bloodmoon*. Выбери **один** архив под свой набор дополнений.
 
 | Архив | Состав игры |
 | --- | --- |
-| [Base](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.1.0/wayfinder-2.1.0.zip) | Morrowind и оба официальных дополнения |
-| [TR](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.1.0/wayfinder-2.1.0-TR.zip) | Также Tamriel_Data и TR_Mainland |
-| [TR-Factions](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.1.0/wayfinder-2.1.0-TR-Factions.zip) | Всё из TR и включённый `TR_Factions.esp` |
+| [Base](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.1.1/wayfinder-2.1.1.zip) | Morrowind и оба официальных дополнения |
+| [TR](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.1.1/wayfinder-2.1.1-TR.zip) | Также Tamriel_Data и TR_Mainland |
+| [TR-Factions](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.1.1/wayfinder-2.1.1-TR-Factions.zip) | Всё из TR и включённый `TR_Factions.esp` |
 
 Сохрани копию профиля и сохранения. Замени прежнюю папку Wayfinder чистой папкой из архива. Добавь её в каталоги данных лаунчера и включи `wayfinder.omwscripts` один раз. Для версии 1С укажи `encoding=win1251` в `openmw.cfg`.
 

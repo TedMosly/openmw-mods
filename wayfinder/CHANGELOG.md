@@ -4,6 +4,43 @@ All notable changes to Wayfinder. Format: [Keep a Changelog](https://keepachange
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-18
+
+**Wayfinder 2.1.1 · Quest fixes from Tribunal and Bloodmoon**
+
+A bug-fix release. Your settings and saves carry over unchanged.
+
+### Choose one download
+
+| Edition | Use with | Quest guidance |
+| --- | --- | --- |
+| [Base](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.1.1/wayfinder-2.1.1.zip) | Morrowind, Tribunal and Bloodmoon | English, Русский, Deutsch, Français, Italiano |
+| [TR](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.1.1/wayfinder-2.1.1-TR.zip) | Base game and expansions with Tamriel_Data 26.08 and Tamriel Rebuilt 26.11.19 | English, Русский |
+| [TR-Factions](https://github.com/volcmen/openmw-mods/releases/download/wayfinder-v2.1.1/wayfinder-2.1.1-TR-Factions.zip) | Same as TR with `TR_Factions.esp` enabled | English, Русский |
+
+### Quest steps
+
+- The Skaal Test of Loyalty lists every stone you still need. The Ritual of the Sun offers the ice wall only once you hold the Flaming Eye, and the Ritual of Earth points at the three stalagmites with the order to strike them.
+- Escorts lead to their destination. A target or item carrier who has died is found at the body, and a carrier who is not where the data expects is looked for elsewhere.
+- Steps that need an earlier stage, a higher disposition or a wait now say so. Each step is shown once, and of two equal steps the one you can do now is kept.
+- Route steps use the names from your game instead of record ids, in every language. Routes skip travel services whose operator is missing and house doors that are not built yet.
+- The Factor's Estate and Blood Ties appear in the journal.
+
+### Quest starts
+
+- Faction quests stay locked until you join, and rank quests until you reach the rank they ask for. Quests of rival Great Houses are hidden, unless you joined both houses.
+- Expelled members see their faction's quests as locked until they are reinstated.
+- Quests that need another quest first now wait for it, including the werewolf dreams, the Thirsk mead hall follow-ups and the East Empire Company on Carnius' side.
+- Corprus Stalker, Dagon Fel and the Dark Brotherhood contact are available to every player, as in the game.
+
+Thanks to [@TedMosly](https://github.com/volcmen/openmw-mods/pull/5) for finding and fixing most of these while playing.
+
+### Updating from an earlier version
+
+Back up your save and profile. Replace the old **Wayfinder** folder with a clean copy from one archive and enable `wayfinder.omwscripts` once.
+
+[English guide](https://github.com/volcmen/openmw-mods/blob/wayfinder-v2.1.1/wayfinder/README.md) · [Инструкция на русском](https://github.com/volcmen/openmw-mods/blob/wayfinder-v2.1.1/wayfinder/README.ru.md) · [Guida in italiano](https://github.com/volcmen/openmw-mods/blob/wayfinder-v2.1.1/wayfinder/mod/LEGGIMI_IT.md) · [Report a problem](https://github.com/volcmen/openmw-mods/issues/new/choose)
+
 ## [2.1.0] - 2026-12-13
 
 **Wayfinder 2.1.0 · Five interface languages in every edition**
