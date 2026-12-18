@@ -9,17 +9,32 @@ end
 -- language. The fix tables are keyed by the id found in one locale; a row whose id is not listed still gets the
 -- fix of the listed rule that is the same game rule: same source dialogue, stage, action, targets and
 -- non-textual requirements. Stat texts and the count of unreadable conditions (`unk`) differ per locale and are left
--- out; the listed rules of the base locale stay distinct without them.
+-- out, so two listed keys can share a signature (one game rule listed under two ids, or two rules that differ only
+-- in stat text). The row's own id always wins; for an id that is not listed the fixes of all listed keys with that
+-- signature are merged (`mergeFixes`), and tests/test_objective_fixes.lua fails when they conflict.
+local function serialize(v)
+  if type(v) ~= 'table' then
+    return tostring(v)
+  end
+  local keys = {}
+  for k in pairs(v) do
+    keys[#keys + 1] = k
+  end
+  table.sort(keys, function(a, b)
+    return tostring(a) < tostring(b)
+  end)
+  local out = {}
+  for i, k in ipairs(keys) do
+    out[i] = tostring(k) .. '=' .. serialize(v[k])
+  end
+  return '{' .. table.concat(out, ',') .. '}'
+end
+
 local function sigOf(r)
   local reqs = {}
   for _, q in ipairs(r.requires or {}) do
     if q.type ~= 'stat' then
-      local keys = {}
-      for k, v in pairs(q) do
-        keys[#keys + 1] = k .. '=' .. tostring(v)
-      end
-      table.sort(keys)
-      reqs[#reqs + 1] = table.concat(keys, ',')
+      reqs[#reqs + 1] = serialize(q)
     end
   end
   table.sort(reqs)
@@ -34,6 +49,65 @@ local function sigOf(r)
     table.concat(r.targets or {}, ','),
     table.concat(reqs, ';'),
   }, '|')
+end
+
+local function isList(t)
+  return t[1] ~= nil
+end
+
+-- Combine two fix entries of one game rule: fields only one has are kept, maps (such as `hintIf`) are merged
+-- recursively, everything else must be equal. Returns nil when they contradict each other.
+local function mergeFixes(a, b)
+  if type(a) ~= 'table' or type(b) ~= 'table' then
+    return a == b and a or nil
+  end
+  if isList(a) or isList(b) then
+    return serialize(a) == serialize(b) and a or nil
+  end
+  local out = {}
+  for k, v in pairs(a) do
+    out[k] = v
+  end
+  for k, v in pairs(b) do
+    if out[k] == nil then
+      out[k] = v
+    else
+      local m = mergeFixes(out[k], v)
+      if m == nil then
+        return nil
+      end
+      out[k] = m
+    end
+  end
+  return out
+end
+
+--- The listed fix keys of `tbl` that exist in a rule pack, grouped by rule signature: { [sig] = { sorted keys } }.
+local function listedBySig(rules, tbl)
+  local groups = {}
+  for k in pairs(tbl) do
+    if type(k) == 'string' and rules[k] then
+      local sig = sigOf(rules[k]())
+      groups[sig] = groups[sig] or {}
+      table.insert(groups[sig], k)
+    end
+  end
+  for _, keys in pairs(groups) do
+    table.sort(keys)
+  end
+  return groups
+end
+
+--- The fix for the keys of one signature group: merged when compatible, else nil.
+local function groupFix(tbl, keys)
+  local fx = tbl[keys[1]]
+  for i = 2, #keys do
+    fx = mergeFixes(fx, tbl[keys[i]])
+    if fx == nil then
+      return nil
+    end
+  end
+  return fx
 end
 
 --- Ids of the fixes that were applied (by rule id or by equivalent rule), for tests: hits[table][id] = true.
@@ -65,35 +139,43 @@ end
 
 local function decode(name, rows, quests)
   local rules = require('scripts.wayfinder.data.rules.' .. name)
-  -- rule signature -> fix table key, per fix table, for the listed rules of this pack
-  local bySig, byKey, listedSrc = {}, {}, {}
+  -- per fix table: signature -> sorted listed keys of this pack, and signature -> merged fix of those keys
+  local byKey, merged, listedSrc = {}, {}, {}
   for _, tbl in ipairs({ fixes, type(fixes.disposition) == 'table' and fixes.disposition or {} }) do
-    local index, keys = {}, {}
+    byKey[tbl], merged[tbl] = listedBySig(rules, tbl), {}
     for k in pairs(tbl) do
       if type(k) == 'string' and rules[k] then
         local r = rules[k]()
-        local sig = sigOf(r)
         keySrc[k] = r.src
-        index[sig] = k
-        keys[sig] = keys[sig] or {}
-        table.insert(keys[sig], k)
         listedSrc[tostring(r.src)] = true
       end
     end
-    bySig[tbl], byKey[tbl] = index, keys
   end
-  -- the fix of a row: its own id first, else the listed rule that is the same game rule
+  -- the fix of a row: its own id first, else the listed rules that are the same game rule (merged)
   local function lookup(tbl, id, sig)
     hits[tbl] = hits[tbl] or {}
-    local k = tbl[id] ~= nil and id or sig and bySig[tbl][sig]
-    if k then
-      -- the listed ids of the same game rule (one per locale) all count as found
-      for _, alias in ipairs(sig and byKey[tbl][sig] or { k }) do
-        hits[tbl][alias] = true
+    local keys = sig and byKey[tbl][sig]
+    local fx
+    if tbl[id] ~= nil then
+      fx = tbl[id]
+    elseif keys then
+      if merged[tbl][sig] == nil then
+        -- keys that contradict each other (a test fails on that) fall back to the first key
+        merged[tbl][sig] = groupFix(tbl, keys) or tbl[keys[1]]
       end
-      hits[tbl][k] = true
-      return tbl[k]
+      fx = merged[tbl][sig]
     end
+    if fx == nil then
+      return nil
+    end
+    -- the listed ids of the same game rule (one per locale) all count as found
+    for _, alias in ipairs(keys or {}) do
+      hits[tbl][alias] = true
+    end
+    if tbl[id] ~= nil then
+      hits[tbl][id] = true
+    end
+    return fx
   end
   local function expand(stage)
     for i, index in ipairs(stage.objectives) do
@@ -214,7 +296,14 @@ local function decode(name, rows, quests)
   return quests
 end
 
-return setmetatable({ hits = hits, seenSrc = seenSrc, keySrc = keySrc }, {
+return setmetatable({
+  hits = hits,
+  seenSrc = seenSrc,
+  keySrc = keySrc,
+  sigOf = sigOf,
+  listedBySig = listedBySig,
+  groupFix = groupFix,
+}, {
   __call = function(_, name, rows, quests)
     return decode(name, rows, quests)
   end,

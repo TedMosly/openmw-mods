@@ -310,6 +310,61 @@ do
   H.eq(#lost, 0, 'fix keys that match no row in this locale: ' .. table.concat(lost, ' '))
 end
 
+-- Listed fix keys that are the same game rule (same rule signature, see logic/questpack.lua) are merged for the
+-- locales that have another id; they must not contradict each other, or the winner would depend on pairs() order.
+do
+  local fixes = require('scripts.wayfinder.data.objective_fixes')
+  local questpack = require('scripts.wayfinder.logic.questpack')
+  local merged, conflicts = 0, {}
+  local ls = io.popen('ls mod/scripts/wayfinder/data/rules')
+  for file in ls:lines() do
+    local name = file:match('^(.+)%.lua$')
+    local rules = name and require('scripts.wayfinder.data.rules.' .. name)
+    for label, tbl in pairs({ fixes = fixes, disposition = fixes.disposition }) do
+      for _, keys in pairs(rules and questpack.listedBySig(rules, tbl) or {}) do
+        if #keys > 1 then
+          merged = merged + 1
+          if questpack.groupFix(tbl, keys) == nil then
+            conflicts[#conflicts + 1] = label .. ':' .. table.concat(keys, '/')
+          end
+        end
+      end
+    end
+  end
+  ls:close()
+  table.sort(conflicts)
+  H.ok(merged > 0, 'the Yagrum fixes share a signature')
+  H.eq(
+    #conflicts,
+    0,
+    'listed fix keys with one signature but conflicting fixes: ' .. table.concat(conflicts, ' ')
+  )
+  local a = { hintIf = { x = 'y' } }
+  H.ok(
+    questpack.groupFix({ a = a, b = { hintIf = { z = 'w' } } }, { 'a', 'b' }),
+    'disjoint hint rewrites merge'
+  )
+  H.eq(
+    questpack.groupFix({ a = a, b = { hintIf = { x = 'other' } } }, { 'a', 'b' }),
+    nil,
+    'conflicting rewrites fail'
+  )
+  H.eq(
+    questpack.groupFix({ a = a, b = { action = 'kill' } }, { 'a', 'b' }) ~= nil,
+    true,
+    'extra fields merge'
+  )
+  H.eq(
+    questpack.groupFix({ a = { action = 'talk' }, b = { action = 'kill' } }, { 'a', 'b' }),
+    nil,
+    'clash fails'
+  )
+  -- nested conditions are compared by content, not by table address
+  local sigA = questpack.sigOf({ requires = { { type = 'journal', id = 'a', value = { 1, 2 } } } })
+  local sigB = questpack.sigOf({ requires = { { type = 'journal', id = 'a', value = { 1, 2 } } } })
+  H.eq(sigA, sigB, 'signature of nested tables does not depend on table addresses')
+end
+
 -- Guard for regenerated data: an "activate" row with no condition next to the same activation gated on another
 -- quest's step (the Skaal stone pattern) must carry a fix. Talk rows are left out on purpose: the same speaker
 -- often has a gated topic and an unrelated one, and hiding the second would be wrong.
