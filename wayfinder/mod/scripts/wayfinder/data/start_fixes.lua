@@ -11,6 +11,8 @@
 --   excludeIfFaction : factions; the quest is not offered while the player belongs to one of them,
 --                      unless the player also belongs to `unlessFaction`
 --   hintIf     : { [generated English hint] = better hint }, applied only while the entry still has that text
+--   hintScript, hintText : in every locale, a generated hint that names this script id ("unknown trigger") is
+--                replaced by hintText[locale] (hintText.en when the locale has none)
 --   requireGlobals : mwscript globals the starting INFO requires ({global, op, value}); read in game through the
 --                    GLOBAL script globals.lua. Not met -> the quest is not listed; value unknown -> no effect.
 --
@@ -38,10 +40,18 @@ end
 -- Bloodmoon werewolf quests: werechange2Script runs only while PCWerewolf == 1 and starts them in dreams while the
 -- werewolf sleeps (Ceremony, then the Skaal hunt, then the frost giant). The generated hint named the script.
 local werewolfHint = {
-  ['Continue the quest (unknown trigger: script werechange2script).'] = 'As a werewolf, sleep: Hircine calls you in a dream.',
+  en = 'As a werewolf, sleep: Hircine calls you in a dream.',
+  de = 'Schlafe als Werwolf: Hircine ruft dich im Traum.',
+  fr = 'En loup-garou, dormez : Hircine vous appelle en rêve.',
+  it = 'Da lupo mannaro, dormi: Hircine ti chiamerà in sogno.',
+  ru = 'Станьте оборотнем и поспите: задание продолжится во сне.',
 }
 local function werewolf(extra)
-  local fx = { requireGlobals = { { global = 'pcwerewolf', op = '==', value = 1 } }, hintIf = werewolfHint }
+  local fx = {
+    requireGlobals = { { global = 'pcwerewolf', op = '==', value = 1 } },
+    hintScript = 'werechange2script',
+    hintText = werewolfHint,
+  }
   for k, v in pairs(extra or {}) do
     fx[k] = v
   end

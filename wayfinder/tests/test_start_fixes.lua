@@ -124,12 +124,13 @@ do
   H.eq(s0.bm_ceremony2, nil, 'not a werewolf: Hircine quest hidden')
   local s1 = st({}, { pcwerewolf = 1 })
   H.ok(s1.bm_ceremony2 ~= nil, 'werewolf: Hircine quest listed')
-  if H.locale == 'en' then
-    H.eq(
-      data:starts().bm_ceremony2.hint:find('werechange2script', 1, true),
-      nil,
-      'start hint no longer names the script'
-    )
+  -- the generated hint of every locale names the script; the fix replaces it in that language
+  local raw = require(H.dataPrefix .. 'starts')
+  for _, id in ipairs({ 'bm_ceremony2', 'bm_bearhunt2', 'bm_frostgiant2' }) do
+    H.ok(raw[id].hint:find('werechange2script', 1, true), id .. ': generated hint names the script')
+    local want = fixes[id].hintText[H.locale]
+    H.ok(want, id .. ': fix has a hint for ' .. H.locale)
+    H.eq(data:starts()[id].hint, want, id .. ': hint replaced in ' .. H.locale)
   end
   H.eq(st({}).tr_mhattack, 'locked', 'Mournhold attack locked before the Mazed Band')
   H.eq(
