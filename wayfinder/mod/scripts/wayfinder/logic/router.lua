@@ -422,7 +422,7 @@ function Router.describe(route, names)
           .. string.format(
             ' (locked, level %d%s)',
             s.lock.level or 0,
-            s.lock.key and (', key: ' .. s.lock.key) or ''
+            s.lock.key and names and names[s.lock.key] and (', key: ' .. names[s.lock.key]) or ''
           )
       end
     elseif s.kind == 'travel' then
@@ -430,11 +430,11 @@ function Router.describe(route, names)
       txt = 'Take the ' .. (s.label or 'ride') .. (who and (' (' .. who .. ')') or '')
     elseif s.kind == 'teleport' then
       txt = s.label or 'Use the teleport'
-      if s.requires then
-        txt = txt .. ' (needs ' .. s.requires .. ')'
+      if s.requires and names and names[s.requires] then
+        txt = txt .. ' (needs ' .. names[s.requires] .. ')'
       end
     else
-      local nm = s.id ~= nil and ((names and names[s.id]) or tostring(s.id)) or nil
+      local nm = s.id ~= nil and names and names[s.id] or nil
       if s.target then
         txt = 'Go to ' .. (nm or 'the destination')
       else

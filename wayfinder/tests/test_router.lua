@@ -550,7 +550,13 @@ do
   check(g_no == nil, 'teleport edge unusable without the item (space b has no other exit)')
   -- descriptions
   local d = Router.describe(r1)
-  check(d[1] == 'Enter Room A (locked, level 50, key: k)', 'describe door: ' .. tostring(d[1]))
+  check(d[1] == 'Enter Room A (locked, level 50)', 'describe door: ' .. tostring(d[1]))
+  local dk = Router.describe(r1, { k = 'Brass Key' })
+  check(dk[1] == 'Enter Room A (locked, level 50, key: Brass Key)', 'describe door key: ' .. tostring(dk[1]))
+  check(
+    Router.describe(t_on)[#Router.describe(t_on)] == 'Go to the destination',
+    'describe: no record id as target'
+  )
   local d2 = Router.describe(t_on, { far = 'Faraway' })
   check(
     d2[1] == 'Take the Silt Strider to Far (Bob)' and d2[#d2] == 'Go to Faraway',

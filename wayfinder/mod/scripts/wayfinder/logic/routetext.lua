@@ -77,8 +77,10 @@ function M.describe(route, ctx)
       txt = tr(key, { dest = dest })
       if s.lock then
         local extra = tr('rt_locked', { level = s.lock.level or 0 })
-        if s.lock.key then
-          extra = extra .. ', ' .. tr('rt_key', { key = (names and names[s.lock.key]) or s.lock.key })
+        -- the key only by its name: a record id says nothing to the player
+        local keyName = s.lock.key and names and names[s.lock.key]
+        if keyName then
+          extra = extra .. ', ' .. tr('rt_key', { key = keyName })
         end
         txt = txt .. ' (' .. extra .. ')'
       end
@@ -98,8 +100,9 @@ function M.describe(route, ctx)
       end
     elseif s.kind == 'teleport' then
       txt = s.label and tr('rt_teleport', { label = s.label }) or tr('rt_teleport_default')
-      if s.requires then
-        txt = txt .. ' (' .. tr('rt_needs', { item = (names and names[s.requires]) or s.requires }) .. ')'
+      local needName = s.requires and names and names[s.requires]
+      if needName then
+        txt = txt .. ' (' .. tr('rt_needs', { item = needName }) .. ')'
       end
     else
       -- no name (an invisible marker such as a script trigger): the generic line, never the record id
