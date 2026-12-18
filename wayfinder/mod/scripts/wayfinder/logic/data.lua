@@ -118,7 +118,7 @@ function Data:starts()
     local e = st[gid]
     if type(e) == 'table' then
       local g = {}
-      for _, x in ipairs(e.gates or {}) do
+      for _, x in ipairs(not fx.resetGates and e.gates or {}) do
         g[#g + 1] = x
       end
       for _, x in ipairs(fx.gates or {}) do

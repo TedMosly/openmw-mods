@@ -1,6 +1,8 @@
 -- Start-gate corrections applied at load time for every locale (merged into data/<locale>/starts.lua by Data:starts).
 -- The generator keeps only journal conditions; these quests are gated on a global variable in their starting INFO.
 --   gates      : added to the entry's gates (all must hold)
+--   resetGates : true = drop the generated gates of the entry first (they came from one of several starting lines
+--                and wrongly lock the others); the fix's own `gates` then apply alone
 --   excludedBy : the quest can no longer be started once one holds ({id, op, value}, or a quest id = "started")
 --   requireFaction : the player must belong to it; not a member -> locked (named after the faction)
 --   requireRank    : with requireFaction, the minimum rank the starting INFO asks for (counted from 0, as in
@@ -99,7 +101,6 @@ local requireFaction = {
   ['fighters guild'] = {
     'fg_beneranbounty',
     'fg_bigbosses',
-    'fg_corprusstalker',
     'fg_debtstoine',
     'fg_deseledebt',
     'fg_dissaplamine',
@@ -203,7 +204,7 @@ local requireFaction = {
     'ht_stronghold',
     'ht_theranaclothes',
   },
-  ['temple'] = { 'tt_assarnibibi', 'tt_dagonfel', 'tt_felmscleaver', 'tt_mountkand', 'tt_staralor' },
+  ['temple'] = { 'tt_assarnibibi', 'tt_felmscleaver', 'tt_mountkand', 'tt_staralor' },
   ['thieves guild'] = {
     'tg_aldruhndefenses',
     'tg_bitterbribe',
@@ -228,6 +229,12 @@ local requireFaction = {
 }
 -- Globals read from the conditions shared by every INFO that starts the quest (Morrowind/Tribunal/Bloodmoon.esm).
 local fixes = {
+  -- Berwen (Tel Mora) offers it to anyone: his greeting teaches the topic and the choice INFO writes stage 1. The
+  -- generated gate comes from Hrundi's line (FG_DissaplaMine 100, Fighters Guild only), the other way to start.
+  fg_corprusstalker = { resetGates = true },
+  -- Tholer Saryoni's "Four Corners" INFO has no conditions and the topic is taught by generic INFOs. The generated
+  -- gate (TT_StAralor 100) belongs to Endryn Llethan's "duties" line, which also needs Temple rank 7.
+  tt_dagonfel = { resetGates = true },
   bm_ceremony2 = werewolf(),
   bm_bearhunt2 = werewolf(),
   bm_frostgiant2 = werewolf(),
