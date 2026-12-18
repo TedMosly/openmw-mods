@@ -744,8 +744,9 @@ local function resolveEntry(self, ctx, group, objs, obj, entry, keepTarget, miss
 end
 
 -- The same step often comes from several game sources (two dialogue lines, a line and a script) and reached the
--- journal twice, the copy listed under "other options". Keep the first of entries with the same action, text
--- and targets; entries with the same text but other targets (three different stalagmites) stay.
+-- journal twice, the copy listed under "other options". Keep one of entries with the same action, text and targets
+-- (the first, unless it waits for something and a later copy does not: that one can be done now, and takes its
+-- place); entries with the same text but other targets (three different stalagmites) stay.
 local function uniqueSteps(list)
   local seen, out = {}, {}
   for _, e in ipairs(list) do
@@ -755,9 +756,12 @@ local function uniqueSteps(list)
     end
     table.sort(ids)
     local k = (e.action or '') .. '|' .. (e.hint or '') .. '|' .. table.concat(ids, ',')
-    if not seen[k] then
-      seen[k] = true
+    local at = seen[k]
+    if not at then
       out[#out + 1] = e
+      seen[k] = #out
+    elseif (out[at].waiting or out[at].locked) and not (e.waiting or e.locked) then
+      out[at] = e
     end
   end
   return out

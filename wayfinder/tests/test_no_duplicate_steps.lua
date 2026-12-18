@@ -50,4 +50,32 @@ for _, info in pairs(data:index().groups) do
 end
 H.ok(stages > 100, 'stages checked: ' .. stages)
 H.eq(#dups, 0, 'no step listed twice: ' .. table.concat(dups, '; ', 1, math.min(#dups, 5)))
+-- Of two copies of a step, the one the player can act on wins over the one still waiting for something: at
+-- Corrupt the Cronies 10 the Percius Mercius INFO for Eydis Fire-Eye exists twice, one needing Lorbumol dead and
+-- one unconditioned (INFO 4880184866772598), and the first copy used to hide the second.
+if data:groupOf('fg_killcronies') then
+  local S = State.new({ data = data })
+  S:resync({ fg_killcronies = { stage = 10, started = true, finished = false } })
+  local list = Resolver.new(data):resolve(S:group('fg_killcronies'), {
+    space = '@ext',
+    from = { space = '@ext', x = 0, y = 0, z = 0 },
+    stageOf = function(id)
+      return S:stageOf(id)
+    end,
+    count = function()
+      return 0
+    end,
+  })
+  local seen, open = {}, 0
+  for _, e in ipairs(list) do
+    if e.action == 'talk' and e.targets[1] and e.targets[1].id == 'persius mercius' then
+      H.ok(not seen[e.hint], 'fg_killcronies 10: Percius step listed once: ' .. tostring(e.hint))
+      seen[e.hint] = true
+      if not e.waiting then
+        open = open + 1
+      end
+    end
+  end
+  H.ok(open >= 1, 'fg_killcronies 10: a Percius step that is not waiting is kept')
+end
 H.done('test_no_duplicate_steps')
