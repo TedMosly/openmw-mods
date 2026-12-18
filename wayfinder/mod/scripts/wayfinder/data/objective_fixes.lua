@@ -462,13 +462,10 @@ fixes.stages = {
       'eca0fda471506994',
     },
   },
-  -- Stages with no step although the game moves on from them: the dialogue that writes the next stage requires a stage
-  -- range that includes this one, and its row already exists in the quest.
-  -- Bal Molagmer, The Dwemer Goblet: at 60 Danso Indules refused the goblet; Gentleman Jim Stacey takes it (-> 100,
-  -- his INFO needs TG_SS_ChurchPolice >= 50).
-  tg_ss_churchpolice = { at = { 60 }, gated = { { src = 'info:12110311893013414604' } } },
-  -- Ahnassi: at 90 she gave the tip about the passage; thanking her writes 95 (INFO needs Romance_Ahnassi >= 85).
-  romance_ahnassi = { at = { 90 }, gated = { { src = 'info:26858293782045022526' } } },
+  -- Stages that stay without a step on purpose (dead ends in the game's own dialogue, so nothing is added):
+  -- Bal Molagmer, The Dwemer Goblet 60: Stacey's INFO for == 60 (no result) answers before the one that writes 100, and
+  -- Danso Indules refuses at 60 too; no other record writes TG_SS_ChurchPolice.
+  -- Ahnassi 90: the "share a gift" INFO for >= 90 (no result) answers before every robe INFO; no record leaves 90.
   -- Rabinna's Inner Beauty: if Rabinna dies on the way (101), Vorar Helas still talks about Relam Arinith (-> 103,
   -- his INFO needs Rabinna dead) and takes the 20 moon sugar (-> 109); both rows exist at other stages.
   mv_slavemule = { at = { 101 }, gated = { '7ade366f042454c8', 'a30abd65203767f5' } },

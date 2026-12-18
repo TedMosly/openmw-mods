@@ -224,26 +224,21 @@ do
   )
 end
 
--- stages that had no step although the game moves on from them
--- (only where the locale's pack has the row: native builds may lack a dialogue row, e.g. de/fr/ru for the goblet)
-local function packHasRow(qid, rule)
-  local q = data:quest(qid)
-  for _, st in pairs(q and q.stages or {}) do
-    for _, o in ipairs(st.objectives or {}) do
-      if o.src and rule.src == o.src then
-        return true
-      end
-    end
-  end
-  return false
-end
+-- Dead ends stay without a step: at Bal Molagmer 60 Stacey's ==60 INFO (no result) answers before the one that writes
+-- 100, and Danso refuses at 60 too; at Ahnassi 90 the "share a gift" INFO for >= 90 answers before the robe ones.
+-- Adding the dialogue row there sent the player to an NPC with nothing to say.
 for _, c in ipairs({
   { 'tg_ss_churchpolice', 60, 'info:12110311893013414604' },
   { 'romance_ahnassi', 90, 'info:26858293782045022526' },
 }) do
-  if data:groupOf(c[1]) and packHasRow(c[1], { src = c[3] }) then
-    local _, list = objectivesOf(data:groupOf(c[1]), { [c[1]] = c[2] })
-    H.ok(#list > 0, c[1] .. ' ' .. c[2] .. ': a step is shown')
+  if data:groupOf(c[1]) then
+    local shown = 0
+    for _, o in ipairs(data:quest(c[1]).stages[c[2]].objectives or {}) do
+      if o.src == c[3] then
+        shown = shown + 1
+      end
+    end
+    H.eq(shown, 0, c[1] .. ' ' .. c[2] .. ': the unanswerable dialogue is not offered')
   end
 end
 
