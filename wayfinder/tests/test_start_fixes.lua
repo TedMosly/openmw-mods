@@ -252,7 +252,7 @@ do
       H.ok(e.requireFaction ~= nil, 'a rank always comes with its faction')
     end
   end
-  H.eq(ranked, 33, 'thirty-three quests with a minimum rank')
+  H.eq(ranked, 34, 'thirty-four quests with a minimum rank')
 end
 
 -- rank taught through the topic: Faral Retheran names Dagoth Tanis only to a House Brother, after the Duel of Honor
@@ -280,6 +280,44 @@ do
   H.eq(g and g.status, 'locked', 'Dagoth Tanis: Hireling is too low')
   g = st({}, 6)
   H.eq(g and g.status, 'locked', 'Dagoth Tanis: not before the Duel of Honor')
+end
+
+-- ranks read from the starting INFOs (PC rank counted from 0): Cleaver of St. Felms 5, Archmagister 6, Assernerairan 7
+do
+  local function st(qid, stages, faction, rank)
+    local S = State.new({ data = data })
+    local quests = {}
+    for id, stage in pairs(stages) do
+      quests[id] = { stage = stage, started = true, finished = stage >= 100 }
+    end
+    S:resync(quests)
+    S:setFactions({ faction }, { [faction] = rank })
+    for _, g in ipairs(S:unstartedGroups()) do
+      if g.id == qid then
+        return g.status
+      end
+    end
+  end
+  local function edge(qid, stages, faction, need)
+    H.eq(data:starts()[qid].requireRank, need, qid .. ': rank ' .. need)
+    H.eq(st(qid, stages, faction, need - 1), 'locked', qid .. ': one rank below is locked')
+    H.eq(st(qid, stages, faction, need), 'available', qid .. ': at the rank it is offered')
+  end
+  edge('tt_felmscleaver', { tt_hairshirt = 100 }, 'Temple', 5)
+  edge('ht_archmagister', { ht_baladasally = 100 }, 'Telvanni', 6)
+  edge('mt_db_assernerairan', { mt_db_carecalmo = 100, mt_s_sublime = 100 }, 'Morag Tong', 7)
+end
+
+-- Falco's CO_13 greeting needs ColonyState == 21, the topic line >= 21: later states keep the quest listed
+do
+  local S = State.new({ data = data })
+  S:resync({ co_choice = q(40) })
+  S:setGlobals({ colonystate = 22 })
+  local listed
+  for _, g in ipairs(S:unstartedGroups()) do
+    listed = listed or g.id == 'co_13'
+  end
+  H.ok(listed, 'co_13 stays listed at ColonyState 22')
 end
 
 -- prerequisites taught by the starting dialogue: locked before them, offered once every gate holds

@@ -266,7 +266,8 @@ local fixes = {
   co_6 = falco,
   co_9 = falco,
   co_12 = falco,
-  co_13 = with(falco, 'colonystate', '==', 21),
+  -- Falco's greeting needs ColonyState == 21, the "Skaal attack" topic line >= 21: the looser one, so it is never hidden
+  co_13 = with(falco, 'colonystate', '>=', 21),
   -- Carnius Magius only (ColonySide == 2)
   co_6a = carnius,
   -- Stop the Messenger: Carnius gives it (his "messenger" line, Journal CO_9a 10); Race Against the Clock (co_9)
@@ -319,6 +320,7 @@ local minRank = {
     mg_warlocksring = 6,
   },
   ['morag tong'] = {
+    mt_db_assernerairan = 7, -- the topic is only taught at rank 7 (Eno's "special duties"); rank 2 needs it started
     mt_db_carecalmo = 2,
     mt_writbaladas = 9,
     mt_writbero = 9,
@@ -330,7 +332,7 @@ local minRank = {
     hr_guardsarethi = 3,
   },
   ['telvanni'] = {
-    ht_archmagister = 5,
+    ht_archmagister = 6,
     ht_baladasally = 3,
     ht_dahrkmezalf = 4,
     ht_eddieamulet = 6,
@@ -340,7 +342,7 @@ local minRank = {
     ht_wizardspells = 4,
   },
   ['temple'] = {
-    tt_felmscleaver = 4,
+    tt_felmscleaver = 5,
     tt_hairshirt = 4,
     tt_llothiscrosier = 4,
   },
