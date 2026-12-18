@@ -282,6 +282,20 @@ do
   H.eq(g and g.status, 'locked', 'Dagoth Tanis: not before the Duel of Honor')
 end
 
+-- no two fix entries share a table (the faction/rank loops write into them): co_6 needs the company, co_9 and
+-- co_12 (same helper table) do not
+do
+  local seen = {}
+  for gid, fx in pairs(fixes) do
+    H.ok(not seen[fx], gid .. ': own fix table')
+    seen[fx] = true
+  end
+  H.eq(fixes.co_6.requireFaction, 'east empire company', 'co_6 requires the company')
+  H.eq(fixes.co_9.requireFaction, nil, 'co_9 requires no faction')
+  H.eq(fixes.co_12.requireFaction, nil, 'co_12 requires no faction')
+  H.eq(data:starts().co_9.requireFaction, nil, 'co_9 start entry: no faction lock')
+end
+
 -- ranks read from the starting INFOs (PC rank counted from 0): Cleaver of St. Felms 5, Archmagister 6, Assernerairan 7
 do
   local function st(qid, stages, faction, rank)

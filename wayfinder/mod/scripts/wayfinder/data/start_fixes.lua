@@ -347,6 +347,15 @@ local minRank = {
     tt_llothiscrosier = 4,
   },
 }
+-- The entries above share helper tables (falco, carnius, either, ...): the loops below write into entries, so give
+-- every entry its own table first (gates/excludedBy lists are only read, never changed).
+for q, fx in pairs(fixes) do
+  local own = {}
+  for k, v in pairs(fx) do
+    own[k] = v
+  end
+  fixes[q] = own
+end
 for faction, ids in pairs(requireFaction) do
   for _, q in ipairs(ids) do
     fixes[q] = fixes[q] or {}
