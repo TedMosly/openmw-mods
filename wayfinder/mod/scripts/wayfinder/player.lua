@@ -453,6 +453,10 @@ state.factionRankName = function(id, rank)
   end
   return nil
 end
+-- "Fighters Guild (expelled)" in the game's language, for a quest the player was thrown out of the faction for
+state.expelledName = function(_, base)
+  return l10n('log_locked_expelled', { faction = base })
+end
 ---@type WayfinderNav?
 local nav
 local places = Places.new(data)
@@ -1808,6 +1812,47 @@ local function checkEncoding(now)
   end
 end
 
+--- Read the player's factions, ranks and expulsions into the state (every few seconds).
+local function readFactions()
+  -- the player's factions: rival Great Houses close each other's quests
+  -- (the engine may hand back a userdata list: copy it by index, ipairs does not walk those in LuaJIT)
+  local okF, facs = pcall(function()
+    local raw, out = types.NPC.getFactions(self), {}
+    for i = 1, #raw do
+      -- only faction ids count: anything else means this API differs, and factions stay unknown (no effect)
+      assert(type(raw[i]) == 'string', 'faction id expected')
+      out[i] = raw[i]
+    end
+    return out
+  end)
+  -- ranks: getFactionRank counts from 1 (checked in game: GetPCRank 5 = Lua 6); stored from 0 like the dialogue
+  -- filter. Anything unexpected leaves that rank unknown, which never locks a quest.
+  local ranks = {}
+  if okF then
+    for _, f in ipairs(facs) do
+      local okR, r = pcall(types.NPC.getFactionRank, self, f)
+      if okR and type(r) == 'number' and r >= 1 then
+        ranks[f:lower()] = r - 1
+      end
+    end
+  end
+  -- expulsions: getFactions still lists a faction the player was expelled from. Unknown -> not expelled.
+  local expelled = {}
+  if okF then
+    for _, f in ipairs(facs) do
+      local okE, e = pcall(types.NPC.isExpelled, self, f)
+      if okE and e == true then
+        expelled[#expelled + 1] = f
+      end
+    end
+  end
+  if okF and state:setFactions(facs, ranks, expelled) then
+    dbg('factions changed: quest offers updated')
+    pendingForce = true
+    settingsRev = settingsRev + 1
+  end
+end
+
 local function tick()
   local now = core.getRealTime()
   if not startReal then
@@ -1852,33 +1897,7 @@ local function tick()
     if #globalsRead.names > 0 then
       core.sendGlobalEvent('WayfinderGetGlobals', { player = self, names = globalsRead.names })
     end
-    -- the player's factions: rival Great Houses close each other's quests
-    -- (the engine may hand back a userdata list: copy it by index, ipairs does not walk those in LuaJIT)
-    local okF, facs = pcall(function()
-      local raw, out = types.NPC.getFactions(self), {}
-      for i = 1, #raw do
-        -- only faction ids count: anything else means this API differs, and factions stay unknown (no effect)
-        assert(type(raw[i]) == 'string', 'faction id expected')
-        out[i] = raw[i]
-      end
-      return out
-    end)
-    -- ranks: getFactionRank counts from 1 (checked in game: GetPCRank 5 = Lua 6); stored from 0 like the dialogue
-    -- filter. Anything unexpected leaves that rank unknown, which never locks a quest.
-    local ranks = {}
-    if okF then
-      for _, f in ipairs(facs) do
-        local okR, r = pcall(types.NPC.getFactionRank, self, f)
-        if okR and type(r) == 'number' and r >= 1 then
-          ranks[f:lower()] = r - 1
-        end
-      end
-    end
-    if okF and state:setFactions(facs, ranks) then
-      dbg('factions changed: quest offers updated')
-      pendingForce = true
-      settingsRev = settingsRev + 1
-    end
+    readFactions()
   end
   checkEncoding(now)
   ensureSpell(now)

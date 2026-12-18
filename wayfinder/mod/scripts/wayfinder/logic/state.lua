@@ -301,13 +301,19 @@ function State:setGlobals(values)
   return changed
 end
 
---- Factions the player belongs to (list of ids), and optionally their ranks ({[id] = rank from 0}).
---- Returns true when the set or a rank changed.
-function State:setFactions(list, ranks)
+--- Factions the player belongs to (list of ids), and optionally their ranks ({[id] = rank from 0}) and the
+--- factions they are expelled from (list of ids; getFactions still lists those). Returns true when the set, a
+--- rank or an expulsion changed.
+function State:setFactions(list, ranks, expelled)
   if type(list) ~= 'table' then
     return false
   end
-  local set, rk = {}, {}
+  local set, rk, ex = {}, {}, {}
+  for _, f in ipairs(type(expelled) == 'table' and expelled or {}) do
+    if type(f) == 'string' then
+      ex[f:lower()] = true
+    end
+  end
   for _, f in ipairs(list) do
     if type(f) == 'string' then
       set[f:lower()] = true
@@ -340,9 +346,21 @@ function State:setFactions(list, ranks)
       changed = true
     end
   end
+  local oldE = self.factionExpelled or {}
+  for k in pairs(ex) do
+    if not oldE[k] then
+      changed = true
+    end
+  end
+  for k in pairs(oldE) do
+    if not ex[k] then
+      changed = true
+    end
+  end
   if changed then
     self.factions = set
     self.factionRanks = rk
+    self.factionExpelled = ex
     self.rev = (self.rev or 0) + 1
   end
   return changed
@@ -402,15 +420,26 @@ local function excludedStart(self, s)
   return excluded
 end
 
---- Why a start cannot be taken yet: list of { id, name }, empty when nothing blocks it.
-local function startLocks(self, s)
-  local locked, seen = {}, {}
+--- Faction, expulsion and rank locks of a start entry; appended to `locked`, names remembered in `seen`.
+local function factionLocks(self, s, locked, seen)
   -- the starting dialogue needs a faction the player is not in (only once factions were read)
   local fac = s.requireFaction
   if fac and self.factions and not self.factions[fac] then
     local n = (self.factionName and self.factionName(fac)) or Text.humanize(fac)
     seen[n] = true
     locked[#locked + 1] = { id = 'faction:' .. fac, name = n }
+  elseif
+    fac
+    and self.factions
+    and self.factions[fac]
+    and self.factionExpelled
+    and self.factionExpelled[fac]
+  then
+    -- still listed among the player's factions, but expelled: the starting dialogue refuses them
+    local base = (self.factionName and self.factionName(fac)) or Text.humanize(fac)
+    local n = (self.expelledName and self.expelledName(fac, base)) or (base .. ' (expelled)')
+    seen[n] = true
+    locked[#locked + 1] = { id = 'expelled:' .. fac, name = n }
   end
   -- a member below the rank the starting dialogue asks for (only once that rank was read)
   local need = s.requireRank
@@ -426,6 +455,12 @@ local function startLocks(self, s)
     seen[n] = true
     locked[#locked + 1] = { id = 'rank:' .. fac .. ':' .. need, name = n }
   end
+end
+
+--- Why a start cannot be taken yet: list of { id, name }, empty when nothing blocks it.
+local function startLocks(self, s)
+  local locked, seen = {}, {}
+  factionLocks(self, s, locked, seen)
   for _, gate in ipairs(s.gates or {}) do
     if not compare(gate.op or '>=', self:stageOf(gate.id) or 0, gate.value or 0) then
       local n = gateName(self, gate.id)

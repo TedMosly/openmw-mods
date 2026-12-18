@@ -236,6 +236,39 @@ do
   H.eq(h and h.status, 'locked', 'no house yet: house quest locked until joining')
 end
 
+-- expelled: getFactions still lists the faction, the starting dialogue refuses the player; unknown -> no effect
+do
+  local function st(expelled)
+    local S = State.new({ data = data })
+    S.factionName = function(id)
+      return id == 'fighters guild' and 'Gilda dei Guerrieri' or nil
+    end
+    S.expelledName = function(_, name)
+      return name .. ' (espulso)'
+    end
+    S:resync({})
+    S:setFactions({ 'Fighters Guild' }, { ['Fighters Guild'] = 8 }, expelled)
+    for _, g in ipairs(S:unstartedGroups()) do
+      if g.id == 'fg_bigbosses' then
+        return g, S
+      end
+    end
+  end
+  local g = st(nil)
+  H.eq(g and g.status, 'available', 'expulsions unknown: member as before')
+  g = st({})
+  H.eq(g and g.status, 'available', 'not expelled: guild quest available')
+  g = st({ 'fighters guild' })
+  H.eq(g and g.status, 'locked', 'expelled from the Fighters Guild: guild quest locked')
+  H.eq(g and g.locked[1] and g.locked[1].name, 'Gilda dei Guerrieri (espulso)', 'reason names the faction')
+  local S = State.new({ data = data })
+  H.eq(S:setFactions({ 'Fighters Guild' }, {}, {}), true, 'first read: change')
+  H.eq(S:setFactions({ 'Fighters Guild' }, {}, {}), false, 'same: no change')
+  H.eq(S:setFactions({ 'Fighters Guild' }, {}, { 'Fighters Guild' }), true, 'expulsion is a change')
+  H.eq(S:setFactions({ 'Fighters Guild' }, {}, { 'fighters guild' }), false, 'same expulsion: no change')
+  H.eq(S:setFactions({ 'Fighters Guild' }, {}, {}), true, 'readmitted is a change')
+end
+
 -- minimum rank: a member below it sees the quest locked (named after the rank); unknown rank changes nothing
 do
   local function st(factions, ranks)
