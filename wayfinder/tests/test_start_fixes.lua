@@ -200,7 +200,7 @@ do
   g = st({ 'Fighters Guild' })['fg_bigbosses']
   H.eq(g and g.status, 'available', 'Fighters Guild member: guild quest available')
   -- quests with a start that needs no faction: Berwen (Tel Mora) and Tholer Saryoni offer them to anyone
-  for _, id in ipairs({ 'fg_corprusstalker', 'tt_dagonfel' }) do
+  for _, id in ipairs({ 'fg_corprusstalker', 'tt_dagonfel', 'mt_db_contact' }) do
     local o = st({ 'Mages Guild' })[id]
     H.eq(o and o.status, 'available', id .. ': a non-member can start it')
     H.eq(#data:starts()[id].gates, 0, id .. ': no gate left from the other start line')

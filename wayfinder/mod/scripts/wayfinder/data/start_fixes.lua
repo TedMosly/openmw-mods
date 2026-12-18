@@ -160,7 +160,6 @@ local requireFaction = {
     'mg_wisewoman',
   },
   ['morag tong'] = {
-    'mt_db_contact',
     'mt_grandmaster',
     'mt_writbaladas',
     'mt_writbero',
@@ -235,6 +234,8 @@ local fixes = {
   -- Tholer Saryoni's "Four Corners" INFO has no conditions and the topic is taught by generic INFOs. The generated
   -- gate (TT_StAralor 100) belongs to Endryn Llethan's "duties" line, which also needs Temple rank 7.
   tt_dagonfel = { resetGates = true },
+  -- mt_db_contact: Miun-Gei's "Dark Brotherhood" INFO has no conditions and writes MT_DB_Contact 50; only Eno
+  -- Hlaalu's line (stage 10) needs Morag Tong rank 2. So it is in no faction list.
   bm_ceremony2 = werewolf(),
   bm_bearhunt2 = werewolf(),
   bm_frostgiant2 = werewolf(),
