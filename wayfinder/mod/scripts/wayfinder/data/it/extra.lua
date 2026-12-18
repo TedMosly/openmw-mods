@@ -44,8 +44,16 @@ return {
       },
     },
   },
+  -- titles of quests named by data/quest_title_fixes.lua (the Italian journal's own title entry)
+  quests = {
+    ["East Empire Company: The Factor's Estate"] = "Compagnia dell'Impero Orientale: La Proprietà dell'Agente Commissionario",
+    ['Blood Ties'] = 'Legami di Sangue',
+  },
   -- replacement "how to start" text for unstarted quests whose generated start is misleading
   startHints = {
+    bm_ceremony2 = 'Da lupo mannaro, dormi: Hircine ti chiamerà in sogno.',
+    bm_bearhunt2 = 'Da lupo mannaro, dormi: Hircine ti chiamerà in sogno.',
+    bm_frostgiant2 = 'Da lupo mannaro, dormi: Hircine ti chiamerà in sogno.',
     ms_summoner = 'Chiedi a Drathas Reyas (Grande Bazar) delle ultime voci. Poi esci dalla zona e torna verso il negozio di magia del Bazar: Ovis Velas comparirà e ti attaccherà. Uccidilo e prendi la chiave dal suo corpo.',
     ms_barbarianbook_b = 'Dilborn è tenuto in ostaggio dalla banda di Drathas Nerus nelle fogne residenziali della Vecchia Mournhold: elimina la banda e parla con lui. Di solito ci arrivi con «Il barbaro e il libro», chiedendo a Thrud del suo amico scomparso.',
   },
@@ -69,6 +77,8 @@ return {
     ['Go to active_bm_smugglers.'] = G .. ' (covo dei contrabbandieri).',
     ['Go to active_frostattack_unique.'] = G .. '.',
     ['Go to act_bm_pipe_05.'] = G .. ' (stalagmite cava).',
+    ['Strike the hollow stalagmites in this order: middle, north, south, north.'] = 'Colpisci le stalagmiti cave in questo ordine: centro, nord, sud, nord.',
+    ['Strike the hollow stalagmites in the new order: south, north, middle, south.'] = 'Colpisci le stalagmiti cave nel nuovo ordine: sud, nord, centro, sud.',
     ['Go to active_bm_stalreset.'] = G .. ' (stalagmiti).',
     ['Go to active_bm_penumbra.'] = G .. '.',
     ['Go to active_bm_penumbra2.'] = G .. '.',
@@ -79,8 +89,24 @@ return {
     ['Talk to Mehra Helas about "latest rumors".'] = 'Chiedi a Mehra Helas delle "latest rumors": deve parlarti di una nuova malattia. Se parla d\'altro (succede dopo «Un attacco a Mournhold»), vai direttamente da Nerile Andaren.',
     -- ms_jobhunt: Bols only talks about it once Ilnori has gone, which happens when you leave and come back
     ['Talk to Bols Indalen about "Ilnori Faustus".'] = 'Esci dalla Craftsmen\'s Hall e rientra: Ilnori Faustus se ne va. Poi parla con Bols Indalen di "Ilnori Faustus".',
+    -- escorts that end once the player has left the place
+    ['Escort Dandsa out of Abernanit.'] = 'Scorta Dandsa fuori da Abernanit.',
+    ['Escort Hannat Zainsubani out of Mamaea.'] = 'Scorta Hannat Zainsubani fuori da Mamaea.',
+    ['Escort Ragash gra-Shuzgub out of Arvs-Drelen.'] = 'Scorta Ragash gra-Shuzgub fuori da Arvs-Drelen.',
+    ['Escort Frelene Acques out of the Hlaalu Prison Cells in Vivec.'] = 'Scorta Frelene Acques fuori dalle prigioni Hlaalu di Vivec.',
+    ['Escort Sondaale of Shimmerene out of Telasero.'] = 'Scorta Sondaale di Shimmerene fuori da Telasero.',
     ['Escort Delyna Mandas to tel fyr.'] = 'Scorta Delyna Mandas fino a Tel Fyr.',
     ['Escort Pemenie to gnaar mok.'] = 'Scorta Pemenie fino a Gnaar Mok.',
     ['Escort Paur Maston to molag mar.'] = 'Scorta Paur Maston fino a Molag Mar.',
+    -- steps that wait for a counter or for days to pass
+    ['Free more than 30 slaves, then talk to Jobasha about "Twin Lamps".'] = 'Libera più di 30 schiavi, poi parla con Jobasha di "Lampade Gemelle".',
+    ['Wait 7 days, then talk to Svenja Snow-Song about "mead hall business" (choose: "Order mead from Skyrim").'] = 'Aspetta 7 giorni, poi parla con Svenja Snow-Song di "affari alla Sala dell\'Idromele" (scegli l\'idromele da Skyrim).',
+    ['Wait 5 days, then talk to Svenja Snow-Song about "mead hall business" (choose: "Send out hunters to kill snow bears and snow wolves, and return with their pelts").'] = 'Aspetta 5 giorni, poi parla con Svenja Snow-Song di "affari alla Sala dell\'Idromele" (scegli i cacciatori di orsi e lupi delle nevi).',
+    ['Wait a day while Yagrum Bagarn studies the artifact, then give him the Unique Dwemer Artifact (ask about "mythopoeic enchantments") (choose: "Please activate Wraithguard.").'] = 'Aspetta un giorno che Yagrum Bagarn studi l\'artefatto, poi dagli l\'Artefatto dwemer unico (chiedi di "incantesimi mitopoietici" e fagli attivare Wraithguard).',
+    ['Wait a day while Yagrum Bagarn studies the artifact, then give him the Unique Dwemer Artifact (ask about "mythopoeic enchantments") (choose: "Please activate Wraithguard").'] = 'Aspetta un giorno che Yagrum Bagarn studi l\'artefatto, poi dagli l\'Artefatto dwemer unico (chiedi di "incantesimi mitopoietici" e fagli attivare Wraithguard).',
+    ['Come back another day, then talk to Nibani Maesa about "My judgement" (choose: "Continue > Tell how I got corprus disease and was cured").'] = 'Torna un altro giorno e parla con Nibani Maesa di "mio giudizio" (racconta come hai preso il corprus e come sei guarito).',
+    ['Take off all your clothes and armor, then talk to Crassius Curio.'] = "Togliti tutti i vestiti e l'armatura, poi parla con Crassius Curio.",
+    ['Kill all eight grahls in the Caverns of Karstaag, then talk to Krish.'] = 'Uccidi tutti e otto i grahl nelle Caverne di Karstaag, poi parla con Krish.',
+    ['Kill all eight grahls in the Caverns of Karstaag, then talk to Krish about "get upstairs".'] = 'Uccidi tutti e otto i grahl nelle Caverne di Karstaag, poi parla con Krish di "andare di sopra".',
   },
 }

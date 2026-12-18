@@ -301,6 +301,53 @@ function State:setGlobals(values)
   return changed
 end
 
+--- Factions the player belongs to (list of ids), and optionally their ranks ({[id] = rank from 0}).
+--- Returns true when the set or a rank changed.
+function State:setFactions(list, ranks)
+  if type(list) ~= 'table' then
+    return false
+  end
+  local set, rk = {}, {}
+  for _, f in ipairs(list) do
+    if type(f) == 'string' then
+      set[f:lower()] = true
+    end
+  end
+  for f, r in pairs(type(ranks) == 'table' and ranks or {}) do
+    if type(f) == 'string' and type(r) == 'number' and set[f:lower()] then
+      rk[f:lower()] = r
+    end
+  end
+  local old, changed = self.factions or {}, self.factions == nil
+  for k in pairs(set) do
+    if not old[k] then
+      changed = true
+    end
+  end
+  for k in pairs(old) do
+    if not set[k] then
+      changed = true
+    end
+  end
+  local oldR = self.factionRanks or {}
+  for k, v in pairs(rk) do
+    if oldR[k] ~= v then
+      changed = true
+    end
+  end
+  for k in pairs(oldR) do
+    if rk[k] == nil then
+      changed = true
+    end
+  end
+  if changed then
+    self.factions = set
+    self.factionRanks = rk
+    self.rev = (self.rev or 0) + 1
+  end
+  return changed
+end
+
 --- Names of the mwscript globals some start entry depends on.
 function State:globalNames()
   local seen, out = {}, {}
@@ -320,6 +367,14 @@ end
 local function excludedStart(self, s)
   -- excludedBy: alternative quests; once one of them has started, this one can no longer be started
   local excluded = false
+  -- a member of a rival Great House can never start it; factions not read yet -> no effect
+  if not (s.unlessFaction and self.factions and self.factions[s.unlessFaction]) then
+    for _, f in ipairs(s.excludeIfFaction or {}) do
+      if self.factions and self.factions[f] then
+        return true
+      end
+    end
+  end
   -- mwscript globals the starting dialogue requires: not met -> not offered; not read yet -> no effect
   for _, r in ipairs(s.requireGlobals or {}) do
     local v = self.globals and self.globals[r.global]
@@ -367,6 +422,27 @@ function State:unstartedGroups()
         ids[#ids + 1] = id
       end
       local locked, seen = {}, {}
+      -- the starting dialogue needs a faction the player is not in (only once factions were read)
+      local fac = s.requireFaction
+      if fac and self.factions and not self.factions[fac] then
+        local n = (self.factionName and self.factionName(fac)) or Text.humanize(fac)
+        seen[n] = true
+        locked[#locked + 1] = { id = 'faction:' .. fac, name = n }
+      end
+      -- a member below the rank the starting dialogue asks for (only once that rank was read)
+      local need = s.requireRank
+      local have = fac
+        and need
+        and self.factions
+        and self.factions[fac]
+        and self.factionRanks
+        and self.factionRanks[fac]
+      if have and have < need then
+        local n = (self.factionRankName and self.factionRankName(fac, need))
+          or ((self.factionName and self.factionName(fac)) or Text.humanize(fac)) .. ' ' .. (need + 1)
+        seen[n] = true
+        locked[#locked + 1] = { id = 'rank:' .. fac .. ':' .. need, name = n }
+      end
       for _, gate in ipairs(s.gates or {}) do
         if not compare(gate.op or '>=', self:stageOf(gate.id) or 0, gate.value or 0) then
           local n = gateName(self, gate.id)

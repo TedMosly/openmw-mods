@@ -26,6 +26,15 @@ M.plainReplace = plainReplace
 
 --- opts = { tr = data/it/tr.lua table, enNames = english names table, liveName = function(id) -> string|nil,
 ---          liveTopic = function(infoId, expectedTopic) -> string|nil }
+-- a wilderness area carries its region's name: rename it with the region table
+local function renameAreas(areas, regions)
+  for _, a in pairs(areas or {}) do
+    if type(a) == 'table' and type(a.name) == 'string' then
+      a.name = regions[a.name] or a.name
+    end
+  end
+end
+
 function M.new(opts)
   local self = {
     tr = opts.tr or {},
@@ -44,6 +53,7 @@ function M.new(opts)
   local extraSteps = X.steps or X
   local startNotes = X.startNotes or {}
   local startHints = X.startHints or {}
+  local extraQuests = X.quests or {}
   local nameMemo = {}
   local function live(id)
     if type(id) ~= 'string' then
@@ -175,7 +185,7 @@ function M.new(opts)
     for _, g in pairs(mod.groups or {}) do
       if type(g) == 'table' and type(g.name) == 'string' and not g.name_en then
         g.name_en = g.name
-        g.name = quests[g.name] or g.name
+        g.name = quests[g.name] or extraQuests[g.name] or g.name
         -- the installed game's own (translated) journal title wins, so every place shows the same name
         if self.liveTitle and not g.hidden and type(g.ids) == 'table' and g.ids[1] then
           local ok, t = pcall(self.liveTitle, g.ids[1])
@@ -240,6 +250,9 @@ function M.new(opts)
           r.name = regions[r.name] or r.name
         end
       end
+      -- areas too: a wilderness area carries its region's name, which otherwise stayed in English under a
+      -- translated region header ("Solstheim, Hirstaang Forest (wilderness)" below "Solstheim, Foresta di Hirstaang")
+      renameAreas(mod.areas, regions)
     end
   end
 

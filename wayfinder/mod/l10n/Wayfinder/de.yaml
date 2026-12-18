@@ -288,6 +288,7 @@ tr_danso: "Mit Danso Indules im Tempelbezirk über ein Treffen mit dem Erzkanoni
 tr_beacon_hall: "In der Großen Halle mit Senillos über die Eherne Jungfrau sprechen. Eine Stunde für das Treffen einplanen und den Bereich wechseln, um das Leuchtfeuer zu erreichen."
 hint_locked_after: "Nach \"{quest}\" – {step}."
 hint_topic_undiscussed: "(noch nicht im Tagebuch besprochen, Gesprächsoptionen prüfen)"
+hint_disposition: "(braucht Gesinnung {need} oder mehr: vorher überreden oder bestechen)"
 hint_actor_moved: "(nicht mehr am üblichen Ort, möglicherweise weitergezogen)"
 hint_actor_found: "(Ortswechsel, jetzt in {place})"
 place_outdoors: "im Freien"

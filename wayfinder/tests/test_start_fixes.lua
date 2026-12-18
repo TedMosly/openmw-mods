@@ -36,6 +36,7 @@ H.eq(s.co_4, 'locked', 'either-side quest locked before the choice')
 -- sided with Carnius (CO_Choice 50): his quests open, Falco's are gone
 s = status({ co_choice = q(50) })
 H.eq(s.co_6a, 'available', 'Carnius quest available after siding with him')
+H.ok(s.co_9a ~= nil, 'Stop the Messenger offered after siding with Carnius')
 H.eq(s.co_6, nil, 'Falco quest gone after siding with Carnius')
 H.eq(s.co_12, nil, 'Falco quest gone after siding with Carnius (co_12)')
 H.eq(s.co_4, 'available', 'either-side quest available')
@@ -46,6 +47,7 @@ H.eq(s.co_12, 'available', 'Falco quest available after siding with him (co_12)'
 H.eq(s.co_6, 'locked', 'co_6 still waits for its own generated gate (co_5 done)')
 H.eq(s.co_6a, nil, 'Carnius quest gone after siding with Falco')
 H.eq(s.co_13a, nil, 'Carnius quest gone after siding with Falco (co_13a)')
+H.eq(s.co_9a, nil, 'Stop the Messenger gone after siding with Falco')
 
 -- generated gates are kept, the fix only adds to them
 local co10 = starts.co_10
@@ -93,7 +95,7 @@ H.ok(sg.ms_jobashaabolitionist ~= nil, '31 slaves freed: abolitionist quest list
 local names = stg:globalNames()
 H.eq(
   table.concat(names, ','),
-  'colonystate,freedslavescounter,skaalattack,vampclan',
+  'colonystate,freedslavescounter,pcwerewolf,skaalattack,vampclan',
   'globals the player script asks for'
 )
 H.eq(stg:setGlobals({ vampclan = 0 }), false, 'same value: no change, no revision bump')
@@ -103,5 +105,213 @@ local _, pending = statusG({})
 H.ok(pending:select('ms_jobashaabolitionist'), 'select before first global reply')
 pending:setGlobals({ freedslavescounter = 0 })
 H.eq(pending.selected, nil, 'clear selection when the reply excludes the quest')
+
+-- werewolf quests only for a werewolf; the Mournhold attack only after the Mazed Band
+do
+  local function st(quests, globals)
+    local S = State.new({ data = data })
+    S:resync(quests)
+    if globals then
+      S:setGlobals(globals)
+    end
+    local out = {}
+    for _, g in ipairs(S:unstartedGroups()) do
+      out[g.id] = g.status
+    end
+    return out
+  end
+  local s0 = st({}, { pcwerewolf = 0 })
+  H.eq(s0.bm_ceremony2, nil, 'not a werewolf: Hircine quest hidden')
+  local s1 = st({}, { pcwerewolf = 1 })
+  H.ok(s1.bm_ceremony2 ~= nil, 'werewolf: Hircine quest listed')
+  if H.locale == 'en' then
+    H.eq(
+      data:starts().bm_ceremony2.hint:find('werechange2script', 1, true),
+      nil,
+      'start hint no longer names the script'
+    )
+  end
+  H.eq(st({}).tr_mhattack, 'locked', 'Mournhold attack locked before the Mazed Band')
+  H.eq(
+    st({ tr_mazedband = { stage = 100, started = true, finished = true } }).tr_mhattack,
+    'available',
+    'Mournhold attack available after the Mazed Band'
+  )
+end
+
+-- rival Great Houses: a member of one never sees the others' quests; nothing hidden before factions are read
+do
+  local function st(factions)
+    local S = State.new({ data = data })
+    S:resync({})
+    if factions then
+      S:setFactions(factions)
+    end
+    local out = {}
+    for _, g in ipairs(S:unstartedGroups()) do
+      out[g.id] = g.status
+    end
+    return out
+  end
+  local none = st(nil)
+  H.ok(
+    none.hr_mudcrabnest ~= nil and none.hh_eggmine ~= nil and none.ht_muck ~= nil,
+    'factions unknown: all houses listed'
+  )
+  local red = st({ 'Redoran', 'Fighters Guild' })
+  H.ok(red.hr_mudcrabnest ~= nil, 'Redoran member: Redoran quest listed')
+  H.eq(red.hh_eggmine, nil, 'Redoran member: Hlaalu quest hidden')
+  H.eq(red.ht_muck, nil, 'Redoran member: Telvanni quest hidden')
+  local both = st({ 'Hlaalu', 'Redoran' })
+  H.ok(
+    both.hh_eggmine ~= nil and both.hr_mudcrabnest ~= nil,
+    'Hlaalu and Redoran (glitch): both houses listed'
+  )
+  H.eq(both.ht_muck, nil, 'Hlaalu and Redoran (glitch): Telvanni hidden')
+  local guild = st({ 'Mages Guild' })
+  H.ok(guild.hh_eggmine ~= nil and guild.ht_muck ~= nil, 'no house yet: every house quest listed')
+  local S = State.new({ data = data })
+  H.eq(S:setFactions({ 'Hlaalu' }), true, 'first read: change')
+  H.eq(S:setFactions({ 'hlaalu' }), false, 'same set: no change')
+end
+
+-- faction quests: locked for a non-member (named after the faction), available for a member, untouched while unknown
+do
+  local function st(factions)
+    local S = State.new({ data = data })
+    S.factionName = function(id)
+      return id == 'fighters guild' and 'Gilda dei Guerrieri' or nil
+    end
+    S:resync({})
+    if factions then
+      S:setFactions(factions)
+    end
+    local m = {}
+    for _, g in ipairs(S:unstartedGroups()) do
+      m[g.id] = g
+    end
+    return m
+  end
+  local g = st(nil)['fg_bigbosses']
+  H.eq(g and g.status, 'available', 'factions unknown: guild quest as before')
+  g = st({ 'Mages Guild' })['fg_bigbosses']
+  H.eq(g and g.status, 'locked', 'not in the Fighters Guild: guild quest locked')
+  H.eq(g and g.locked[1] and g.locked[1].name, 'Gilda dei Guerrieri', 'locked reason names the faction')
+  g = st({ 'Fighters Guild' })['fg_bigbosses']
+  H.eq(g and g.status, 'available', 'Fighters Guild member: guild quest available')
+  local h = st({ 'Mages Guild' }).hr_mudcrabnest
+  H.eq(h and h.status, 'locked', 'no house yet: house quest locked until joining')
+end
+
+-- minimum rank: a member below it sees the quest locked (named after the rank); unknown rank changes nothing
+do
+  local function st(factions, ranks)
+    local S = State.new({ data = data })
+    S.factionName = function(id)
+      return id == 'mages guild' and 'Gilda dei Maghi' or nil
+    end
+    S.factionRankName = function(id, r)
+      return id == 'mages guild' and r == 2 and 'Gilda dei Maghi: Evocatore' or nil
+    end
+    S:resync({})
+    if factions then
+      S:setFactions(factions, ranks)
+    end
+    local m = {}
+    for _, g in ipairs(S:unstartedGroups()) do
+      m[g.id] = g
+    end
+    return m.mg_joinus
+  end
+  local unread = st({ 'Mages Guild' })
+  H.eq(unread and unread.status, 'available', 'rank unknown: guild quest as before')
+  local g = st({ 'Mages Guild' }, { ['Mages Guild'] = 1 })
+  H.eq(g and g.status, 'locked', 'Mages Guild rank 1 (from 0): rank-2 quest locked')
+  H.eq(g and g.locked[1] and g.locked[1].name, 'Gilda dei Maghi: Evocatore', 'locked reason names the rank')
+  g = st({ 'Mages Guild' }, { ['Mages Guild'] = 2 })
+  H.eq(g and g.status, 'available', 'Mages Guild rank 2: quest available')
+  g = st({ 'Mages Guild' }, { ['Mages Guild'] = 5 })
+  H.eq(g and g.status, 'available', 'higher rank: quest available')
+  g = st({ 'Fighters Guild' }, { ['Fighters Guild'] = 9 })
+  H.eq(g and g.locked[1] and g.locked[1].name, 'Gilda dei Maghi', 'not a member: still the faction lock')
+  local S = State.new({ data = data })
+  H.eq(S:setFactions({ 'Mages Guild' }, { ['Mages Guild'] = 1 }), true, 'ranks: first read')
+  H.eq(S:setFactions({ 'mages guild' }, { ['mages guild'] = 1 }), false, 'ranks: same rank, no change')
+  H.eq(S:setFactions({ 'Mages Guild' }, { ['Mages Guild'] = 2 }), true, 'ranks: promotion is a change')
+  local fx = require('scripts.wayfinder.data.start_fixes')
+  local ranked = 0
+  for _, e in pairs(fx) do
+    if type(e) == 'table' and e.requireRank then
+      ranked = ranked + 1
+      H.ok(e.requireFaction ~= nil, 'a rank always comes with its faction')
+    end
+  end
+  H.eq(ranked, 33, 'thirty-three quests with a minimum rank')
+end
+
+-- rank taught through the topic: Faral Retheran names Dagoth Tanis only to a House Brother, after the Duel of Honor
+do
+  local function st(stages, rank)
+    local S = State.new({ data = data })
+    S.factionName = function(id)
+      return id == 'redoran' and 'Grande Casata Redoran' or nil
+    end
+    local quests = {}
+    for id, stage in pairs(stages) do
+      quests[id] = { stage = stage, started = true, finished = stage >= 100 }
+    end
+    S:resync(quests)
+    S:setFactions({ 'Redoran', 'Telvanni' }, { Redoran = rank, Telvanni = 5 })
+    for _, g in ipairs(S:unstartedGroups()) do
+      if g.id == 'hr_dagothtanis' then
+        return g
+      end
+    end
+  end
+  local g = st({ hr_cowarddisgrace = 100 }, 6)
+  H.eq(g and g.status, 'available', 'Dagoth Tanis: House Brother after the duel')
+  g = st({ hr_cowarddisgrace = 100 }, 0)
+  H.eq(g and g.status, 'locked', 'Dagoth Tanis: Hireling is too low')
+  g = st({}, 6)
+  H.eq(g and g.status, 'locked', 'Dagoth Tanis: not before the Duel of Honor')
+end
+
+-- prerequisites taught by the starting dialogue: locked before them, offered once every gate holds
+do
+  local allStarts = data:starts()
+  local function offerOf(qid, done)
+    local S = State.new({ data = data })
+    local quests = {}
+    if done then
+      for _, g in ipairs(allStarts[qid].gates or {}) do
+        quests[g.id] = { stage = g.value, started = true, finished = g.value >= 100 }
+      end
+    end
+    S:resync(quests)
+    for _, g in ipairs(S:unstartedGroups()) do
+      if g.id == qid then
+        return g.status
+      end
+    end
+  end
+  local prereq = {
+    bm_airship_c = 'bm_airship_a',
+    eb_clients = 'eb_pest',
+    ht_minecure = 'ht_baladasally',
+    tt_hairshirt = 'tt_supplymonk',
+    mt_db_assernerairan = 'mt_db_carecalmo',
+  }
+  for qid, need in pairs(prereq) do
+    if allStarts[qid] then
+      local has = false
+      for _, g in ipairs(allStarts[qid].gates or {}) do
+        has = has or g.id == need
+      end
+      H.ok(has, qid .. ': gated on ' .. need)
+      H.eq(offerOf(qid, false), 'locked', qid .. ': locked before its prerequisites')
+      H.eq(offerOf(qid, true), 'available', qid .. ': offered once they are done')
+    end
+  end
+end
 
 H.done('test_start_fixes')

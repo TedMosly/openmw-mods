@@ -418,7 +418,10 @@ if meta.fallback then
 end
 local data = Data.new(dataOpts)
 local resolver = Resolver.new(data)
-resolver.altPlaces = data:load('actor_places')
+resolver.altPlaces = require('scripts.wayfinder.logic.actorplaces').merge(
+  data:load('actor_places'),
+  require('scripts.wayfinder.data.actor_place_fixes')
+)
 -- Use installed titles for indexed mainland quests and started records outside the index.
 local state = State.new({
   data = data,
@@ -429,6 +432,27 @@ local state = State.new({
     return JournalTitle.resolve(core.dialogue.journal.records, id, dataChoice.locale)
   end,
 })
+-- faction names for locked starts ("Fighters Guild" in the game's language)
+state.factionName = function(id)
+  local ok, n = pcall(function()
+    local r = core.factions and core.factions.records and core.factions.records[id]
+    return r and r.name
+  end)
+  return ok and type(n) == 'string' and n ~= '' and n or nil
+end
+-- "Faction: rank title" for a rank counted from 0 (the record's rank list starts at 1)
+state.factionRankName = function(id, rank)
+  local ok, n = pcall(function()
+    local r = core.factions.records[id]
+    local x = r and r.ranks and r.ranks[rank + 1]
+    return x and x.name
+  end)
+  local f = state.factionName(id)
+  if ok and type(n) == 'string' and n ~= '' and f then
+    return f .. ': ' .. n
+  end
+  return nil
+end
 ---@type WayfinderNav?
 local nav
 local places = Places.new(data)
@@ -437,7 +461,17 @@ local discover = Discover.new({ data = data, state = state, places = places })
 local function initNav()
   local world = data:world()
   nav = Nav.new({ world = world, log = log })
-  nav.names = data:load('names')
+  -- names as the journal shows them: the game's own (translated) name where the data uses it, the installed game's
+  -- name for records the generated names lack, nothing for unnamed markers (the step then says "go to the destination")
+  nav.names = setmetatable({}, {
+    __index = function(_, id)
+      local ok, n = pcall(data.name, data, id)
+      if ok and type(n) == 'string' and n ~= '' then
+        return n
+      end
+      return nil
+    end,
+  })
   local RouteText = require('scripts.wayfinder.logic.routetext')
   nav.describeFn = function(route)
     return RouteText.describe(route, { world = world, names = nav.names, tr = l10n })
@@ -575,9 +609,48 @@ local function walkable(wp)
   end
 end
 
-local checks = RouteChecks.new(doorPresent, walkable)
+-- the NPC of a travel service among the loaded actors, enabled and alive (nil when nothing is loaded)
+local function providerPresent(wp)
+  local any = false
+  for _, a in ipairs(nearby.actors) do
+    any = true
+    local ok, here = pcall(function()
+      return a.recordId == wp.ref and a.enabled ~= false and not types.Actor.isDead(a)
+    end)
+    if ok and here then
+      return true
+    end
+  end
+  if not any then
+    return nil
+  end
+  return false
+end
+
+-- where a door node leads, from the world graph
+local function doorDest(node)
+  local w = data:world()
+  if not w then
+    return nil
+  end
+  local e = w.edges and w.edges[node]
+  local sp, xs, ys, zs = w.node_space, w.node_x, w.node_y, w.node_z
+  if not (e and sp and xs and ys and zs) then
+    return nil
+  end
+  for i = 1, #e, 3 do
+    if e[i + 2] == 'door' then
+      local to = e[i]
+      return { node = to, kind = 'door', space = sp[to], x = xs[to], y = ys[to], z = zs[to] }
+    end
+  end
+  return nil
+end
+
+local checks = RouteChecks.new(doorPresent, walkable, providerPresent, doorDest)
 local deadChanged = false
 local relevantDead = {} -- recordIds required dead by the current objectives
+local corpseOk = {} -- recordIds a "go to" step leads to: their body is the place to reach
 
 local function scanLive(wanted, now, space)
   local idx, parts = {}, {}
@@ -602,7 +675,7 @@ local function scanLive(wanted, now, space)
           end
         end
       end
-      if wanted[rid] and not corpse and o.enabled ~= false then
+      if wanted[rid] and (not corpse or corpseOk[rid]) and o.enabled ~= false then
         local p = o.position
         local a = idx[rid]
         if not a then
@@ -628,6 +701,7 @@ local function scanLive(wanted, now, space)
 end
 
 local function collectIds(w, list)
+  Resolver.corpseTargets(list, corpseOk)
   for _, o in ipairs(list) do
     if o.deadId then
       relevantDead[o.deadId] = true
@@ -732,6 +806,7 @@ local function scanGroups(group, tracked, now, space, force)
   local ctx, wanted = makeCtx(space), {}
   ctx.live = nil
   relevantDead = {}
+  corpseOk = {}
   if group then
     collectIds(wanted, resolver:resolve(group, ctx))
   end
@@ -1776,6 +1851,33 @@ local function tick()
     end
     if #globalsRead.names > 0 then
       core.sendGlobalEvent('WayfinderGetGlobals', { player = self, names = globalsRead.names })
+    end
+    -- the player's factions: rival Great Houses close each other's quests
+    -- (the engine may hand back a userdata list: copy it by index, ipairs does not walk those in LuaJIT)
+    local okF, facs = pcall(function()
+      local raw, out = types.NPC.getFactions(self), {}
+      for i = 1, #raw do
+        -- only faction ids count: anything else means this API differs, and factions stay unknown (no effect)
+        assert(type(raw[i]) == 'string', 'faction id expected')
+        out[i] = raw[i]
+      end
+      return out
+    end)
+    -- ranks: getFactionRank counts from 1 (checked in game: GetPCRank 5 = Lua 6); stored from 0 like the dialogue
+    -- filter. Anything unexpected leaves that rank unknown, which never locks a quest.
+    local ranks = {}
+    if okF then
+      for _, f in ipairs(facs) do
+        local okR, r = pcall(types.NPC.getFactionRank, self, f)
+        if okR and type(r) == 'number' and r >= 1 then
+          ranks[f:lower()] = r - 1
+        end
+      end
+    end
+    if okF and state:setFactions(facs, ranks) then
+      dbg('factions changed: quest offers updated')
+      pendingForce = true
+      settingsRev = settingsRev + 1
     end
   end
   checkEncoding(now)

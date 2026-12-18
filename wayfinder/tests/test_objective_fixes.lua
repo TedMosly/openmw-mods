@@ -1,0 +1,306 @@
+-- data/objective_fixes.lua against the generated data: a Skaal stone whose ritual is done is no longer offered.
+local H = dofile('tests/helper.lua')
+local Data = require('scripts.wayfinder.logic.data')
+local State = require('scripts.wayfinder.logic.state')
+local Resolver = require('scripts.wayfinder.logic.resolver')
+local data = Data.new({ prefix = H.dataPrefix })
+if not data:load('quests_index') or not data:groupOf('bm_stones') then
+  print('test_objective_fixes: no generated Bloodmoon data, skipped')
+  return
+end
+
+local function stonesOffered(stages)
+  local st = State.new({ data = data })
+  local quests = {}
+  for id, n in pairs(stages) do
+    quests[id] = { stage = n, started = true, finished = false }
+  end
+  st:resync(quests)
+  local res = Resolver.new(data)
+  local list = res:resolve(st:group('bm_stones'), {
+    space = '@ext',
+    from = { space = '@ext', x = 0, y = 0, z = 0 },
+    stageOf = function(id)
+      return st:stageOf(id)
+    end,
+    count = function()
+      return 0
+    end,
+  })
+  local out = {}
+  for _, o in ipairs(list) do
+    for _, t in ipairs(o.targets or {}) do
+      local stone = type(t.id) == 'string' and t.id:match('^act_bm_stone_(%a+)_')
+      if stone and o.action == 'activate' then
+        out[stone] = true
+      end
+    end
+  end
+  return out
+end
+
+-- the reported save: stage 66, Ritual of Beasts closed (100), Sun not started
+local s = stonesOffered({ bm_stones = 66, bm_beasts = 100 })
+H.eq(s.beast, nil, 'stage 66, beasts done: Beast Stone not offered')
+H.ok(s.sun, 'stage 66: Sun Stone still offered')
+
+-- before the fix this stone showed: the same stage while the ritual is still open keeps it
+s = stonesOffered({ bm_stones = 66, bm_beasts = 50 })
+H.ok(s.beast, 'stage 66, beasts at 50 (not registered yet): Beast Stone offered')
+
+-- every stone with its ritual closed disappears at the stages that list it
+local rituals = {
+  beast = 'bm_beasts',
+  earth = 'bm_earth',
+  tree = 'bm_trees',
+  sun = 'bm_sun',
+  wind = 'bm_wind',
+  water = 'bm_water',
+}
+for _, stage in ipairs({ 60, 62, 64, 66, 68, 70 }) do
+  local open = stonesOffered({ bm_stones = stage })
+  for stone, ritual in pairs(rituals) do
+    if open[stone] then
+      local done = stonesOffered({ bm_stones = stage, [ritual] = 100 })
+      H.eq(done[stone], nil, string.format('stage %d: %s stone hidden once %s is 100', stage, stone, ritual))
+    end
+  end
+end
+
+-- Ritual of the Sun: the ice wall breaks only at BM_Sun 30 with the Flaming Eye (icewallScript)
+local function sunActions(stage, eye)
+  local st = State.new({ data = data })
+  st:resync({ bm_sun = { stage = stage, started = true, finished = false } })
+  local list = Resolver.new(data):resolve(st:group('bm_sun'), {
+    space = '@ext',
+    from = { space = '@ext', x = 0, y = 0, z = 0 },
+    stageOf = function(id)
+      return st:stageOf(id)
+    end,
+    count = function(id)
+      return id == 'ingred_eyeball_unique' and eye or 0
+    end,
+  })
+  local wall, getEye = false, false
+  for _, o in ipairs(list) do
+    for _, t in ipairs(o.targets or {}) do
+      if t.id == 'bm_ice_wall' then
+        wall = true
+      end
+    end
+    if o.action == 'get' then
+      getEye = true
+    end
+  end
+  return wall, getEye
+end
+if data:groupOf('bm_sun') then
+  local wall, getEye = sunActions(10, 0)
+  H.eq(wall, false, 'Sun 10: ice wall not offered yet')
+  wall = sunActions(20, 0)
+  H.eq(wall, false, 'Sun 20: ice wall not offered yet')
+  wall, getEye = sunActions(30, 0)
+  H.ok(wall and getEye, 'Sun 30 without the eye: get the eye, then the wall')
+  wall, getEye = sunActions(30, 1)
+  H.ok(wall and not getEye, 'Sun 30 with the eye: the wall only')
+end
+
+-- script conditions on another quest: shrines of the Four Corners, Hlaalu writs
+local function objectivesOf(gid, stages)
+  local st = State.new({ data = data })
+  local quests = {}
+  for id, n in pairs(stages) do
+    quests[id] = { stage = n, started = true, finished = n >= 100 }
+  end
+  st:resync(quests)
+  local list = Resolver.new(data):resolve(st:group(gid), {
+    space = '@ext',
+    from = { space = '@ext', x = 0, y = 0, z = 0 },
+    stageOf = function(id)
+      return st:stageOf(id)
+    end,
+    count = function()
+      return 0
+    end,
+  })
+  local targets = {}
+  for _, o in ipairs(list) do
+    for _, t in ipairs(o.targets or {}) do
+      targets[t.id] = true
+    end
+  end
+  return targets, list
+end
+if data:groupOf('tt_aldsotha') then
+  local t = objectivesOf('tt_aldsotha', { tt_aldsotha = 10 })
+  H.eq(t.active_dae_mehrunes_as, nil, 'Ald Sotha before Dagon Fel: statue not offered as a step')
+  t = objectivesOf('tt_aldsotha', { tt_aldsotha = 10, tt_dagonfel = 100 })
+  H.ok(t.active_dae_mehrunes_as, 'Ald Sotha after Dagon Fel: statue offered')
+  t = objectivesOf('tt_balur', { tt_balur = 10, tt_dagonfel = 100 })
+  H.eq(t.active_dae_molagbal2, nil, 'Bal Ur before Ald Sotha: statue not offered as a step')
+  t = objectivesOf('tt_balur', { tt_balur = 10, tt_dagonfel = 100, tt_aldsotha = 100 })
+  H.ok(t.active_dae_molagbal2, 'Bal Ur after both: statue offered')
+end
+
+-- Ritual of Earth: both strike orders point at the three hollow stalagmites, not the music loop
+if data:groupOf('bm_earth') then
+  for _, stage in ipairs({ 30, 40 }) do
+    local t, list = objectivesOf('bm_earth', { bm_earth = stage })
+    H.ok(
+      t.act_bm_pipe_01 and t.act_bm_pipe_02 and t.act_bm_pipe_03,
+      'Earth ' .. stage .. ': the three stalagmites'
+    )
+    H.eq(t.act_bm_pipe_05, nil, 'Earth ' .. stage .. ': not the invisible music loop')
+    if H.locale == 'en' then
+      H.ok(
+        (list[1].hint or ''):find(
+          stage == 30 and 'middle, north, south, north' or 'south, north, middle, south',
+          1,
+          true
+        ),
+        'Earth ' .. stage .. ': the strike order is in the hint'
+      )
+    end
+  end
+end
+
+-- Skaal stones, every stage 60-70 x every set of done rituals: each open stone listed exactly once, done ones never
+do
+  local ritualOf = {
+    beast = 'bm_beasts',
+    earth = 'bm_earth',
+    tree = 'bm_trees',
+    sun = 'bm_sun',
+    wind = 'bm_wind',
+    water = 'bm_water',
+  }
+  local names = { 'beast', 'earth', 'tree', 'sun', 'wind', 'water' }
+  local bad = {}
+  for _, stage in ipairs({ 60, 62, 64, 66, 68, 70 }) do
+    for mask = 0, 63 do
+      local stages = { bm_stones = stage }
+      for b, n in ipairs(names) do
+        if math.floor(mask / 2 ^ (b - 1)) % 2 == 1 then
+          stages[ritualOf[n]] = 100
+        end
+      end
+      local st = State.new({ data = data })
+      local quests = {}
+      for id, n in pairs(stages) do
+        quests[id] = { stage = n, started = true, finished = n >= 100 }
+      end
+      st:resync(quests)
+      local list = Resolver.new(data):resolve(st:group('bm_stones'), {
+        space = '@ext',
+        from = { space = '@ext', x = 0, y = 0, z = 0 },
+        stageOf = function(id)
+          return st:stageOf(id)
+        end,
+        count = function()
+          return 0
+        end,
+      })
+      local seen = {}
+      for _, o in ipairs(list) do
+        for _, t in ipairs(o.targets or {}) do
+          local stone = type(t.id) == 'string' and t.id:match('^act_bm_stone_(%a+)_')
+          if stone and o.action == 'activate' then
+            seen[stone] = (seen[stone] or 0) + 1
+          end
+        end
+      end
+      for _, n in ipairs(names) do
+        local want = stages[ritualOf[n]] == 100 and 0 or 1
+        if (seen[n] or 0) ~= want then
+          bad[#bad + 1] = string.format('%d/%02d %s=%d', stage, mask, n, seen[n] or 0)
+        end
+      end
+    end
+  end
+  H.eq(
+    #bad,
+    0,
+    'stones at every stage and every combination: ' .. table.concat(bad, ' ', 1, math.min(#bad, 8))
+  )
+end
+
+-- stages that had no step although the game moves on from them
+-- (only where the locale's pack has the row: native builds may lack a dialogue row, e.g. de/fr/ru for the goblet)
+local function packHasRow(qid, rule)
+  local q = data:quest(qid)
+  for _, st in pairs(q and q.stages or {}) do
+    for _, o in ipairs(st.objectives or {}) do
+      if o.src and rule.src == o.src then
+        return true
+      end
+    end
+  end
+  return false
+end
+for _, c in ipairs({
+  { 'tg_ss_churchpolice', 60, 'info:12110311893013414604' },
+  { 'romance_ahnassi', 90, 'info:26858293782045022526' },
+}) do
+  if data:groupOf(c[1]) and packHasRow(c[1], { src = c[3] }) then
+    local _, list = objectivesOf(data:groupOf(c[1]), { [c[1]] = c[2] })
+    H.ok(#list > 0, c[1] .. ' ' .. c[2] .. ': a step is shown')
+  end
+end
+
+-- Guard for regenerated data: an "activate" row with no condition next to the same activation gated on another
+-- quest's step (the Skaal stone pattern) must carry a fix. Talk rows are left out on purpose: the same speaker
+-- often has a gated topic and an unrelated one, and hiding the second would be wrong.
+local function key(o)
+  return (o.action or '') .. '|' .. table.concat(o.targets or {}, ',')
+end
+local uncovered = {}
+for _, info in pairs(data:index().groups) do
+  for _, qid in ipairs(info.ids or {}) do
+    local q = data:quest(qid)
+    if q then
+      local gated = {}
+      local stages = { q.start }
+      for _, st in pairs(q.stages) do
+        stages[#stages + 1] = st
+      end
+      for _, st in ipairs(stages) do
+        for _, o in ipairs(st.objectives or {}) do
+          for _, r in ipairs(o.requires or {}) do
+            if
+              o.action == 'activate'
+              and r.type == 'journal'
+              and r.id ~= qid
+              and (r.op == '==' or r.op == '=')
+            then
+              gated[key(o)] = true
+            end
+          end
+        end
+      end
+      for _, st in ipairs(stages) do
+        for _, o in ipairs(st.objectives or {}) do
+          if gated[key(o)] and #(o.requires or {}) == 0 then
+            uncovered[#uncovered + 1] = qid .. ' ' .. key(o)
+          end
+        end
+      end
+    end
+  end
+end
+H.eq(#uncovered, 0, 'no unconditioned activation beside a gated one: ' .. table.concat(uncovered, '; '))
+
+-- Hircine's Hunt: with Carius following, the Glowing Key that opens the maze gate is the first step
+if data:groupOf('bm_wildhunt') then
+  for _, stage in ipairs({ 42, 49 }) do
+    local _, list = objectivesOf('bm_wildhunt', { bm_wildhunt = stage })
+    local first = list[1]
+    H.eq(first and first.action, 'get', 'Hunt ' .. stage .. ': first step is a pick-up')
+    H.eq(
+      first and first.targets[1] and first.targets[1].id,
+      'key_hircine1',
+      'Hunt ' .. stage .. ': the Glowing Key'
+    )
+  end
+end
+
+H.done('test_objective_fixes')

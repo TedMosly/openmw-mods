@@ -74,6 +74,47 @@ local function addSearchLocations(self, ctx, tid, c, scanned, out)
   end
 end
 
+-- an exterior spot this close is in the loaded cells, so an actor that should stand there would have been seen
+local HOLDER_SEEN = 2000
+
+-- whether the place where a holder should stand was covered by the last scan of loaded actors
+local function holderSpotSeen(ctx, c)
+  local from = ctx.from
+  if not from or ctx.liveSpace ~= ctx.space or from.space ~= c.space then
+    return false
+  end
+  if type(c.space) == 'string' and c.space:sub(1, 1) ~= '@' then
+    return true
+  end
+  if not (c.x and from.x) then
+    return false
+  end
+  local dx, dy = c.x - from.x, c.y - from.y
+  return dx * dx + dy * dy <= HOLDER_SEEN * HOLDER_SEEN
+end
+
+-- an item carried by an actor: their live position(s) replace the data spot (returns true then); when that spot is
+-- loaded and they are not there (a disabled copy of the NPC, like Bereditte Jastal's outdoor one), the spot is
+-- stale (second result) so the item's other places come first
+local function holderCandidates(ctx, c, tid, out)
+  local hl = ctx.live(c.holder)
+  if hl and #hl > 0 then
+    for _, p in ipairs(hl) do
+      out[#out + 1] = {
+        space = p.space or ctx.space,
+        x = p.x,
+        y = p.y,
+        z = p.z,
+        id = tid,
+        holder = c.holder,
+        live = true,
+      }
+    end
+    return true, false
+  end
+  return false, (ctx.scannedActor and ctx.scannedActor(c.holder) and holderSpotSeen(ctx, c)) or false
+end
+
 local function limitCandidates(ctx, out, stale)
   -- Apply the same preference before capping both direct and derived targets.
   if stale then
@@ -134,20 +175,10 @@ function Resolver:candidates(ids, ctx)
         end
         skip = true -- replaced by the live position(s)
       elseif c.holder and c.space == ctx.space and ctx.live then
-        local hl = ctx.live(c.holder)
-        if hl and #hl > 0 then
-          for _, p in ipairs(hl) do
-            out[#out + 1] = {
-              space = p.space or ctx.space,
-              x = p.x,
-              y = p.y,
-              z = p.z,
-              id = tid,
-              holder = c.holder,
-              live = true,
-            }
-          end
-          skip = true
+        local liveHolder, absent = holderCandidates(ctx, c, tid, out)
+        skip = liveHolder
+        if absent then
+          c.stale, stale = true, true
         end
       end
       if not skip then
@@ -386,6 +417,44 @@ local function hidePrerequisite(ctx, id, usedStage, objs, obj, blocked)
   return hide
 end
 
+-- An escort leads to the destination while the companion keeps up with the player; when they are not seen close by
+-- (left behind, or still waiting at the start) the step points back at them.
+local ESCORT_NEAR = 2048
+local function escortDestination(self, obj)
+  if obj.space and obj.pos then
+    return { space = obj.space, x = obj.pos[1], y = obj.pos[2], z = obj.pos[3], id = obj.space }
+  end
+  local to = obj.escortTo
+  if type(to) == 'table' and to.cell then
+    -- a cell to enter: lead there, like a place to look for someone
+    return { space = to.cell, space_only = true, id = to.cell }
+  end
+  local l = type(to) == 'string' and self.data and (self.data:locations(to) or {})[1]
+  if l then
+    return { space = l[1], x = l[2], y = l[3], z = l[4], id = to }
+  end
+end
+
+local function escortTargets(self, ctx, obj, targets)
+  local dest = escortDestination(self, obj)
+  if not dest then
+    return targets
+  end
+  local from = ctx.from
+  for _, t in ipairs(targets) do
+    local near = t.live
+      and from
+      and t.space == from.space
+      and from.x
+      and t.x
+      and (t.x - from.x) ^ 2 + (t.y - from.y) ^ 2 <= ESCORT_NEAR ^ 2
+    if near then
+      return { dest }
+    end
+  end
+  return targets
+end
+
 local function targetsFor(self, ctx, group, obj, entry, tr)
   local id = entry.quest
   local targets, anyStale
@@ -408,6 +477,8 @@ local function targetsFor(self, ctx, group, obj, entry, tr)
       and obj.targets[1] == 'tr_m1_senillos_tulnus'
     if inHall then
       entry.hint = tr('tr_beacon_hall')
+    elseif obj.action == 'escort' and ((obj.space and obj.pos) or obj.escortTo) and not group.mainland then
+      targets = escortTargets(self, ctx, obj, targets)
     elseif group.mainland and obj.space and obj.pos and #(obj.targets or {}) == 1 then
       anyStale = false -- the stage override supersedes the original placement
       local observed = {}
@@ -649,6 +720,13 @@ local function resolveEntry(self, ctx, group, objs, obj, entry, keepTarget, miss
       entry.hint = ((entry.hint or ''):gsub('%.$', '')) .. ' ' .. tr('hint_topic_undiscussed') .. '.'
     end
   end
+  if obj.disposition then
+    entry.disposition = obj.disposition
+    entry.hint = ((entry.hint or ''):gsub('%.$', ''))
+      .. ' '
+      .. tr('hint_disposition', { need = obj.disposition })
+      .. '.'
+  end
   if keepTarget then
     entry.deadId = keepTarget
   end
@@ -663,6 +741,26 @@ local function resolveEntry(self, ctx, group, objs, obj, entry, keepTarget, miss
   end
   addProgress(self, ctx, objs, obj, entry, tr)
   appendObjectives(self, ctx, objs, obj, entry, missing, stageList, tr)
+end
+
+-- The same step often comes from several game sources (two dialogue lines, a line and a script) and reached the
+-- journal twice, the copy listed under "other options". Keep the first of entries with the same action, text
+-- and targets; entries with the same text but other targets (three different stalagmites) stay.
+local function uniqueSteps(list)
+  local seen, out = {}, {}
+  for _, e in ipairs(list) do
+    local ids = {}
+    for _, t in ipairs(e.targets or {}) do
+      ids[#ids + 1] = tostring(t.id) .. '@' .. tostring(t.space)
+    end
+    table.sort(ids)
+    local k = (e.action or '') .. '|' .. (e.hint or '') .. '|' .. table.concat(ids, ',')
+    if not seen[k] then
+      seen[k] = true
+      out[#out + 1] = e
+    end
+  end
+  return out
 end
 
 --- Resolve objectives of a group.
@@ -752,7 +850,25 @@ function Resolver:resolve(group, ctx)
     end
   end
   appendLocked(self, group, list, shownHints, lockedSteps, tr)
-  return list, items
+  return uniqueSteps(list), items
+end
+
+--- Actor ids whose body is still the place to reach once they die: the target of a "go to" step (the Ristaag's
+--- hunt kills Sattir the Bold where he walked to, far from his placement) and anyone carrying a wanted item (the
+--- second Glowing Key is looted from Tharsten Heart-Fang's body in Hircine's Hunt).
+function Resolver.corpseTargets(list, out)
+  out = out or {}
+  for _, o in ipairs(list or {}) do
+    for _, t in ipairs(o.targets or {}) do
+      if t.id and o.action == 'goto' then
+        out[t.id] = true
+      end
+      if t.holder then
+        out[t.holder] = true
+      end
+    end
+  end
+  return out
 end
 
 --- Stable signature of a resolved list (used to detect changes that need a new route).

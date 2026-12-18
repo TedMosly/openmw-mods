@@ -32,6 +32,24 @@ local function copyText(value)
   return copy
 end
 
+-- data/quest_title_fixes.lua: name and list quests the index hid only because their title entry lacked its flag
+local function fixTitles(mod, fixes)
+  local groups = type(mod) == 'table' and mod.groups
+  if type(groups) ~= 'table' or type(fixes) ~= 'table' then
+    return mod
+  end
+  local copy = nil
+  for gid, title in pairs(fixes) do
+    local g = groups[gid]
+    if type(g) == 'table' and g.hidden and not g.unobtainable and type(title) == 'string' then
+      copy = copy or copyText(mod)
+      copy.groups[gid].name = title
+      copy.groups[gid].hidden = false
+    end
+  end
+  return copy or mod
+end
+
 function Data:load(name)
   local c = self.cache[name]
   if c ~= nil then
@@ -43,6 +61,10 @@ function Data:load(name)
     ok, mod = pcall(self.require, fallback .. name)
   end
   if ok and type(mod) == 'table' then
+    if name == 'quests_index' then
+      local okFix, fixes = pcall(self.require, 'scripts.wayfinder.data.quest_title_fixes')
+      mod = fixTitles(mod, okFix and fixes or nil)
+    end
     local translate = fallback
       and self.translate
       and (name == 'quests_index' or name == 'starts' or name == 'places' or name:match('^quests%.'))
@@ -103,6 +125,17 @@ function Data:starts()
         g[#g + 1] = x
       end
       e.gates = g
+      if fx.requireFaction then
+        e.requireFaction = fx.requireFaction
+        e.requireRank = fx.requireRank
+      end
+      if fx.excludeIfFaction then
+        e.excludeIfFaction = fx.excludeIfFaction
+        e.unlessFaction = fx.unlessFaction
+      end
+      if fx.hintIf and type(e.hint) == 'string' and fx.hintIf[e.hint] then
+        e.hint = fx.hintIf[e.hint]
+      end
       if fx.requireGlobals then
         local r = {}
         for _, v in ipairs(e.requireGlobals or {}) do
@@ -180,7 +213,22 @@ function Data:name(id)
     end
   end
   local N = self:load('names')
-  return N and N[id] or nil
+  local n = N and N[id] or nil
+  -- a record the generated names don't cover (e.g. an item only a fix refers to): ask the installed game
+  -- (remembered, misses included: names are asked for every frame)
+  if n == nil and not self.preferLive and self.live and id ~= nil then
+    self._liveNames = self._liveNames or {}
+    local c = self._liveNames[id]
+    if c == nil then
+      local ok, lv = pcall(self.live, id)
+      c = (ok and type(lv) == 'string' and lv ~= '') and lv or false
+      self._liveNames[id] = c
+    end
+    if c then
+      return c
+    end
+  end
+  return n
 end
 
 return Data

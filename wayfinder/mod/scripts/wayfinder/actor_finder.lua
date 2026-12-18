@@ -5,11 +5,15 @@ local world = require('openmw.world')
 local types = require('openmw.types')
 local locales = require('scripts.wayfinder.data.locales')
 local Locale = require('scripts.wayfinder.logic.locale')
+local ActorPlaces = require('scripts.wayfinder.logic.actorplaces')
 local placesByLocale = {}
 for _, code in ipairs(locales.available) do
   local prefix = Locale.prefix(code)
   if not require(prefix .. 'meta').fallback then
-    placesByLocale[code] = require(prefix .. 'actor_places')
+    placesByLocale[code] = ActorPlaces.merge(
+      require(prefix .. 'actor_places'),
+      require('scripts.wayfinder.data.actor_place_fixes')
+    )
   end
 end
 
