@@ -38,11 +38,7 @@ if H.locale == 'en' then
     local translator = Italian.new({ tr = require(it .. 'tr'), extra = require(it .. 'extra') })
     local itData = Data.new({ prefix = it, fallbackPrefix = en, translate = translator.translate })
     g = listed(itData, 'co_estate', 10)
-    H.eq(
-      g and g.name,
-      "Compagnia dell'Impero Orientale: La Proprietà dell'Agente Commissionario",
-      'Italian title'
-    )
+    H.eq(g and g.name, "Compagnia dell'Impero Orientale: La Tenuta del Fattore", 'Italian title')
     g = listed(itData, 'va_vampchild', 10)
     H.eq(g and g.name, 'Legami di Sangue', 'Italian title')
   end
