@@ -142,6 +142,27 @@ if data:groupOf('tt_aldsotha') then
   H.ok(t.active_dae_molagbal2, 'Bal Ur after both: statue offered')
 end
 
+-- Ritual of Earth, stages 10/20: the hint names the cave as the game's map does (cell "Cave of Hidden Music"; the
+-- German, French and Russian games show their own cell names)
+if data:groupOf('bm_earth') then
+  local cave = {
+    en = 'Cave of Hidden Music.',
+    de = 'Höhle der verborgenen Melodie',
+    fr = 'caverne de la Musique cachée',
+    ru = 'Пещера Скрытой Музыки',
+  }
+  for _, stage in ipairs({ 10, 20 }) do
+    local _, list = objectivesOf('bm_earth', { bm_earth = stage })
+    local want = cave[H.locale]
+    H.ok(want, 'cave name known for ' .. H.locale)
+    local hint = ''
+    for _, o in ipairs(list or {}) do
+      hint = hint .. ' | ' .. (o.hint or '')
+    end
+    H.ok(hint:lower():find(want:lower(), 1, true), 'Earth ' .. stage .. ': hint names the cave: ' .. hint)
+  end
+end
+
 -- Ritual of Earth: both strike orders point at the three hollow stalagmites, not the music loop
 if data:groupOf('bm_earth') then
   for _, stage in ipairs({ 30, 40 }) do

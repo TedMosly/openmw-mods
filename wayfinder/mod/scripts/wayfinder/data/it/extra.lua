@@ -76,7 +76,7 @@ return {
     ['Go to active_bm_karstaag.'] = 'Raggiungi il Castello Karstaag.',
     ['Go to active_bm_smugglers.'] = G .. ' (covo dei contrabbandieri).',
     ['Go to active_frostattack_unique.'] = G .. '.',
-    ['Go to the Cave of the Hidden Music.'] = 'Raggiungi la Caverna della Musica Nascosta.',
+    ['Go to the Cave of Hidden Music.'] = 'Raggiungi la Caverna della Musica Nascosta.',
     ['Strike the hollow stalagmites in this order: middle, north, south, north.'] = 'Colpisci le stalagmiti cave in questo ordine: centro, nord, sud, nord.',
     ['Strike the hollow stalagmites in the new order: south, north, middle, south.'] = 'Colpisci le stalagmiti cave nel nuovo ordine: sud, nord, centro, sud.',
     ['Go to active_bm_penumbra.'] = G .. '.',
