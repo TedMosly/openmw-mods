@@ -242,6 +242,22 @@ for _, c in ipairs({
   end
 end
 
+-- The Ritual of Earth rows name the cave and the strike orders in every locale, never the record ids
+if data:groupOf('bm_earth') then
+  local q = data:quest('bm_earth')
+  local hints = {}
+  for _, n in ipairs({ 10, 20, 30, 40 }) do
+    for _, o in ipairs(q.stages[n].objectives) do
+      H.ok(not (o.hint or ''):find('act_bm_pipe', 1, true), 'bm_earth ' .. n .. ': no record id in the hint')
+      H.ok(not (o.hint or ''):find('stalreset', 1, true), 'bm_earth ' .. n .. ': no reset id in the hint')
+      if n >= 30 then
+        hints[n] = o.hint
+      end
+    end
+  end
+  H.ok(hints[30] and hints[40] and hints[30] ~= hints[40], 'bm_earth: the two strike orders read differently')
+end
+
 -- Guard for regenerated data: an "activate" row with no condition next to the same activation gated on another
 -- quest's step (the Skaal stone pattern) must carry a fix. Talk rows are left out on purpose: the same speaker
 -- often has a gated topic and an unrelated one, and hiding the second would be wrong.

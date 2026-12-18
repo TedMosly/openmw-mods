@@ -33,6 +33,8 @@ end
 -- (Act_BM_pipe_02, _03, _01, _03, then _01, _03, _02, _01). UESP names them by position: middle, north, south, north,
 -- then south, north, middle, south. Stage 30 (author override) and stage 40 pointed at Act_BM_pipe_05, the
 -- invisible music loop, with no order; stage 40 also showed the record id.
+-- Packs carry each locale's generated text for the row, so hintIf lists those texts (they differ per locale and never
+-- clash); the Italian edition translates the English result in data/it/extra.lua.
 local stalagmites = { 'act_bm_pipe_01', 'act_bm_pipe_02', 'act_bm_pipe_03' }
 local earthFirst = {
   action = 'activate',
@@ -40,6 +42,9 @@ local earthFirst = {
   targets = stalagmites,
   hintIf = {
     ['Strike the hollow stalagmites to repeat the notes.'] = 'Strike the hollow stalagmites in this order: middle, north, south, north.',
+    ['Die Tonfolge auf den hohlen Stalagmiten nachspielen.'] = 'Die hohlen Stalagmiten in dieser Reihenfolge anschlagen: Mitte, Nord, Süd, Nord.',
+    ['Reproduire les notes en frappant les stalagmites creuses.'] = 'Frapper les stalagmites creuses dans cet ordre : milieu, nord, sud, nord.',
+    ['Ударять по пустым сталагмитам, чтобы повторить ноты.'] = 'Ударять по пустым сталагмитам в таком порядке: средний, северный, южный, северный.',
   },
 }
 local earthSecond = {
@@ -48,8 +53,26 @@ local earthSecond = {
   targets = stalagmites,
   hintIf = {
     ['Go to act_bm_pipe_05.'] = 'Strike the hollow stalagmites in the new order: south, north, middle, south.',
+    ['act_bm_pipe_05 aufsuchen'] = 'Die hohlen Stalagmiten in der neuen Reihenfolge anschlagen: Süd, Nord, Mitte, Süd.',
+    ['Rejoindre act_bm_pipe_05'] = 'Frapper les stalagmites creuses dans le nouvel ordre : sud, nord, milieu, sud.',
+    ['Идти: act_bm_pipe_05'] = 'Ударять по пустым сталагмитам в новом порядке: южный, северный, средний, южный.',
   },
   requires = { { type = 'journal', id = 'bm_earth', op = '==', value = 40 } },
+}
+-- Stages 10 and 20 send the player to the cave: the rows name the music loop and the reset activator (both in the
+-- Chamber of Song), so both point at the loop with one readable text, and the duplicate is merged.
+local earthCave = {
+  targets = { 'act_bm_pipe_05' },
+  hintIf = {
+    ['Go to act_bm_pipe_05.'] = 'Go to the Cave of the Hidden Music.',
+    ['Go to active_bm_stalreset.'] = 'Go to the Cave of the Hidden Music.',
+    ['act_bm_pipe_05 aufsuchen'] = 'Höhle der verborgenen Melodie aufsuchen',
+    ['active_bm_stalreset aufsuchen'] = 'Höhle der verborgenen Melodie aufsuchen',
+    ['Rejoindre act_bm_pipe_05'] = 'Rejoindre la caverne de la Musique cachée',
+    ['Rejoindre active_bm_stalreset'] = 'Rejoindre la caverne de la Musique cachée',
+    ['Идти: act_bm_pipe_05'] = 'Идти: Пещера Скрытой Музыки',
+    ['Идти: active_bm_stalreset'] = 'Идти: Пещера Скрытой Музыки',
+  },
 }
 -- `closing`: the ritual step at which the stone's own gated row ("ritual at 40/50 -> activate the stone") takes over;
 -- the generic row steps aside there so the stone is not listed twice.
@@ -112,6 +135,9 @@ local fixes = {
   ['dfa21b80d1e9d41d'] = iceWall,
   ['8490346c54bdd0da'] = earthFirst,
   ['f65debdf56235f32'] = earthSecond,
+  ['ea6be2ead7ba0c2a'] = earthCave,
+  ['39aad6daa4f5488a'] = earthCave,
+  ['d8910ad142115d2a'] = earthCave,
   -- Razing the Forest: Unel Lloran is led to the roots in the abandoned mine shaft (colonyUnel); the rule has no
   -- destination of its own
   ['d104d96aa9a937f2'] = { escortTo = 'act_ex_colony_root_3' },
