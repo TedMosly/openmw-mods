@@ -88,8 +88,18 @@ do
   local world = require(H.dataPrefix .. 'world')
   local Router = require('scripts.wayfinder.logic.router')
   local locations = require(H.dataPrefix .. 'locations')
-  local estate = world.space_nodes and world.space_nodes["raven rock, factor's estate"]
+  -- the estate is found by its door, not by its cell name, which every language spells differently
+  local door
+  for node, ref in pairs(world.node_ref or {}) do
+    if ref == 'ex_colony_door05c_4' then
+      door = node
+    end
+  end
+  local inside = door and world.edges[door] and world.edges[door][1]
+  local estateSpace = inside and world.node_space[inside]
+  local estate = estateSpace and world.space_nodes and world.space_nodes[estateSpace]
   local l = locations.get('svenja snow-song')
+  H.ok(estate and l and l[1], "the Factor's Estate and Svenja are in the data")
   if estate and l and l[1] then
     local router = Router.new(world)
     local target = { space = l[1][1], x = l[1][2], y = l[1][3], z = l[1][4], id = 'svenja snow-song' }
@@ -127,7 +137,7 @@ do
       { space = '@ext', x = world.node_x[built] + 300, y = world.node_y[built], z = world.node_z[built] }
     local function viaEstate(route)
       for _, s in ipairs(route and route.steps or {}) do
-        if s.space == "raven rock, factor's estate" then
+        if s.space == estateSpace then
           return true
         end
       end
