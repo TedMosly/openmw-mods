@@ -109,5 +109,19 @@ do
   H.ok(wildIt > 0, 'wilderness areas translated with their region (' .. wildIt .. ')')
   H.eq(wildEn, 0, 'no wilderness area left with a different name than its region')
 end
+-- House rule: dialogue topics and choices stay English inside quotes (the runtime swaps in the installed game's own
+-- text), so an extra hint keeps every quoted English string of its key, and its quest titles match tr.lua's terms.
+for english, italian in pairs(extra.hints) do
+  for q in english:gmatch('"([^"]+)"') do
+    H.ok(
+      italian:find('"' .. q .. '"', 1, true),
+      'Italian extra hint keeps "' .. q .. '" quoted: ' .. italian:sub(1, 60)
+    )
+  end
+end
+H.ok(
+  extra.quests["East Empire Company: The Factor's Estate"]:find('Tenuta del Fattore', 1, true),
+  "The Factor's Estate named as in tr.lua"
+)
 H.eq(next(data.errors), nil, 'translation succeeded')
 H.done('test_italian')
