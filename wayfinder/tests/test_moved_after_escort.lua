@@ -18,7 +18,6 @@ H.eq(
 
 if not data:load('quests_index') or not data:groupOf('co_10') then
   print('test_moved_after_escort: no generated Bloodmoon data, skipped')
-  H.done('test_moved_after_escort')
   return
 end
 local function stepsAt(stage, unelAt)
@@ -83,20 +82,20 @@ local function escortAt(q, stage, space, companion)
   })
   return escort(list)
 end
-local e = escortAt('hr_finddalobar', 50, '@ext', 'mathis dalobar')
-if e then
-  H.eq(e.targets[1] and e.targets[1].space, 'maar gan, shrine', 'Mathis Dalobar: led to the Maar Gan shrine')
+-- the quest data is there, so its escort step must be too (no silent skip)
+local function escortOf(q, stage, space, companion)
+  local found = escortAt(q, stage, space, companion)
+  H.ok(found, q .. ' ' .. stage .. ': an escort step is shown')
+  return found or { targets = {} }
 end
-e = escortAt('hr_rescuesarethi', 50, 'ald-ruhn, sarethi manor', 'varvur sarethi')
-if e then
-  H.eq(e.targets[1] and e.targets[1].id, 'athyn sarethi', 'Varvur Sarethi: led to his father')
-end
-e = escortAt('il_damsel', 10, 'abernanit', 'dandsa')
-if e then
-  H.eq(e.targets[1] and e.targets[1].id, 'dandsa', 'Dandsa: no destination inside Abernanit')
-  if H.locale == 'en' then
-    H.eq(e.hint, 'Escort Dandsa out of Abernanit.', 'Dandsa: the escort leads out of Abernanit')
-  end
+local e = escortOf('hr_finddalobar', 50, '@ext', 'mathis dalobar')
+H.eq(e.targets[1] and e.targets[1].space, 'maar gan, shrine', 'Mathis Dalobar: led to the Maar Gan shrine')
+e = escortOf('hr_rescuesarethi', 50, 'ald-ruhn, sarethi manor', 'varvur sarethi')
+H.eq(e.targets[1] and e.targets[1].id, 'athyn sarethi', 'Varvur Sarethi: led to his father')
+e = escortOf('il_damsel', 10, 'abernanit', 'dandsa')
+H.eq(e.targets[1] and e.targets[1].id, 'dandsa', 'Dandsa: no destination inside Abernanit')
+if H.locale == 'en' then
+  H.eq(e.hint, 'Escort Dandsa out of Abernanit.', 'Dandsa: the escort leads out of Abernanit')
 end
 H.ok(
   fixes['mathis dalobar'] and fixes['mathis dalobar'][1] == 'maar gan, shrine',
