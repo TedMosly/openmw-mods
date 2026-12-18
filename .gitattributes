@@ -3,5 +3,11 @@
 *.webp binary
 *.tga binary
 *.dds binary
-# Generated per-locale quest data: collapse in diffs, exclude from language stats
-*/mod/scripts/*/data/** linguist-generated=true -diff
+# Generated quest data (tools/build_all.sh): collapse in diffs, exclude from language stats.
+# The hand-written tables beside it (objective_fixes.lua, start_fixes.lua, it/extra.lua, ...) diff normally.
+*/mod/scripts/*/data/rules/** linguist-generated=true -diff
+*/mod/scripts/*/data/en/** linguist-generated=true -diff
+*/mod/scripts/*/data/de/** linguist-generated=true -diff
+*/mod/scripts/*/data/fr/** linguist-generated=true -diff
+*/mod/scripts/*/data/ru/** linguist-generated=true -diff
+*/mod/scripts/*/data/locales.lua linguist-generated=true -diff
