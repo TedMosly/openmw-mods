@@ -1031,6 +1031,7 @@ local function docBlocks(g)
   if not g.journalOnly then
     section(D.l10n(g.unstarted and 'log_sec_how' or 'log_current'))
   end
+  ---@type { [integer]: table, manualUndos?: table[] }
   local objectives = S.docObjectives or {}
   local function clickable(text, x, y, wd, onClick, color)
     local l = label(text, { pos = v2(x, y), size = v2(wd, LH), color = color or C.patina })
@@ -1214,6 +1215,7 @@ function setDocument(keepOffset)
   local g = S.sel and D.state:group(S.sel)
   S.docBlocks = nil
   if not g then
+    S.docFor = nil
     S.docObjectives, S.docRoute, S.docJournal = {}, nil, {}
     S.doc:setItems({}, function()
       return {}
@@ -1265,7 +1267,7 @@ end
 local function updateButtons()
   updateKeyHint()
   local g = S.sel and D.state:group(S.sel)
-  local activeOk = D.state:canSelect(g) and D.state.selected ~= g.id
+  local activeOk = g and D.state:canSelect(g) and D.state.selected ~= g.id
   S.btnActive:set(D.l10n('btn_set_active'), activeOk and true or false)
   local tracked = g and D.state:isTracked(g.id)
   S.btnTrack:set(
@@ -1347,7 +1349,7 @@ end
 
 function QL.actSetActive()
   local g = S.sel and D.state:group(S.sel)
-  if not D.state:canSelect(g) or D.state.selected == g.id then
+  if not g or not D.state:canSelect(g) or D.state.selected == g.id then
     return
   end
   D.setActive(S.sel)
