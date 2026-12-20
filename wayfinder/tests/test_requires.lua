@@ -195,7 +195,8 @@ H.eq(list[1].prereqOf, 2, 'prereqOf kept')
 H.eq(list[2].waiting, true, 'parent waits for the kill')
 H.eq(list[2].action, 'talk', 'parent second')
 H.eq(list[1].hint, 'Kill Cave Rat (1/3).', 'explicit kill shows n/N')
-H.eq(list[1].markKey, 'rats:50:2', 'mark key = parent key')
+H.eq(list[1].parentKey, 'rats:50:2', 'explicit step retains its parent')
+H.eq(list[1].markKey, 'rats:50:2:req:1', 'mark only this requirement')
 list = res:resolve(
   group('rats'),
   ctx({
@@ -208,6 +209,29 @@ list = res:resolve(
 H.eq(#list, 1, 'kill objective hidden once the count is met')
 H.eq(list[1].action, 'talk', 'only the talk remains')
 H.eq(list[1].waiting, nil, 'no longer waiting')
+
+-- A manual kill override must leave a second requirement pending.
+do
+  local stage = quests.rats.stages[50]
+  local reqs = stage.objectives[2].requires
+  reqs[2] = { type = 'item', id = 'amulet_a', count = 1 }
+  local function marked(key)
+    local c = ctx({ stageOf = stageOf({ rats = 50 }) })
+    c.manual = function(k)
+      return k == key
+    end
+    return res:resolve(group('rats'), c)
+  end
+  local steps = marked('rats:50:2:req:1')
+  H.eq(#steps, 2, 'still need to collect the amulet and report')
+  H.eq(steps[1].markKey, 'rats:50:2:req:2', 'remaining item keeps its own key')
+  H.eq(steps[2].waiting, true, 'parent waits for the remaining item')
+  H.eq(steps.manualUndos[1].key, 'rats:50:2:req:1', 'the kill override can be undone')
+  local legacy = marked('rats:50:2')
+  H.eq(#legacy, 1, 'existing parent-level marks still satisfy both requirements')
+  H.eq(legacy[1].markedDone, true, 'a legacy mark can still be undone')
+  reqs[2] = nil
+end
 
 -- dead require without explicit kill: derived kill sub-objective with n/N progress
 list = res:resolve(
