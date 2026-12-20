@@ -91,7 +91,9 @@ end
 return {
   engineHandlers = {
     onActorActive = remember,
-    onLoad = function() recent, cursor = {}, 1 end,
+    onLoad = function()
+      recent, cursor = {}, 1
+    end,
   },
   eventHandlers = {
     WayfinderFindActor = function(req)

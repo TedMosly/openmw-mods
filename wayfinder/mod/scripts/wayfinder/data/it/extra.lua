@@ -67,10 +67,8 @@ return {
   },
   -- better text for hints that only showed an internal record id
   hints = {
-    ['Give ripened belladonna berries to Isobel in the Gloomy Cave.'] =
-      'Porta un grappolo di belladonna matura a Isobel nella grotta. Parlale per consegnarlo.',
-    ['Give wolfsbane petals to Fallaise in the Gloomy Cave.'] =
-      'Porta i petali di aconito a Fallaise nella grotta.',
+    ['Give ripened belladonna berries to Isobel in the Gloomy Cave.'] = 'Porta un grappolo di belladonna matura a Isobel nella grotta. Parlale per consegnarlo.',
+    ['Give wolfsbane petals to Fallaise in the Gloomy Cave.'] = 'Porta i petali di aconito a Fallaise nella grotta.',
     ['Go to act_dwe_weather00.'] = 'Usa le leve del macchinario del tempo dwemer a Bamz-Amschend finché il diario non si aggiorna.',
     ['Go to active_dbhideout.'] = 'Raggiungi il nascondiglio della Confraternita Oscura.',
     ['Go to azura spirit_trib.'] = 'Raggiungi lo spirito di Azura.',

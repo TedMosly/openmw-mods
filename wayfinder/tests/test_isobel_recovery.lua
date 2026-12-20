@@ -18,21 +18,21 @@ end
 local function inventory(count)
   local inv = { count = count }
   function inv:countOf(id)
-    assert(id == berries)
+    assert(id == berries, 'unexpected inventory query')
     return self.count
   end
-  function inv:find(id)
-    if self:countOf(id) == 0 then
+  function inv.find(source, id)
+    if source:countOf(id) == 0 then
       return nil
     end
-    local item = { recordId = id, count = self.count }
+    local item = { recordId = id, count = source.count }
     function item:split(n)
-      assert(n == 1 and self.count > 1)
+      assert(n == 1 and self.count > 1, 'split exactly one from a stack')
       self.count = n
       return self
     end
     function item:moveInto(dest)
-      assert(self.count == 1)
+      assert(self.count == 1, 'transfer one bunch')
       inv.count = inv.count - 1
       moved = dest
     end
@@ -43,7 +43,7 @@ end
 
 local player, witch = actor('player'), actor('glenmoril_witch_cave_3')
 function player:sendEvent(name, value)
-  assert(name == 'WayfinderIsobelResult')
+  assert(name == 'WayfinderIsobelResult', 'unexpected response event')
   result = value
 end
 
@@ -79,7 +79,7 @@ local function reset(count)
     [aux] = {
       stage = 0,
       addJournalEntry = function(_, stage, npc)
-        assert(npc == witch and stage == 10)
+        assert(npc == witch and stage == 10, 'unexpected journal update')
         written = written + 1
       end,
     },

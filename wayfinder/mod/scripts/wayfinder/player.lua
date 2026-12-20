@@ -692,9 +692,13 @@ local corpseOk = {} -- recordIds a "go to" step leads to: their body is the plac
 -- A historical kill count alone is not evidence that a dialogue is impossible.
 local function observeNPC(id, dead)
   if dead then
-    if not types.NPC.records[id] then return end
+    if not types.NPC.records[id] then
+      return
+    end
     local locs = data:locations(id)
-    if not locs or #locs ~= 1 or locs[1][5] then return end
+    if not locs or #locs ~= 1 or locs[1][5] then
+      return
+    end
     state.observedDead[id] = true
   else
     state.observedDead[id] = nil
@@ -720,7 +724,9 @@ local function scanLive(wanted, now, space)
       if wanted[rid] and i == 1 and o.enabled ~= false then
         -- corpse sighting: counts as a kill even if the Died event was missed (killed before the mod was active)
         local okd, dead = pcall(types.Actor.isDead, o)
-        if okd and not dead and o.enabled ~= false then alive[rid] = true end
+        if okd and not dead and o.enabled ~= false then
+          alive[rid] = true
+        end
         if okd and dead then
           corpse = true
           if o.enabled ~= false then
@@ -739,8 +745,13 @@ local function scanLive(wanted, now, space)
           idx[rid] = a
         end
         a[#a + 1] = {
-          space = space, x = p.x, y = p.y, z = p.z,
-          ref = o.id, actor = i == 1 and o or nil, corpse = corpse,
+          space = space,
+          x = p.x,
+          y = p.y,
+          z = p.z,
+          ref = o.id,
+          actor = i == 1 and o or nil,
+          corpse = corpse,
         }
         parts[#parts + 1] = string.format('%s@%d,%d', rid, math.floor(p.x / 100), math.floor(p.y / 100))
       end
@@ -752,10 +763,14 @@ local function scanLive(wanted, now, space)
   end
   if live.covered then
     for rid in pairs(live.corpses) do
-      if not alive[rid] then observeNPC(rid, true) end
+      if not alive[rid] then
+        observeNPC(rid, true)
+      end
     end
   end
-  for rid in pairs(alive) do observeNPC(rid, false) end
+  for rid in pairs(alive) do
+    observeNPC(rid, false)
+  end
   table.sort(parts)
   live.index, live.at, live.space = idx, now, space
   local sig = table.concat(parts, ';')
@@ -831,8 +846,8 @@ local function makeCtx(space)
     count = countItem,
     enamorDeposit = enamorDeposit,
     berryTargets = function(from)
-      return berries.targets(from, nearby, types, core.getRealTime(), function(site,seq)
-        core.sendGlobalEvent('WayfinderFindBerries', {player=self, site=site, seq=seq})
+      return berries.targets(from, nearby, types, core.getRealTime(), function(site, seq)
+        core.sendGlobalEvent('WayfinderFindBerries', { player = self, site = site, seq = seq })
       end)
     end,
     tr = l10n,
@@ -849,7 +864,9 @@ local function makeCtx(space)
       return live.index[id]
     end,
     liveSpace = live.space,
-    observedDead = function(id) return state.observedDead[id] end,
+    observedDead = function(id)
+      return state.observedDead[id]
+    end,
     corpseSeen = function(id)
       return live.space == space and live.covered and live.covered[id] and live.corpses and live.corpses[id]
     end,
@@ -1064,7 +1081,9 @@ local function refreshNav(now, force)
     cur.objectives, cur.items = {}, {}
   end
   local secondary, signatures, watching = {}, {}, {}
-  for _, id in ipairs(cur.items) do watching[id] = true end
+  for _, id in ipairs(cur.items) do
+    watching[id] = true
+  end
   for _, g in ipairs(tracked) do
     local list, watched = resolveGroup(g, from.space)
     for _, id in ipairs(watched or {}) do
@@ -1408,9 +1427,14 @@ QuestLog.init({
     end
   end,
   objectivesFor = function(group)
-    if cur.group and cur.group.id == group.id and lastResolve.rev == state.rev
-      and lastResolve.space == currentSpace() and lastResolve.inv == inventorySig(cur.items)
-      and lastResolve.settings == settingsRev then
+    if
+      cur.group
+      and cur.group.id == group.id
+      and lastResolve.rev == state.rev
+      and lastResolve.space == currentSpace()
+      and lastResolve.inv == inventorySig(cur.items)
+      and lastResolve.settings == settingsRev
+    then
       return cur.objectives
     end
     local space = currentSpace()
@@ -1425,9 +1449,15 @@ QuestLog.init({
     if not nav then
       return { lines = {}, none = true }
     end
-    if cur.group and cur.group.id == group.id and nav.primary and lastResolve.rev == state.rev
-      and lastResolve.space == currentSpace() and lastResolve.inv == inventorySig(cur.items)
-      and lastResolve.settings == settingsRev then
+    if
+      cur.group
+      and cur.group.id == group.id
+      and nav.primary
+      and lastResolve.rev == state.rev
+      and lastResolve.space == currentSpace()
+      and lastResolve.inv == inventorySig(cur.items)
+      and lastResolve.settings == settingsRev
+    then
       local r = nav.primary.route
       return { lines = nav:describe(r), relaxed = r.relaxed and true or false }
     end
@@ -1681,9 +1711,18 @@ liveTargetPos = function(p, wp)
   for _, id in ipairs(ids) do
     for _, e in ipairs(live.index[id] or {}) do
       local x, y, z = livePosOf(e)
-      if x and (not e.corpse or (tgt and tgt.holder) or (p.objective and (p.objective.action == 'goto' or p.objective.corpseTarget))) then
+      if
+        x
+        and (
+          not e.corpse
+          or (tgt and tgt.holder)
+          or (p.objective and (p.objective.action == 'goto' or p.objective.corpseTarget))
+        )
+      then
         -- distance from the snapshot point the route was built on: picks the copy the route meant
-        if tgt and tgt.ref and e.ref == tgt.ref then return x, y, z end
+        if tgt and tgt.ref and e.ref == tgt.ref then
+          return x, y, z
+        end
         local dx, dy = (e.x or x) - wp.x, (e.y or y) - wp.y
         local dz = (e.z or z or 0) - (wp.z or 0)
         local d = dx * dx + dy * dy + dz * dz
@@ -1721,6 +1760,25 @@ local function missingWaypointHint(view, p)
     end
   end
   view.noRouteText = l10n('hud_no_route')
+end
+
+local function secondaryWaypoints()
+  local sec = {}
+  local space = currentSpace()
+  for _, s in ipairs(nav and nav.secondary or {}) do
+    if s.wp and s.wp.space == space then
+      local w = { x = s.wp.x, y = s.wp.y, z = s.wp.z }
+      -- Follow a moving final target, never replace a door or travel waypoint.
+      if s.wp.final and live.space == space then
+        local x, y, z = liveTargetPos(s, s.wp)
+        if x then
+          w.x, w.y, w.z = x, y, z
+        end
+      end
+      sec[#sec + 1] = w
+    end
+  end
+  return sec
 end
 
 local function hudView()
@@ -1792,20 +1850,7 @@ local function hudView()
   end
   local g = cur.group
   view.title = g and g.name or nil
-  local sec = {}
-  local space = currentSpace()
-  for _, s in ipairs(nav and nav.secondary or {}) do
-    if s.wp and s.wp.space == space then
-      local w = { x = s.wp.x, y = s.wp.y, z = s.wp.z }
-      -- Follow a moving final target, never replace a door or travel waypoint.
-      if s.wp.final and live.space == space then
-        local x, y, z = liveTargetPos(s, s.wp)
-        if x then w.x, w.y, w.z = x, y, z end
-      end
-      sec[#sec + 1] = w
-    end
-  end
-  view.secondary = sec
+  view.secondary = secondaryWaypoints()
   view.dots = dots.list
   return view
 end
@@ -1982,7 +2027,7 @@ local function tick()
     ritual.actor = nil
     guarded('Isobel hand-in', function()
       if cfg.repairIsobel and actor:isValid() then
-        core.sendGlobalEvent('WayfinderIsobel', {player = self, actor = actor})
+        core.sendGlobalEvent('WayfinderIsobel', { player = self, actor = actor })
       end
     end)
   end
@@ -2027,7 +2072,10 @@ local function tick()
     end
     if #globalsRead.names > 0 then
       globalsRead.seq = globalsRead.seq + 1
-      core.sendGlobalEvent('WayfinderGetGlobals', { player = self, names = globalsRead.names, seq = globalsRead.seq })
+      core.sendGlobalEvent(
+        'WayfinderGetGlobals',
+        { player = self, names = globalsRead.names, seq = globalsRead.seq }
+      )
     end
     readFactions()
   end
@@ -2143,8 +2191,11 @@ return {
         local offer = selection and (state:startsMap() or {})[selection]
         resync(core.getRealTime(), 'load')
         -- Restore a previously selected offer only after checking this save.
-        globalsRead.restoreOffer = offer and offer.requireGlobals and not state.groups[selection]
-          and { id = selection, fallback = state.selected } or nil
+        globalsRead.restoreOffer = offer
+            and offer.requireGlobals
+            and not state.groups[selection]
+            and { id = selection, fallback = state.selected }
+          or nil
       end)
     end,
     onSave = function()
@@ -2192,10 +2243,14 @@ return {
   },
   eventHandlers = {
     DialogueResponse = function(e)
-      if not cfg.repairIsobel or not e or e.type ~= 'greeting' then return end
+      if not cfg.repairIsobel or not e or e.type ~= 'greeting' then
+        return
+      end
       guarded('Isobel greeting', function()
         local actor = ritual.logic.greeting(e)
-        if actor then ritual.actor = actor end
+        if actor then
+          ritual.actor = actor
+        end
       end)
     end,
     WayfinderBerries = function(d)
@@ -2225,7 +2280,9 @@ return {
     end,
     WayfinderGlobals = function(d)
       guarded('WayfinderGlobals', function()
-        if type(d) ~= 'table' or d.seq ~= globalsRead.seq or type(d.values) ~= 'table' then return end
+        if type(d) ~= 'table' or d.seq ~= globalsRead.seq or type(d.values) ~= 'table' then
+          return
+        end
         local restore = globalsRead.restoreOffer
         globalsRead.restoreOffer = nil
         local changed = state:setGlobals(d.values, true)
@@ -2247,7 +2304,9 @@ return {
       end
     end,
     WayfinderSalyn = function(d)
-      if type(d) ~= 'table' or d.seq ~= salyn.seq or state:stageOf('tg_ss_enamor') ~= 10 then return end
+      if type(d) ~= 'table' or d.seq ~= salyn.seq or state:stageOf('tg_ss_enamor') ~= 10 then
+        return
+      end
       local old = salyn.contents or {}
       local new = type(d.contents) == 'table' and d.contents or {}
       salyn.contents = new
@@ -2263,7 +2322,9 @@ return {
         end
         local id = d.id:lower()
         if d.found then
-          if d.dead or (d.dead == false and not d.disabled) then observeNPC(id, d.dead) end
+          if d.dead or (d.dead == false and not d.disabled) then
+            observeNPC(id, d.dead)
+          end
           foundActors[id] = {
             space = Space.of({ isExterior = d.isExterior, name = d.name }, data:world()),
             x = d.x,

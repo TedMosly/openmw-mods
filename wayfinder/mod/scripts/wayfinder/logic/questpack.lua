@@ -138,6 +138,20 @@ local function moveFirst(stage, rows, rules, list)
   end
 end
 
+local function expandQuests(quests, expand)
+  for id, q in pairs(quests) do
+    expand(q.start)
+    outcomes(id, 'start', q.start)
+    for n, stage in pairs(q.stages) do
+      expand(stage)
+      outcomes(id, n, stage)
+    end
+  end
+  if quests.bm_wolfgiver and fixes.wolfGiver then
+    fixes.wolfGiver(quests.bm_wolfgiver.stages)
+  end
+end
+
 local function decode(name, rows, quests)
   local rules = require('scripts.wayfinder.data.rules.' .. name)
   -- per fix table: signature -> sorted listed keys of this pack, and signature -> merged fix of those keys
@@ -288,17 +302,7 @@ local function decode(name, rows, quests)
       end
     end
   end
-  for id, q in pairs(quests) do
-    expand(q.start)
-    outcomes(id, 'start', q.start)
-    for n, stage in pairs(q.stages) do
-      expand(stage)
-      outcomes(id, n, stage)
-    end
-  end
-  if quests.bm_wolfgiver and fixes.wolfGiver then
-    fixes.wolfGiver(quests.bm_wolfgiver.stages)
-  end
+  expandQuests(quests, expand)
   return quests
 end
 

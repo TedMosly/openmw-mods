@@ -13,7 +13,9 @@ local tower = {
 }
 local function readChest(locale)
   local cell = world.getCellByName(tower[locale] or tower.en)
-  if not cell then return end
+  if not cell then
+    return
+  end
   for _, chest in ipairs(cell:getAll(types.Container)) do
     if chest.recordId == 'de_p_chest_02salynsaret' and chest.enabled ~= false then
       local inv = types.Container.inventory(chest)
@@ -34,8 +36,14 @@ return {
       require('scripts.wayfinder.logic.belladonna').read(world, types, req)
     end,
     WayfinderReadSalyn = function(req)
-      if type(req) ~= 'table' or not req.player or req.player ~= world.players[1]
-        or type(req.seq) ~= 'number' then return end
+      if
+        type(req) ~= 'table'
+        or not req.player
+        or req.player ~= world.players[1]
+        or type(req.seq) ~= 'number'
+      then
+        return
+      end
       local ok, contents = pcall(readChest, req.locale)
       req.player:sendEvent('WayfinderSalyn', { seq = req.seq, contents = ok and contents or false })
     end,

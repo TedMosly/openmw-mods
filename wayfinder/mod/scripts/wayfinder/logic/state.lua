@@ -128,7 +128,9 @@ function State:_rebuild()
     end
     g.finished = progress.finished and true or false
     g.stage = progress.stage
-    if g.finished then self.tracked[gid] = nil end
+    if g.finished then
+      self.tracked[gid] = nil
+    end
     if self.hiddenByUser[gid] then
       g.hidden = true
     end
@@ -177,7 +179,9 @@ function State:resync(quests)
     local wasStarted = self.selected and self.groups[self.selected]
     self:_rebuild()
     -- A removed journal entry must not silently turn into a selected offer.
-    if wasStarted and not self.groups[self.selected] then self.selected = nil end
+    if wasStarted and not self.groups[self.selected] then
+      self.selected = nil
+    end
     self.synced = true
     -- Recheck the selection against the new journal, not cached start gates.
     bump(self)
@@ -295,7 +299,9 @@ function State:setGlobals(values, replace)
   for k, v in pairs(values) do
     if type(k) == 'string' and type(v) == 'number' then
       fresh[k] = v
-      if old[k] ~= v then changed = true end
+      if old[k] ~= v then
+        changed = true
+      end
     end
   end
   for k in pairs(old) do
@@ -378,7 +384,9 @@ function State:setFactions(list, ranks, expelled)
     self.factionRanks = rk
     self.factionExpelled = ex
     bump(self)
-    if self.selected and not self.groups[self.selected] then self:_fixSelection() end
+    if self.selected and not self.groups[self.selected] then
+      self:_fixSelection()
+    end
   end
   return changed
 end
@@ -413,17 +421,30 @@ local function branchLocks(self, s, locked, showBlocked)
   end
   for _, r in ipairs(s.requireGlobals or {}) do
     local v = self.globals and self.globals[r.global]
-    if (v == nil and (showBlocked or r.strict)) or (v ~= nil and not compare(r.op or '>=', v, r.value or 0)) then
-      locked[#locked + 1] = { id = 'global:' .. r.global, kind = 'global', name = r.global,
-        current = v, need = r.value, op = r.op }
+    if
+      (v == nil and (showBlocked or r.strict)) or (v ~= nil and not compare(r.op or '>=', v, r.value or 0))
+    then
+      locked[#locked + 1] = {
+        id = 'global:' .. r.global,
+        kind = 'global',
+        name = r.global,
+        current = v,
+        need = r.value,
+        op = r.op,
+      }
     end
   end
   for _, x in ipairs(s.excludedBy or {}) do
     local id = type(x) == 'table' and x.id or x
     local have = id and self:stageOf(id) or 0
     if have > 0 and (type(x) ~= 'table' or compare(x.op or '>=', have, x.value or 0)) then
-      locked[#locked + 1] = { id = 'choice:' .. id, kind = 'choice',
-        name = gateName(self, id), source = id, current = have }
+      locked[#locked + 1] = {
+        id = 'choice:' .. id,
+        kind = 'choice',
+        name = gateName(self, id),
+        source = id,
+        current = have,
+      }
       conflict[id] = true
     end
   end
@@ -463,7 +484,8 @@ local function factionLocks(self, s, locked, seen)
     local n = (self.factionRankName and self.factionRankName(fac, need))
       or ((self.factionName and self.factionName(fac)) or Text.humanize(fac)) .. ' ' .. (need + 1)
     seen[n] = true
-    locked[#locked + 1] = { id = 'rank:' .. fac .. ':' .. need, kind = 'rank', name = n, current = have + 1, need = need + 1 }
+    locked[#locked + 1] =
+      { id = 'rank:' .. fac .. ':' .. need, kind = 'rank', name = n, current = have + 1, need = need + 1 }
   end
 end
 
@@ -478,11 +500,20 @@ local function startLocks(self, s, showBlocked)
     factionLocks(self, s, locked, seen)
   end
   for _, gate in ipairs(s.gates or {}) do
-    if not conflict[gate.id] and not compare(gate.op or '>=', self:stageOf(gate.id) or 0, gate.value or 0) then
+    if
+      not conflict[gate.id] and not compare(gate.op or '>=', self:stageOf(gate.id) or 0, gate.value or 0)
+    then
       local n = gateName(self, gate.id)
       if not seen[n] then
         seen[n] = true
-        locked[#locked + 1] = { id = gate.id, name = n, kind = 'journal', current = self:stageOf(gate.id) or 0, need = gate.value, op = gate.op or '>=' }
+        locked[#locked + 1] = {
+          id = gate.id,
+          name = n,
+          kind = 'journal',
+          current = self:stageOf(gate.id) or 0,
+          need = gate.value,
+          op = gate.op or '>=',
+        }
       end
     end
   end
@@ -603,7 +634,10 @@ function State:_fixSelection()
 end
 
 function State:canSelect(g)
-  return g and not g.hidden and not g.journalOnly and not g.finished
+  return g
+    and not g.hidden
+    and not g.journalOnly
+    and not g.finished
     and (self:isActive(g) or (g.unstarted and g.status == 'available'))
 end
 
@@ -709,8 +743,12 @@ function State:save()
   table.sort(tracked)
   table.sort(hidden)
   local manual, refs, observed, kills = {}, {}, {}, {}
-  for id, n in pairs(self.kills) do kills[id] = n end
-  for k in pairs(self.observedDead) do observed[#observed + 1] = k end
+  for id, n in pairs(self.kills) do
+    kills[id] = n
+  end
+  for k in pairs(self.observedDead) do
+    observed[#observed + 1] = k
+  end
   table.sort(observed)
   for k in pairs(self.manual) do
     manual[#manual + 1] = k
@@ -732,7 +770,9 @@ function State:save()
 end
 
 function State:load(t)
-  if type(t) ~= 'table' then t = {} end
+  if type(t) ~= 'table' then
+    t = {}
+  end
   -- Always revalidate persisted selection even when the journal did not change.
   self.synced = false
   self.known, self.seq, self.groups, self.counter = {}, {}, {}, 0
@@ -740,7 +780,9 @@ function State:load(t)
   self._unst, self._unstRev, self._unstMap = nil, nil, nil
   self.observedDead = {}
   for _, k in ipairs(type(t.observedDead) == 'table' and t.observedDead or {}) do
-    if type(k) == 'string' then self.observedDead[k] = true end
+    if type(k) == 'string' then
+      self.observedDead[k] = true
+    end
   end
   self.selected = type(t.selected) == 'string' and t.selected or nil
   self.tracked, self.hiddenByUser = {}, {}

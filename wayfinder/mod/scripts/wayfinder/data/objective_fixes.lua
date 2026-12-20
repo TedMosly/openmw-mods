@@ -516,11 +516,19 @@ function fixes.wolfGiver(stages)
   -- Isobel assigns her errand at 50 and can only accept berries from 60.
   -- Get her greeting before turning in the petals, even if already held.
   if stages[50] then
-    stages[50].objectives = {{
-      src = 'info:231671119666316135', action = 'talk', targets = { 'glenmoril_witch_cave_3' },
-      hintKey = 'hint_wf_isobel', hint = 'Talk to Isobel in the cave before giving Fallaise the petals.',
-      stepKey = 'isobel_greeting', confidence = 3, next = 60, requires = {},
-    }}
+    stages[50].objectives = {
+      {
+        src = 'info:231671119666316135',
+        action = 'talk',
+        targets = { 'glenmoril_witch_cave_3' },
+        hintKey = 'hint_wf_isobel',
+        hint = 'Talk to Isobel in the cave before giving Fallaise the petals.',
+        stepKey = 'isobel_greeting',
+        confidence = 3,
+        next = 60,
+        requires = {},
+      },
+    }
   end
 end
 

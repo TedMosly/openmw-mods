@@ -98,8 +98,11 @@ function Discover:currentAreas(g)
     local s, usedStage = Resolver.pickStage(q, stage)
     if s and not fin and not s.finished then
       if id == 'bm_cursedcaptain' and stage == 30 and not g.mainland then
-        s = Resolver.captainStage(st:stageOf('bm_sadseer') or 0, st:stageOf('bm_cursedcaptain_a') or 0,
-          st.killCount and st:killCount('geilir the mumbling') or 0)
+        s = Resolver.captainStage(
+          st:stageOf('bm_sadseer') or 0,
+          st:stageOf('bm_cursedcaptain_a') or 0,
+          st.killCount and st:killCount('geilir the mumbling') or 0
+        )
       end
       for i, obj in ipairs(s.objectives or {}) do
         if i > MAX_OBJECTIVES then

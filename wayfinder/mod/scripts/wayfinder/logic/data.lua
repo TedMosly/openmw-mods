@@ -149,7 +149,9 @@ function Data:starts()
       if fx.gatesAny then
         e.gatesAny = fx.gatesAny
       end
-      if fx.noFixedGiver then e.giver = nil end
+      if fx.noFixedGiver then
+        e.giver = nil
+      end
       if fx.requireFaction then
         e.requireFaction = fx.requireFaction
         e.requireRank = fx.requireRank

@@ -106,7 +106,8 @@ local function holderCandidates(ctx, c, tid, out)
         y = p.y,
         z = p.z,
         id = tid,
-        holder = c.holder, ref = p.ref,
+        holder = c.holder,
+        ref = p.ref,
         live = true,
       }
     end
@@ -152,12 +153,40 @@ end
 -- A single actor seen in the current scan supersedes a placement in a
 -- different cell. Do not collapse shared records, loose items or containers.
 local function seenUniqueActor(ctx, data, id, locs, live)
-  if not (ctx.live and ctx.liveSpace == ctx.space and ctx.scannedActor and id) then return false end
+  if not (ctx.live and ctx.liveSpace == ctx.space and ctx.scannedActor and id) then
+    return false
+  end
   live = live or ctx.live(id)
-  if not (live and #live == 1 and not live[1].corpse
-    and (live[1].space or ctx.space) == ctx.space and ctx.scannedActor(id)) then return false end
+  if
+    not (
+      live
+      and #live == 1
+      and not live[1].corpse
+      and (live[1].space or ctx.space) == ctx.space
+      and ctx.scannedActor(id)
+    )
+  then
+    return false
+  end
   locs = locs or (data and data:locations(id))
   return locs and #locs == 1 and not locs[1][5] and not locs[1].space_only
+end
+
+local function appendLiveTargets(out, live, ctx, tid)
+  if live and #live > 0 then
+    for _, p in ipairs(live) do
+      out[#out + 1] = {
+        space = p.space or ctx.space,
+        x = p.x,
+        y = p.y,
+        z = p.z,
+        id = tid,
+        ref = p.ref,
+        live = true,
+        corpse = p.corpse,
+      }
+    end
+  end
 end
 
 --- Build candidate world targets for a list of base record ids.
@@ -168,11 +197,7 @@ function Resolver:candidates(ids, ctx, placement)
     local locs = placement and { placement } or (data and data:locations(tid))
     local live = ctx.live and ctx.live(tid) or nil
     local scanned = ctx.live and ctx.liveSpace == ctx.space and ctx.scannedActor and ctx.scannedActor(tid)
-    if live and #live > 0 then
-      for _, p in ipairs(live) do
-        out[#out + 1] = { space = p.space or ctx.space, x = p.x, y = p.y, z = p.z, id = tid, ref = p.ref, live = true, corpse = p.corpse }
-      end
-    end
+    appendLiveTargets(out, live, ctx, tid)
     local relocated = not placement and scanned and live and seenUniqueActor(ctx, data, tid, locs, live)
     for _, l in ipairs(locs or {}) do
       local c = { space = l[1], x = l[2], y = l[3], z = l[4], id = tid, holder = l[5] or nil }
@@ -295,8 +320,11 @@ local function stageFor(self, group, ctx, id, customId, customSteps, startFound)
   else
     st, usedStage = pickStage(q, stage)
     if id == 'bm_cursedcaptain' and stage == 30 and ctx.stageOf and st and not group.mainland then
-      st = Resolver.captainStage(ctx.stageOf('bm_sadseer') or 0, ctx.stageOf('bm_cursedcaptain_a') or 0,
-        ctx.dead and ctx.dead('geilir the mumbling') or 0)
+      st = Resolver.captainStage(
+        ctx.stageOf('bm_sadseer') or 0,
+        ctx.stageOf('bm_cursedcaptain_a') or 0,
+        ctx.dead and ctx.dead('geilir the mumbling') or 0
+      )
     end
     -- The hostile reply is stored under 5, but the engine index stays at 10.
     -- Keep the main delivery separate from the unresolved optional bargain.
@@ -327,8 +355,7 @@ end
 function Resolver.excluded(obj, objs, dead)
   local parent = obj.prereq_of and objs[obj.prereq_of]
   local report = obj.reportDeath or (parent and parent.reportDeath)
-  return obj.inactive or (parent and parent.inactive)
-    or (report and (not dead or (dead(report) or 0) < 1))
+  return obj.inactive or (parent and parent.inactive) or (report and (not dead or (dead(report) or 0) < 1))
 end
 
 local function checkConditions(group, ctx, step, obj, items, seenItem)
@@ -397,6 +424,18 @@ local function requirementKey(key, index)
   return key .. ':req:' .. tostring(index)
 end
 
+local function checkGold(ctx, req, items, seenItem, done, missing)
+  if not seenItem.gold_001 then
+    seenItem.gold_001 = true
+    items[#items + 1] = 'gold_001'
+  end
+  local need = req.count or 1
+  local have = ctx.gold and ctx.gold() or nil
+  if have ~= nil and have < need and not done then
+    missing[#missing + 1] = { kind = 'gold', req = req, have = have, need = need }
+  end
+end
+
 local function checkRequirements(ctx, id, reqs, items, seenItem, legacyDone, key)
   local blocked = false
   local missing = {}
@@ -419,15 +458,7 @@ local function checkRequirements(ctx, id, reqs, items, seenItem, legacyDone, key
         missing[#missing + 1] = { kind = 'dead', req = req, have = have, need = need }
       end
     elseif req.type == 'gold' then
-      if not seenItem.gold_001 then
-        seenItem.gold_001 = true
-        items[#items + 1] = 'gold_001'
-      end
-      local need = req.count or 1
-      local have = ctx.gold and ctx.gold() or nil
-      if have ~= nil and have < need and not done then
-        missing[#missing + 1] = { kind = 'gold', req = req, have = have, need = need }
-      end
+      checkGold(ctx, req, items, seenItem, done, missing)
     elseif req.type == 'journal' and ctx.stageOf then
       local cur = ctx.stageOf(req.id)
       if not compare(req.op or '>=', cur or 0, req.value or 0) then
@@ -441,7 +472,9 @@ local function checkRequirements(ctx, id, reqs, items, seenItem, legacyDone, key
         end
       end
     end
-    if #missing > before then missing[#missing].markKey = mk end
+    if #missing > before then
+      missing[#missing].markKey = mk
+    end
   end
   return blocked, missing, lockReq, journalOther, overrides
 end
@@ -536,7 +569,7 @@ function Resolver.stageLocation(data, id, n, obj)
     local places = data and data.load and data:load('actor_places')
     local cell = places and places[obj.targets[1]] and places[obj.targets[1]][1]
     if cell then
-      return { cell, space_only = true }
+      return { [1] = cell, space_only = true }
     end
   end
 end
@@ -567,7 +600,9 @@ local function targetsFor(self, ctx, group, obj, entry, tr)
   if obj.livingOnly then
     local ids = {}
     for _, tid in ipairs(obj.targets) do
-      if not ctx.dead or (ctx.dead(tid) or 0) < 1 then ids[#ids + 1] = tid end
+      if not ctx.dead or (ctx.dead(tid) or 0) < 1 then
+        ids[#ids + 1] = tid
+      end
     end
     return self:candidates(ids, ctx)
   end
@@ -757,12 +792,13 @@ local function appendObjectives(self, ctx, objs, obj, entry, missing, stageList,
         if id == 'bm_wolfgiver' and d.item == 'ingred_belladonna_01' and #d.targets == 0 then
           d.targets = ctx.berryTargets and ctx.berryTargets(ctx.from) or {}
           local site = d.targets[1] and d.targets[1].berrySite
-          d.hint = tr(site == 'plant' and 'hint_wf_plant' or site == 'area' and 'hint_wf_barrow' or 'hint_wf_berries')
+          d.hint = tr(
+            site == 'plant' and 'hint_wf_plant' or site == 'area' and 'hint_wf_barrow' or 'hint_wf_berries'
+          )
         end
         -- The ritual script creates the heart on this actor's death.
         -- A loose copy, if seen, still takes precedence.
-        if id == 'bm_wolfgiver' and stage == 90 and d.item == 'ingred_innocent_heart'
-          and #d.targets == 0 then
+        if id == 'bm_wolfgiver' and stage == 90 and d.item == 'ingred_innocent_heart' and #d.targets == 0 then
           local victim = 'wolfgiver_f_nord'
           d.targets = self:candidates({ victim }, ctx)
           for _, t in ipairs(d.targets) do
@@ -918,13 +954,25 @@ local function resolveEntry(self, ctx, group, objs, obj, entry, keepTarget, miss
   elseif anyStale then
     describeStaleTarget(self, obj, entry, targets, tr)
   end
-  if obj.action == 'kill' or obj.action == 'talk' or obj.action == 'bring'
-    or obj.action == 'escort' or obj.action == 'get' or obj.action == 'activate' or obj.livingOnly then
+  if
+    obj.action == 'kill'
+    or obj.action == 'talk'
+    or obj.action == 'bring'
+    or obj.action == 'escort'
+    or obj.action == 'get'
+    or obj.action == 'activate'
+    or obj.livingOnly
+  then
     -- Scan source IDs even when the data has no corresponding placement.
     entry.scanIds = obj.targets
   end
-  if entry.quest == 'mt_writnavil' and (entry.stageUsed == 75 or entry.stageUsed == 85)
-    and obj.action == 'kill' and obj.space and ctx.live then
+  if
+    entry.quest == 'mt_writnavil'
+    and (entry.stageUsed == 75 or entry.stageUsed == 85)
+    and obj.action == 'kill'
+    and obj.space
+    and ctx.live
+  then
     local alive = {}
     for _, t in ipairs(targets) do
       if t.live and not t.corpse then
@@ -955,8 +1003,14 @@ end
 -- and targets; entries with the same text but other targets (three different stalagmites) stay.
 local function targetKey(t)
   local ref = t.ref or (tostring(t.x) .. ',' .. tostring(t.y) .. ',' .. tostring(t.z))
-  return tostring(t.id) .. '@' .. tostring(t.space) .. '/' .. tostring(t.holder or '')
-    .. '/' .. tostring(ref) .. (t.live and ':live' or t.space_only and ':area' or ':placed')
+  return tostring(t.id)
+    .. '@'
+    .. tostring(t.space)
+    .. '/'
+    .. tostring(t.holder or '')
+    .. '/'
+    .. tostring(ref)
+    .. (t.live and ':live' or t.space_only and ':area' or ':placed')
     .. (t.corpse and ':body' or '')
 end
 
@@ -964,7 +1018,9 @@ local function uniqueSteps(list)
   local main, keys, dropped, out = {}, {}, {}, {}
   for _, e in ipairs(list) do
     local ids = {}
-    for _, t in ipairs(e.targets or {}) do ids[#ids + 1] = targetKey(t) end
+    for _, t in ipairs(e.targets or {}) do
+      ids[#ids + 1] = targetKey(t)
+    end
     table.sort(ids)
     local k = table.concat({ e.action or '', e.hint or '', table.concat(ids, ',') }, '|')
     keys[e] = k
@@ -991,6 +1047,90 @@ local function uniqueSteps(list)
     end
   end
   return out
+end
+
+local function markAlternatives(list)
+  -- Prerequisites precede their parent. A blocked primary is not consent
+  -- to switch to a different branch (including that branch's prerequisites).
+  -- Keep the alternatives visible and their source targets available for scans.
+  local primarySeen, holdBranch = false, false
+  for _, step in ipairs(list) do
+    if holdBranch then
+      step.alternativeOnly = true
+    elseif not primarySeen and not step.derived and not step.prereqOf then
+      primarySeen = true
+      holdBranch = step.waiting or step.actorState ~= nil
+    end
+  end
+end
+
+local function appendUndos(self, ctx, overrides, manualUndos, tr)
+  manualUndos = manualUndos or {}
+  for _, mark in ipairs(overrides) do
+    local req = mark.req
+    local label
+    if req.type == 'item' then
+      local ids = idList(req)
+      label = #ids > 1 and self:altNames(ids) or self:displayName(ids[1])
+    elseif req.type == 'dead' then
+      label = self:displayName(req.id)
+    else
+      label = tr('hint_gold', { need = req.count or 1, have = ctx.gold and ctx.gold() or 0 })
+    end
+    manualUndos[#manualUndos + 1] = { key = mark.key, hint = label, markedDone = true, action = 'note' }
+  end
+  return manualUndos
+end
+
+local function checkDeposit(deposit, obj, missing, preBlocked)
+  if deposit and obj.action == 'goto' then
+    if deposit.glass_dagger_enamor and deposit.bk_enamor then
+      preBlocked = true
+    else
+      for j = #missing, 1, -1 do
+        local m = missing[j]
+        if m.kind == 'item' and deposit[m.req.id] then
+          table.remove(missing, j)
+        end
+      end
+    end
+  end
+  return preBlocked
+end
+
+local function showLock(blocked, preBlocked, lockReq, journalOther, group, obj)
+  return blocked
+    and not preBlocked
+    and lockReq
+    and not journalOther
+    and not group.unstarted
+    and type(obj.hint) == 'string'
+    and obj.hint ~= ''
+end
+
+local function makeEntry(id, stage, usedStage, i, obj, reqs, key, done, tr)
+  local entry = {
+    quest = id,
+    stage = stage,
+    stageUsed = usedStage,
+    rank = obj.rank or i,
+    action = obj.action or 'note',
+    idx = i,
+    hint = obj.hintKey and tr(obj.hintKey) or obj.hint or '',
+    confidence = obj.confidence or 0,
+    topic = obj.topic or nil,
+    livingOnly = obj.livingOnly,
+    choice = obj.choice or nil,
+    any = obj.any and true or false,
+    requires = reqs,
+    prereqOf = obj.prereq_of or nil,
+    key = key,
+    markedDone = done and #reqs > 0 or nil,
+  }
+  if obj.corpseTarget or (id == 'bm_wolfgiver' and stage == 100 and obj.action == 'activate') then
+    entry.corpseTarget = true
+  end
+  return entry
 end
 
 --- Resolve objectives of a group.
@@ -1024,8 +1164,7 @@ function Resolver:resolve(group, ctx)
       end
       -- At index 10 a missing item may already be in Salyn's chest.
       -- Only positive evidence of BOTH items enables the return trip.
-      local deposit = id == 'tg_ss_enamor' and stage == 10 and ctx.enamorDeposit
-        and ctx.enamorDeposit()
+      local deposit = id == 'tg_ss_enamor' and stage == 10 and ctx.enamorDeposit and ctx.enamorDeposit()
       -- The jail door unlocks a greeting without changing the journal index.
       local relamDoor = 'tr_m3_relam_door_jail_01'
       local relam = id == 'tr_m3_tt_ruinouskeep' and stage == 50
@@ -1046,45 +1185,12 @@ function Resolver:resolve(group, ctx)
           checkRequirements(ctx, id, reqs, items, seenItem, done, key)
         -- Undo must remain accessible even if a journal condition hides the parent.
         if overrides then
-          manualUndos = manualUndos or {}
-          for _, mark in ipairs(overrides) do
-            local req = mark.req
-            local label
-            if req.type == 'item' then
-              local ids = idList(req)
-              label = #ids > 1 and self:altNames(ids) or self:displayName(ids[1])
-            elseif req.type == 'dead' then
-              label = self:displayName(req.id)
-            else
-              label = tr('hint_gold', { need = req.count or 1, have = ctx.gold and ctx.gold() or 0 })
-            end
-            manualUndos[#manualUndos + 1] =
-              { key = mark.key, hint = label, markedDone = true, action = 'note' }
-          end
+          manualUndos = appendUndos(self, ctx, overrides, manualUndos, tr)
         end
-        if deposit and obj.action == 'goto' then
-          if deposit.glass_dagger_enamor and deposit.bk_enamor then
-            preBlocked = true
-          else
-            for j = #missing, 1, -1 do
-              local m = missing[j]
-              if m.kind == 'item' and deposit[m.req.id] then
-                table.remove(missing, j)
-              end
-            end
-          end
-        end
+        preBlocked = checkDeposit(deposit, obj, missing, preBlocked)
         local blocked = preBlocked or failed
         local hide = hidePrerequisite(ctx, id, usedStage, objs, obj, blocked)
-        if
-          blocked
-          and not preBlocked
-          and lockReq
-          and not journalOther
-          and not group.unstarted
-          and type(obj.hint) == 'string'
-          and obj.hint ~= ''
-        then
+        if showLock(blocked, preBlocked, lockReq, journalOther, group, obj) then
           lockedSteps[#lockedSteps + 1] = {
             quest = id,
             stage = stage,
@@ -1100,27 +1206,7 @@ function Resolver:resolve(group, ctx)
           if type(obj.hint) == 'string' then
             shownHints[obj.hint] = true
           end
-          local entry = {
-            quest = id,
-            stage = stage,
-            stageUsed = usedStage,
-            rank = obj.rank or i,
-            action = obj.action or 'note',
-            idx = i,
-            hint = obj.hintKey and tr(obj.hintKey) or obj.hint or '',
-            confidence = obj.confidence or 0,
-            topic = obj.topic or nil,
-            livingOnly = obj.livingOnly,
-            choice = obj.choice or nil,
-            any = obj.any and true or false,
-            requires = reqs,
-            prereqOf = obj.prereq_of or nil,
-            key = key,
-            markedDone = done and #reqs > 0 or nil,
-          }
-          if obj.corpseTarget or (id == 'bm_wolfgiver' and stage == 100 and obj.action == 'activate') then
-            entry.corpseTarget = true
-          end
+          local entry = makeEntry(id, stage, usedStage, i, obj, reqs, key, done, tr)
           resolveEntry(self, ctx, group, objs, obj, entry, keepTarget, missing, stageList, tr)
         end
       end
@@ -1131,18 +1217,7 @@ function Resolver:resolve(group, ctx)
   list = uniqueSteps(list)
   list.observe = observe
   list.manualUndos = manualUndos -- UI only, never routed or counted as objectives
-  -- Prerequisites precede their parent. A blocked primary is not consent
-  -- to switch to a different branch (including that branch's prerequisites).
-  -- Keep the alternatives visible and their source targets available for scans.
-  local primarySeen, holdBranch = false, false
-  for _, step in ipairs(list) do
-    if holdBranch then
-      step.alternativeOnly = true
-    elseif not primarySeen and not step.derived and not step.prereqOf then
-      primarySeen = true
-      holdBranch = step.waiting or step.actorState ~= nil
-    end
-  end
+  markAlternatives(list)
   return list, items
 end
 
