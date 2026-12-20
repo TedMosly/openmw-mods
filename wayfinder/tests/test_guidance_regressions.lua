@@ -47,6 +47,8 @@ H.eq(state.globals.pcwerewolf, nil, 'a full snapshot clears stale globals')
 if data:groupOf('bm_wolfgiver') then
   local id, aux = 'bm_wolfgiver', 'bm_wolfgiver_a'
   local ripe = 'ingred_belladonna_01'
+  local greeting = resolve(id, 50, {}, { ingred_wolfsbane_01 = 1 })
+  H.eq(greeting[1].targets[1].id, 'glenmoril_witch_cave_3', 'speak to Isobel before handing in petals')
   local need = resolve(id, 70, {}, { ingred_belladonna_02 = 1 })
   noKill(need)
   H.eq(need[1].item, ripe, 'unripe berries do not count')
