@@ -61,6 +61,15 @@ end
 
 local cmp = require('scripts.wayfinder.logic.journalgate')
 
+local function journalBlocked(st, obj)
+  for _, req in ipairs(obj.requires or {}) do
+    if req.type == 'journal' and not cmp(req.op or '>=', st:stageOf(req.id) or 0, req.value or 0) then
+      return true
+    end
+  end
+  return false
+end
+
 --- Areas of the CURRENT objectives of an active group: { primary = areaKey|nil, list = {keys}, set = {key=true} }.
 -- Cheap and static: stage objectives -> their first target ids -> first locations (no live scan). Cached per state revision.
 function Discover:currentAreas(g)
@@ -86,20 +95,26 @@ function Discover:currentAreas(g)
   for _, id in ipairs(g.started or {}) do
     local stage, _, fin = st:stageOf(id)
     local q = data:quest(id)
-    local s = Resolver.pickStage(q, stage)
+    local s, usedStage = Resolver.pickStage(q, stage)
     if s and not fin and not s.finished then
+      if id == 'bm_cursedcaptain' and stage == 30 and not g.mainland then
+        s = Resolver.captainStage(st:stageOf('bm_sadseer') or 0, st:stageOf('bm_cursedcaptain_a') or 0,
+          st.killCount and st:killCount('geilir the mumbling') or 0)
+      end
       for i, obj in ipairs(s.objectives or {}) do
         if i > MAX_OBJECTIVES then
           break
         end
-        local blocked = false
-        for _, req in ipairs(obj.requires or {}) do
-          if req.type == 'journal' and not cmp(req.op or '>=', (st:stageOf(req.id)) or 0, req.value or 0) then
-            blocked = true
-          end
-        end
+        local blocked = Resolver.excluded(obj, s.objectives, function(actor)
+          return st.killCount and st:killCount(actor) or 0
+        end)
+        local parent = obj.prereq_of and s.objectives[obj.prereq_of]
+        blocked = blocked or journalBlocked(st, obj) or (parent and journalBlocked(st, parent))
         if not blocked then
-          if obj.action == 'goto' and obj.space then
+          local loc = not g.mainland and Resolver.stageLocation(data, id, usedStage, obj)
+          if loc then
+            add(P:areaOf(loc[1], loc[2], loc[3]))
+          elseif obj.action == 'goto' and obj.space then
             local p = obj.pos
             add(P:areaOf(obj.space, p and p[1], p and p[2]))
           else

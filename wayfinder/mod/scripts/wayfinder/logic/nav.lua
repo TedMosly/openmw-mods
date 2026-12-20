@@ -165,7 +165,7 @@ end
 local function firstRouted(self, from, list, settings, hasItem, maxTries)
   local tries = 0
   for _, obj in ipairs(list) do
-    if obj.targets and #obj.targets > 0 then
+    if not obj.waiting and not obj.alternativeOnly and obj.targets and #obj.targets > 0 then
       tries = tries + 1
       local r = safeRoute(self, from, obj, settings, hasItem)
       if r then
@@ -217,7 +217,7 @@ function Nav:update(from, ctx)
   self.sig = sig
   self.lastFrom = { space = from.space, x = from.x, y = from.y, z = from.z }
   local settings = ctx.settings or {}
-  local obj, route = self:routeFor(from, ctx.objectives or {}, settings, ctx.hasItem, 4)
+  local obj, route = self:routeFor(from, ctx.objectives or {}, settings, ctx.hasItem)
   if obj and route then
     self.primary = { objective = obj, route = route, wp = Nav.waypointOf(route, from.space) }
   else
@@ -243,7 +243,7 @@ function Nav:step()
   if not p then
     return false
   end
-  local obj, route = self:routeFor(p.from, p.objectives, p.settings, p.hasItem, 2)
+  local obj, route = self:routeFor(p.from, p.objectives, p.settings, p.hasItem)
   if obj then
     self.secondary[#self.secondary + 1] =
       { group = p.group, objective = obj, route = route, wp = Nav.waypointOf(route, p.from.space) }

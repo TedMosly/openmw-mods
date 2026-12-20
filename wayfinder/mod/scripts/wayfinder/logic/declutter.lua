@@ -31,9 +31,12 @@ function M.group(objectives)
   local lead
   if res.primary.waiting then
     for _, o in ipairs(res.subs) do
-      if o.targets and #o.targets > 0 then
-        lead = o
-        break
+      if not o.waiting and not o.gold then
+        lead = lead or o
+        if o.targets and #o.targets > 0 then
+          lead = o
+          break
+        end
       end
     end
   end

@@ -467,6 +467,9 @@ fixes.disposition = {
   ['9e4b1d3f5682b234'] = 60, -- tr_assassins -> 40
 }
 fixes.stages = {
+  -- Fallaise sets 70 even if Isobel has not received the berries. The existing
+  -- delivery row is gated on BM_WolfGiver_a < 10, complementary to Ettiene.
+  bm_wolfgiver = { at = { 70 }, gated = { '90e976d2740d9e02' } },
   -- Hircine's Hunt: once Carius follows you, the Glowing Key in the Outer Ring opens the maze gate
   -- (mazegate1Script); Carius only stops to talk (cariustalk) on the way there. The key comes first.
   bm_wildhunt = { at = { 42, 49 }, first = { { src = 'script:hircinekeyscript' } } },
@@ -497,4 +500,28 @@ fixes.stages = {
   -- his INFO needs Rabinna dead) and takes the 20 moon sugar (-> 109); both rows exist at other stages.
   mv_slavemule = { at = { 101 }, gated = { '7ade366f042454c8', 'a30abd65203767f5' } },
 }
+-- Apply before translation and area discovery, to each pack's own objects.
+function fixes.wolfGiver(stages)
+  for n, stage in pairs(stages) do
+    local objs = stage.objectives
+    for i = #objs, 1, -1 do
+      local obj = objs[i]
+      -- RitualTransform is started at 105. Its generated two-kill rule
+      -- never describes the ritual. Stage 90 has a dedicated heart step.
+      if n <= 105 and obj.src == 'script:ritualtransform' and obj.action == 'kill' then
+        table.remove(objs, i)
+      end
+    end
+  end
+  -- Isobel assigns her errand at 50 and can only accept berries from 60.
+  -- Get her greeting before turning in the petals, even if already held.
+  if stages[50] then
+    stages[50].objectives = {{
+      src = 'info:231671119666316135', action = 'talk', targets = { 'glenmoril_witch_cave_3' },
+      hintKey = 'hint_wf_isobel', hint = 'Talk to Isobel in the cave before giving Fallaise the petals.',
+      stepKey = 'isobel_greeting', confidence = 3, next = 60, requires = {},
+    }}
+  end
+end
+
 return fixes

@@ -280,6 +280,11 @@ local fixes = {
       { id = 'bm_bearhunt1', op = '>=', value = 100 },
     },
   }),
+  -- Thirsk/Skaal rumor INFOs and OddRumorScript require actual lycanthropy.
+  rite_of_the_wolf_giver = {
+    requireGlobals = { { global = 'pcwerewolf', op = '==', value = 1, strict = true } },
+    noFixedGiver = true,
+  },
   -- The Mournhold attack: fab_attack_1 starts it once Almalexia has the Mazed Band (TR_MazedBand 100) and a day
   -- has passed; the generated hint says so but had no gate.
   tr_mhattack = { gates = { { id = 'tr_mazedband', op = '>=', value = 100 } } },
@@ -322,7 +327,7 @@ local fixes = {
 -- Patch for Purists. Only those not already implied by the quest's other gates.
 local prerequisites = {
   bm_airship_c = { { id = 'bm_airship_a', op = '>=', value = 10 } },
-  bm_cursedcaptain_a = { { id = 'bm_cursedcaptain', op = '>=', value = 30 } },
+  bm_cursedcaptain_a = { { id = 'bm_cursedcaptain', op = '==', value = 30 } },
   bm_meadhall_a = { { id = 'bm_meadhall', op = '>=', value = 100 } },
   bm_meadhall_b = { { id = 'bm_meadhall', op = '>=', value = 70 } },
   bm_meadhall_c = { { id = 'bm_meadhall', op = '>=', value = 70 } },

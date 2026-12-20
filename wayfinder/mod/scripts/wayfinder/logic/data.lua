@@ -149,6 +149,7 @@ function Data:starts()
       if fx.gatesAny then
         e.gatesAny = fx.gatesAny
       end
+      if fx.noFixedGiver then e.giver = nil end
       if fx.requireFaction then
         e.requireFaction = fx.requireFaction
         e.requireRank = fx.requireRank
@@ -179,6 +180,14 @@ function Data:starts()
         e.excludedBy = x
       end
     end
+  end
+  -- INFO 3216815506253812603 is a report to Thormoor at his watch.
+  -- Copy the location, never the main quest's topic or the generated kill hint.
+  local report, captain = st.bm_cursedcaptain_a, st.bm_cursedcaptain
+  if report and captain then
+    report.area, report.areas, report.pos = captain.area, captain.areas, captain.pos
+    report.giver, report.space = captain.giver, captain.space
+    report.action, report.hint, report.reportDeath = 'talk', nil, 'geilir the mumbling'
   end
   return st
 end

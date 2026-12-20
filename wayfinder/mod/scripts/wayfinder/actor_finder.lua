@@ -89,7 +89,10 @@ local function find(id, places)
 end
 
 return {
-  engineHandlers = { onActorActive = remember },
+  engineHandlers = {
+    onActorActive = remember,
+    onLoad = function() recent, cursor = {}, 1 end,
+  },
   eventHandlers = {
     WayfinderFindActor = function(req)
       if type(req) ~= 'table' or type(req.id) ~= 'string' or req.player ~= world.players[1] then
@@ -97,7 +100,9 @@ return {
       end
       local id = req.id:lower()
       local ok, result = pcall(find, id, placesByLocale[req.locale] or placesByLocale[locales.default])
-      req.player:sendEvent('WayfinderActorFound', ok and result or { id = id, found = false })
+      local reply = ok and result or { id = id, found = false }
+      reply.epoch = req.epoch
+      req.player:sendEvent('WayfinderActorFound', reply)
     end,
   },
 }

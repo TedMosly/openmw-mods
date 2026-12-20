@@ -326,7 +326,7 @@ local function placeKeys(g)
   return disc.places:bucketOf(ak), ak
 end
 
---- "Name (active 2, available 14)"; zero parts are omitted (locked quests have their own sub-header).
+--- Include the locked count even if the group is folded.
 local function headerText(name, c)
   local parts = {}
   if c.active > 0 then
@@ -334,6 +334,9 @@ local function headerText(name, c)
   end
   if c.avail > 0 then
     parts[#parts + 1] = D.l10n('hdr_available', { n = c.avail })
+  end
+  if (c.locked or 0) > 0 then
+    parts[#parts + 1] = D.l10n('hdr_locked_count', { n = c.locked })
   end
   if #parts == 0 and c.done > 0 then
     parts[1] = D.l10n('hdr_done', { n = c.done })
@@ -381,7 +384,7 @@ local function buildEntries()
     end
   end
   local out, order = {}, {}
-  --- quests of one bucket: the others first, then locked unstarted ones under a collapsed "Locked (N)" sub-header
+  --- quests of one bucket: the others first, then locked unstarted ones under an expandable "Locked (N)" sub-header
   local quest
   local function emit(items, lockKey, lvl, extra)
     local normal, locked = {}, {}
@@ -396,7 +399,7 @@ local function buildEntries()
       quest(g, extra)
     end
     if #locked > 0 then
-      local open = S.lockedOpen[lockKey] or q ~= ''
+      local open = not S.lockedClosed[lockKey] or q ~= ''
       out[#out + 1] = {
         kind = 'cat',
         hk = 'locked',
@@ -494,6 +497,7 @@ local function buildEntries()
     end
   end
   S.entries, S.questIdx = out, order
+  S.listRev = st.rev
   S.entryOf = {}
   for i, e in ipairs(out) do
     if e.gid then
@@ -757,14 +761,43 @@ local function para(text, w, color, extra)
   return label(text, { wrap = true, size = v2(w, Measure.height(text, w, FS)), color = color, pos = extra })
 end
 
+local function requirementText(l)
+  local tr = D.l10n
+  if l.kind == 'report' then
+    return tr('wf_lock_report', { name = l.name })
+  elseif l.kind == 'journal' and l.op == '==' then
+    return tr('wf_lock_exact', { name = l.name, have = l.current, need = l.need })
+  elseif l.kind == 'global' then
+    if l.name == 'pcwerewolf' then
+      return tr(l.current == nil and 'wf_lock_wolf_pending' or 'wf_lock_wolf')
+    elseif l.current == nil then
+      return tr('wf_lock_pending', { name = l.name })
+    elseif l.name == 'vampclan' then
+      return tr('wf_lock_clan', { clan = l.need == 1 and 'Aundae' or 'Berne' })
+    elseif l.name == 'freedslavescounter' then
+      return tr('wf_lock_freed', { have = l.current, need = l.need + 1 })
+    elseif l.name == 'skaalattack' then
+      return tr('wf_lock_skaal')
+    elseif l.name == 'colonystate' then
+      return tr('wf_lock_colony', { have = l.current, need = l.need })
+    end
+  elseif l.kind == 'choice' and l.source == 'co_choice' then
+    return tr('wf_lock_side', { name = l.current == 40 and 'Falco Galenus' or 'Carnius Magius' })
+  elseif l.kind == 'choice' or l.kind == 'rival' or l.kind == 'faction' or l.kind == 'rank' then
+    return tr('wf_lock_' .. l.kind, { name = l.name, have = l.current, need = l.need })
+  elseif l.kind == 'journal' and l.op == '>=' then
+    return tr('wf_lock_stage', { name = l.name, have = l.current, need = l.need })
+  end
+  return tr('log_locked_after', { list = l.name })
+end
+
 local function startDetails(g, info, disc, section, textBlock)
   -- status, then where the quest starts
   if g.status == 'locked' then
-    local names = {}
+    section(D.l10n('wf_lock_title'))
     for _, l in ipairs(g.locked or {}) do
-      names[#names + 1] = l.name
+      textBlock(requirementText(l), C.warn)
     end
-    textBlock(D.l10n('log_locked_after', { list = table.concat(names, ', ') }), C.warn)
   else
     local hasNotes = info and info.notes and #info.notes > 0
     textBlock(
@@ -824,7 +857,7 @@ local function routeBlocks(g, objectives, section, add, w)
   -- route
   local hasTargets = false
   for _, o in ipairs(objectives) do
-    if o.targets and #o.targets > 0 then
+    if not o.waiting and not o.alternativeOnly and o.targets and #o.targets > 0 then
       hasTargets = true
       break
     end
@@ -988,6 +1021,10 @@ local function docBlocks(g)
   end
   if g.unstarted then
     startDetails(g, info, disc, section, textBlock)
+    if g.status == 'locked' then
+      startNotes(g, info, section, textBlock)
+      return blocks
+    end
   end
 
   -- objectives: "Current objective" (rank 1 + its prerequisites as sub-lines), then collapsed alternatives
@@ -1014,21 +1051,12 @@ local function docBlocks(g)
     }
     return l
   end
-  local function markKeyOf(o)
-    if o.markKey then
-      return o.markKey
-    end
-    if o.prereqOf then
-      return o.quest .. ':' .. tostring(o.stageUsed) .. ':' .. tostring(o.prereqOf)
-    end
-    return nil
-  end
   local function objRow(o, role)
     -- role: 'primary' | 'sub' | 'alt'
     local sub = role == 'sub'
     local indent = sub and 22 or 0
     local aw = sub and 0 or 24
-    local mk = (o.derived or o.prereqOf) and markKeyOf(o) or nil
+    local mk = (o.derived or o.prereqOf) and o.markKey or nil
     local markKey = o.markedDone and o.key or mk
     local markLabel = D.l10n(o.markedDone and 'btn_mark_undo' or 'btn_mark_done')
     local markW = markKey and (textWidthOf(markLabel) + 10) or 0
@@ -1091,6 +1119,9 @@ local function docBlocks(g)
         }),
       }
     end)
+  end
+  for _, undo in ipairs(objectives.manualUndos or {}) do
+    objRow(undo, 'sub')
   end
   local alts = grp.alts
   if #alts > 0 then
@@ -1196,9 +1227,10 @@ function setDocument(keepOffset)
   local routeRev = D.routeRevision and D.routeRevision()
   if S.docFor ~= g.id or S.docRev ~= D.state.rev or S.docRouteRev ~= routeRev then
     S.docRouteRev = routeRev
-    S.docObjectives = not g.journalOnly and D.objectivesFor(g) or {}
+    local locked = g.unstarted and g.status == 'locked'
+    S.docObjectives = not locked and not g.journalOnly and D.objectivesFor(g) or {}
     local t1 = now()
-    S.docRoute = D.routeFor(g, S.docObjectives)
+    S.docRoute = not locked and D.routeFor(g, S.docObjectives) or nil
     stat('route.sidequery', now() - t1)
     S.docJournal = D.journalFor(g) or {}
     S.docFor, S.docRev = g.id, D.state.rev
@@ -1233,15 +1265,12 @@ end
 local function updateButtons()
   updateKeyHint()
   local g = S.sel and D.state:group(S.sel)
-  local activeOk = g
-    and D.state.selected ~= g.id
-    and not g.journalOnly
-    and (D.state:isActive(g) or (g.unstarted and g.status == 'available'))
+  local activeOk = D.state:canSelect(g) and D.state.selected ~= g.id
   S.btnActive:set(D.l10n('btn_set_active'), activeOk and true or false)
   local tracked = g and D.state:isTracked(g.id)
   S.btnTrack:set(
     D.l10n(tracked and 'btn_untrack_short' or 'btn_track_short'),
-    (g and D.state:isActive(g) and (not g.journalOnly or tracked)) and true or false
+    D.state:canTrack(g) and true or false
   )
   local hid = g and D.state.hiddenByUser and D.state.hiddenByUser[g.id]
   S.btnHide:set(
@@ -1284,7 +1313,7 @@ local function headerCollapsed(hk, key)
     return S.areaClosed[key] and true or false
   end
   if hk == 'locked' then
-    return not S.lockedOpen[key]
+    return S.lockedClosed[key] and true or false
   end
   return S.collapsed[key] and true or false
 end
@@ -1298,7 +1327,7 @@ function QL.setHeaderCollapsed(hk, key, v)
   elseif hk == 'area' then
     S.areaClosed[key] = v or nil
   elseif hk == 'locked' then
-    S.lockedOpen[key] = (not v) or nil
+    S.lockedClosed[key] = v or nil
   else
     S.collapsed[key] = v or nil
   end
@@ -1318,7 +1347,7 @@ end
 
 function QL.actSetActive()
   local g = S.sel and D.state:group(S.sel)
-  if not g or g.journalOnly or (g.unstarted and g.status ~= 'available') then
+  if not D.state:canSelect(g) or D.state.selected == g.id then
     return
   end
   D.setActive(S.sel)
@@ -1327,7 +1356,7 @@ end
 
 function QL.actTrack()
   local g = S.sel and D.state:group(S.sel)
-  if not g or g.unstarted then
+  if not D.state:canTrack(g) then
     return
   end
   D.toggleTracked(S.sel)
@@ -1923,7 +1952,7 @@ function QL.ensurePrefs()
   end
   S.flt = { active = true, finished = true, hidden = false, tracked = false, unstarted = false, here = false }
   S.group = 'cat'
-  S.collapsed, S.regOpen, S.areaClosed, S.lockedOpen = {}, {}, {}, {}
+  S.collapsed, S.regOpen, S.areaClosed, S.lockedClosed = {}, {}, {}, {}
   local p = D.loadPrefs and D.loadPrefs() or nil
   if p then
     S.flt.unstarted = p.unstarted and true or false
@@ -2192,6 +2221,9 @@ end
 function QL.onFrame(dt)
   if not S.el then
     return
+  end
+  if S.listRev ~= D.state.rev and not S.winDrag then
+    QL.refreshAfterChange()
   end
   if S.winDrag then
     if input.isMouseButtonPressed(1) then

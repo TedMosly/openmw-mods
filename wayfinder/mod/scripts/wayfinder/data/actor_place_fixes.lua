@@ -5,6 +5,7 @@
 return {
   ['deval beleth'] = { 'koal cave' },
   ['din'] = { 'gnisis, temple' },
+  ['garding'] = { 'vivec, arena pit' },
   ['falura llervu'] = { "zainab camp, ashkhan's yurt" },
   ['hides_his_foot'] = { "sterdecan's farmhouse" },
   ['huleeya'] = { "vivec, jobasha's rare books" },

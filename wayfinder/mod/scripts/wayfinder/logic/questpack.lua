@@ -1,5 +1,6 @@
 -- Decode only the requested pack. A rule creates fresh targets and requirements
 -- for each occurrence, even when multiple stages use the same localized row.
+local outcomes = require('scripts.wayfinder.logic.outcomes')
 local okFix, fixes = pcall(require, 'scripts.wayfinder.data.objective_fixes')
 if not okFix or type(fixes) ~= 'table' then
   fixes = {}
@@ -287,11 +288,16 @@ local function decode(name, rows, quests)
       end
     end
   end
-  for _, q in pairs(quests) do
+  for id, q in pairs(quests) do
     expand(q.start)
-    for _, stage in pairs(q.stages) do
+    outcomes(id, 'start', q.start)
+    for n, stage in pairs(q.stages) do
       expand(stage)
+      outcomes(id, n, stage)
     end
+  end
+  if quests.bm_wolfgiver and fixes.wolfGiver then
+    fixes.wolfGiver(quests.bm_wolfgiver.stages)
   end
   return quests
 end

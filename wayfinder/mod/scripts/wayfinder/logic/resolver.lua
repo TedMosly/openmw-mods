@@ -106,7 +106,7 @@ local function holderCandidates(ctx, c, tid, out)
         y = p.y,
         z = p.z,
         id = tid,
-        holder = c.holder,
+        holder = c.holder, ref = p.ref,
         live = true,
       }
     end
@@ -149,21 +149,36 @@ local function limitCandidates(ctx, out, stale)
   return out, stale
 end
 
+-- A single actor seen in the current scan supersedes a placement in a
+-- different cell. Do not collapse shared records, loose items or containers.
+local function seenUniqueActor(ctx, data, id, locs, live)
+  if not (ctx.live and ctx.liveSpace == ctx.space and ctx.scannedActor and id) then return false end
+  live = live or ctx.live(id)
+  if not (live and #live == 1 and not live[1].corpse
+    and (live[1].space or ctx.space) == ctx.space and ctx.scannedActor(id)) then return false end
+  locs = locs or (data and data:locations(id))
+  return locs and #locs == 1 and not locs[1][5] and not locs[1].space_only
+end
+
 --- Build candidate world targets for a list of base record ids.
-function Resolver:candidates(ids, ctx)
+function Resolver:candidates(ids, ctx, placement)
   local out, stale = {}, false
   local data = self.data
   for _, tid in ipairs(ids) do
-    local locs = data and data:locations(tid)
+    local locs = placement and { placement } or (data and data:locations(tid))
     local live = ctx.live and ctx.live(tid) or nil
     local scanned = ctx.live and ctx.liveSpace == ctx.space and ctx.scannedActor and ctx.scannedActor(tid)
     if live and #live > 0 then
       for _, p in ipairs(live) do
-        out[#out + 1] = { space = p.space or ctx.space, x = p.x, y = p.y, z = p.z, id = tid, live = true }
+        out[#out + 1] = { space = p.space or ctx.space, x = p.x, y = p.y, z = p.z, id = tid, ref = p.ref, live = true, corpse = p.corpse }
       end
     end
+    local relocated = not placement and scanned and live and seenUniqueActor(ctx, data, tid, locs, live)
     for _, l in ipairs(locs or {}) do
       local c = { space = l[1], x = l[2], y = l[3], z = l[4], id = tid, holder = l[5] or nil }
+      if l.space_only then
+        c.space_only = true
+      end
       local skip = false
       if live and #live > 0 and c.space == ctx.space then
         local key = tid .. '|' .. tostring(c.space)
@@ -174,7 +189,9 @@ function Resolver:candidates(ids, ctx)
           end
         end
         skip = true -- replaced by the live position(s)
-      elseif c.holder and c.space == ctx.space and ctx.live then
+      elseif relocated then
+        skip = true
+      elseif c.holder and ctx.live and (c.space == ctx.space or seenUniqueActor(ctx, data, c.holder)) then
         local liveHolder, absent = holderCandidates(ctx, c, tid, out)
         skip = liveHolder
         if absent then
@@ -237,6 +254,28 @@ local function contains(list, v)
   return false
 end
 
+-- At exactly BM_CursedCaptain 30 the two journals overlap. Never suggest
+-- collecting the reward while Geilir's curse is still in effect.
+-- INFO 11203143882288523240, 1690423295912415616, 20888149043190219153,
+-- 22813145269358705 and the separate failure greeting 3216815506253812603.
+function Resolver.captainStage(seer, reported, deaths)
+  local geilir = 'geilir the mumbling'
+  local o = { action = 'talk', targets = { geilir }, stepKey = 'curse' }
+  if reported > 0 then
+    o.action, o.targets, o.hintKey = 'note', {}, 'wf_curse_over'
+  elseif deaths > 0 then
+    o.targets, o.hintKey = { 'thormoor gray-wave' }, 'wf_curse_report'
+  elseif seer < 30 then
+    o.hintKey = 'wf_curse_help'
+  elseif seer < 40 then
+    o.action, o.hintKey, o.stepKey = 'bring', 'wf_curse_skull', 'oddfrid'
+    o.requires = { { type = 'item', id = 'misc_skull_oddfrid', count = 1 } }
+  else
+    o.hintKey = 'wf_curse_lift'
+  end
+  return { objectives = { o } }
+end
+
 local function stageFor(self, group, ctx, id, customId, customSteps, startFound)
   local stage, _started, finished
   if ctx.stageOf and not group.unstarted then
@@ -255,6 +294,10 @@ local function stageFor(self, group, ctx, id, customId, customSteps, startFound)
     end
   else
     st, usedStage = pickStage(q, stage)
+    if id == 'bm_cursedcaptain' and stage == 30 and ctx.stageOf and st and not group.mainland then
+      st = Resolver.captainStage(ctx.stageOf('bm_sadseer') or 0, ctx.stageOf('bm_cursedcaptain_a') or 0,
+        ctx.dead and ctx.dead('geilir the mumbling') or 0)
+    end
     -- The hostile reply is stored under 5, but the engine index stays at 10.
     -- Keep the main delivery separate from the unresolved optional bargain.
     if id == 'tr_m1_fw_mg07a' and stage == 10 and ctx.absolonHostile and q and q.stages and q.stages[5] then
@@ -281,12 +324,19 @@ local function stageFor(self, group, ctx, id, customId, customSteps, startFound)
   return stage, st, usedStage, startFound, skip
 end
 
+function Resolver.excluded(obj, objs, dead)
+  local parent = obj.prereq_of and objs[obj.prereq_of]
+  local report = obj.reportDeath or (parent and parent.reportDeath)
+  return obj.inactive or (parent and parent.inactive)
+    or (report and (not dead or (dead(report) or 0) < 1))
+end
+
 local function checkConditions(group, ctx, step, obj, items, seenItem)
   local id, stage, objs = step.id, step.stage, step.objs
   local relam, relamDoor, locked = step.relam, step.relamDoor, step.locked
   -- A failed outcome is a possible script transition, never a fallback route.
   -- Keep its original array index for manual progress and prerequisite keys.
-  local blocked = group.mainland and obj.failure or false
+  local blocked = (group.mainland and obj.failure) or Resolver.excluded(obj, objs, ctx.dead) or false
   -- Either death can happen first. Only the second updates the journal.
   local keepTarget = id == 'tr_m3_tt_ruinouskeep'
     and stage == 60
@@ -342,20 +392,37 @@ local function checkItems(ctx, req, items, seenItem, done, missing)
   end
 end
 
-local function checkRequirements(ctx, id, reqs, items, seenItem, done)
+-- Source index stays fixed when other requirements are satisfied or hidden.
+local function requirementKey(key, index)
+  return key .. ':req:' .. tostring(index)
+end
+
+local function checkRequirements(ctx, id, reqs, items, seenItem, legacyDone, key)
   local blocked = false
   local missing = {}
   local lockReq, journalOther = nil, false
-  for _, req in ipairs(reqs) do
+  local overrides
+  for index, req in ipairs(reqs) do
+    local before = #missing
+    local mk = requirementKey(key, index)
+    local done = legacyDone or (ctx.manual and ctx.manual(mk))
+    if done and not legacyDone and req.type ~= 'journal' then
+      overrides = overrides or {}
+      overrides[#overrides + 1] = { key = mk, req = req }
+    end
     if req.type == 'item' then
       checkItems(ctx, req, items, seenItem, done, missing)
     elseif req.type == 'dead' then
       local need = req.count or 1
-      local have = ctx.dead and ctx.dead(req.id) or 0
+      local have = req.confirmed and need or (ctx.dead and ctx.dead(req.id) or 0)
       if have < need and not done then
         missing[#missing + 1] = { kind = 'dead', req = req, have = have, need = need }
       end
     elseif req.type == 'gold' then
+      if not seenItem.gold_001 then
+        seenItem.gold_001 = true
+        items[#items + 1] = 'gold_001'
+      end
       local need = req.count or 1
       local have = ctx.gold and ctx.gold() or nil
       if have ~= nil and have < need and not done then
@@ -374,8 +441,9 @@ local function checkRequirements(ctx, id, reqs, items, seenItem, done)
         end
       end
     end
+    if #missing > before then missing[#missing].markKey = mk end
   end
-  return blocked, missing, lockReq, journalOther
+  return blocked, missing, lockReq, journalOther, overrides
 end
 
 local function hidePrerequisite(ctx, id, usedStage, objs, obj, blocked)
@@ -384,7 +452,8 @@ local function hidePrerequisite(ctx, id, usedStage, objs, obj, blocked)
   if obj.prereq_of and objs[obj.prereq_of] and not blocked then
     local parent = objs[obj.prereq_of]
     local matched, unmet = false, false
-    for _, req in ipairs(parent.requires or {}) do
+    local pkey = id .. ':' .. tostring(usedStage) .. ':' .. (parent.stepKey or obj.prereq_of)
+    for index, req in ipairs(parent.requires or {}) do
       local rids = (req.type == 'item') and idList(req) or { req.id }
       local hit = false
       for _, t in ipairs(obj.targets or {}) do
@@ -404,12 +473,11 @@ local function hidePrerequisite(ctx, id, usedStage, objs, obj, blocked)
             have = math.max(have, ctx.count and ctx.count(iid) or 0)
           end
         end
-        if have < need then
+        if have < need and not (ctx.manual and ctx.manual(requirementKey(pkey, index))) then
           unmet = true
         end
       end
     end
-    local pkey = id .. ':' .. tostring(usedStage) .. ':' .. obj.prereq_of
     if matched and (not unmet or (ctx.manual and ctx.manual(pkey))) then
       hide = true
     end
@@ -455,9 +523,54 @@ local function escortTargets(self, ctx, obj, targets)
   return targets
 end
 
+-- Only dialogue and hand-ins with one recipient have this placement contract.
+-- An escort's position is its destination, never the companion's location.
+function Resolver.stageLocation(data, id, n, obj)
+  if (obj.action ~= 'talk' and obj.action ~= 'bring') or #(obj.targets or {}) ~= 1 then
+    return
+  end
+  if obj.space and obj.pos and obj.pos[1] and obj.pos[2] then
+    return { obj.space, obj.pos[1], obj.pos[2], obj.pos[3] }
+  end
+  if id == 'ms_crimsonplague' and n == 80 and obj.targets[1] == 'shunari eye-fly' then
+    local places = data and data.load and data:load('actor_places')
+    local cell = places and places[obj.targets[1]] and places[obj.targets[1]][1]
+    if cell then
+      return { cell, space_only = true }
+    end
+  end
+end
+
 local function targetsFor(self, ctx, group, obj, entry, tr)
   local id = entry.quest
   local targets, anyStale
+  -- The rumor is restricted to this cell, not to the first actor in its list.
+  -- A former resident found elsewhere cannot supply this Thirsk-specific INFO.
+  if group.unstarted and id == 'bm_wolfgiver' and obj.src == 'info:2337936691289623607' then
+    local start = self.data:starts()[group.id]
+    local room = start and start.space
+    if room then
+      if ctx.space ~= room then
+        return { { id = room, space = room, space_only = true } }, false
+      end
+      local present = {}
+      for _, npc in ipairs(obj.targets or {}) do
+        for _, p in ipairs((ctx.live and ctx.live(npc)) or {}) do
+          if not p.corpse and (not p.space or p.space == room) then
+            present[#present + 1] = { id = npc, space = room, x = p.x, y = p.y, z = p.z, live = true }
+          end
+        end
+      end
+      return present, false
+    end
+  end
+  if obj.livingOnly then
+    local ids = {}
+    for _, tid in ipairs(obj.targets) do
+      if not ctx.dead or (ctx.dead(tid) or 0) < 1 then ids[#ids + 1] = tid end
+    end
+    return self:candidates(ids, ctx)
+  end
   if obj.action == 'goto' and obj.space then
     local p = obj.pos
     if p then
@@ -466,7 +579,21 @@ local function targetsFor(self, ctx, group, obj, entry, tr)
       targets = { { space = obj.space, space_only = true, id = obj.space } }
     end
   else
-    targets, anyStale = self:candidates(obj.targets or {}, ctx)
+    local placement = not group.mainland and Resolver.stageLocation(self.data, id, entry.stageUsed, obj)
+    targets, anyStale = self:candidates(obj.targets or {}, ctx, placement)
+    if placement then
+      -- A live sighting or a verified relocation outranks an authored position.
+      for _, t in ipairs(targets) do
+        if (t.live and not t.corpse) or t.found then
+          targets, anyStale = { t }, not t.live
+          break
+        end
+      end
+      if anyStale and not (targets[1] and targets[1].found) then
+        -- Do not point to the entrance of the very room we have just searched.
+        targets = {}
+      end
+    end
     -- A known stage-specific move supersedes the original placement.
     -- Prefer the actor's live position once it is visible.
     -- Once the appointment expires, the original Great Hall placement
@@ -538,7 +665,8 @@ local function addProgress(self, ctx, objs, obj, entry, tr)
   local id, usedStage = entry.quest, entry.stageUsed
   if obj.prereq_of and #(obj.targets or {}) > 0 and (obj.action == 'kill' or obj.action == 'get') then
     -- explicit prerequisite: attach n/N progress from the parent's requirement
-    for _, req in ipairs(objs[obj.prereq_of] and objs[obj.prereq_of].requires or {}) do
+    local parent = objs[obj.prereq_of]
+    for index, req in ipairs(parent and parent.requires or {}) do
       local rids = (req.type == 'item') and idList(req) or { req.id }
       if (req.type == 'dead' or req.type == 'item') and contains(rids, obj.targets[1]) then
         local need = req.count or 1
@@ -553,7 +681,8 @@ local function addProgress(self, ctx, objs, obj, entry, tr)
         entry.progress = { have = have, need = need }
         entry.sub = req.type
         entry.deadId = (req.type == 'dead') and req.id or nil
-        entry.markKey = id .. ':' .. tostring(usedStage) .. ':' .. obj.prereq_of
+        entry.parentKey = id .. ':' .. tostring(usedStage) .. ':' .. (parent.stepKey or obj.prereq_of)
+        entry.markKey = requirementKey(entry.parentKey, index)
         -- progress comes from the structured requirement, never from parsing the (localised) hint text
         if need > 1 then
           local nm = self:displayName(obj.targets[1])
@@ -590,6 +719,9 @@ local function appendObjectives(self, ctx, objs, obj, entry, missing, stageList,
   local i, key = entry.idx, entry.key
   local first = (obj.targets or {})[1]
   entry.targetName = first and self:displayName(first) or nil
+  if id == 'bm_wolfgiver' and obj.src == 'info:2337936691289623607' then
+    entry.targetName = nil
+  end
   local waits = false
   for _, m in ipairs(missing) do
     local covered = coveredByPrerequisite(m, objs, i)
@@ -604,7 +736,8 @@ local function appendObjectives(self, ctx, objs, obj, entry, missing, stageList,
         rank = entry.rank,
         derived = true,
         idx = i,
-        markKey = key,
+        parentKey = key,
+        markKey = m.markKey,
         requires = {},
         any = false,
         confidence = entry.confidence,
@@ -614,10 +747,29 @@ local function appendObjectives(self, ctx, objs, obj, entry, missing, stageList,
         local many = #m.ids > 1
         local nm = many and tr('hint_anyof', { list = self:altNames(m.ids) }) or self:displayName(m.ids[1])
         d.action, d.item, d.sub = 'get', m.ids[1], 'item'
-        d.hint = entry.targetName and tr('hint_get_for', { item = nm, name = entry.targetName })
-          or tr('hint_get', { item = nm })
+        local label = m.need > 1 and (nm .. ' (' .. m.have .. '/' .. m.need .. ')') or nm
+        d.hint = entry.targetName and tr('hint_get_for', { item = label, name = entry.targetName })
+          or tr('hint_get', { item = label })
         d.targetName = nm
+        -- Dropped quest items may have no static placement at all.
+        d.scanIds = m.ids
         d.targets = self:candidates(m.ids, ctx)
+        if id == 'bm_wolfgiver' and d.item == 'ingred_belladonna_01' and #d.targets == 0 then
+          d.targets = ctx.berryTargets and ctx.berryTargets(ctx.from) or {}
+          local site = d.targets[1] and d.targets[1].berrySite
+          d.hint = tr(site == 'plant' and 'hint_wf_plant' or site == 'area' and 'hint_wf_barrow' or 'hint_wf_berries')
+        end
+        -- The ritual script creates the heart on this actor's death.
+        -- A loose copy, if seen, still takes precedence.
+        if id == 'bm_wolfgiver' and stage == 90 and d.item == 'ingred_innocent_heart'
+          and #d.targets == 0 then
+          local victim = 'wolfgiver_f_nord'
+          d.targets = self:candidates({ victim }, ctx)
+          for _, t in ipairs(d.targets) do
+            t.id, t.holder = d.item, victim
+          end
+          d.hint = tr('hint_wf_ritual_heart')
+        end
         d.key = key .. ':get:' .. tostring(m.ids[1])
       elseif m.kind == 'dead' then
         local nm = self:displayName(m.req.id)
@@ -626,7 +778,8 @@ local function appendObjectives(self, ctx, objs, obj, entry, missing, stageList,
           or tr('hint_kill', { name = nm })
         d.targetName = nm
         local moved
-        d.targets, moved = self:candidates({ m.req.id }, ctx)
+        d.scanIds = { m.req.id }
+        d.targets, moved = self:candidates(d.scanIds, ctx)
         if moved then
           d.liveIds = { m.req.id }
         end
@@ -665,11 +818,8 @@ local function appendStage(list, stageList)
       out[#out + 1] = e
     end
   end
-  for _, rest in pairs(byParent) do
-    for _, e in ipairs(rest) do
-      out[#out + 1] = e
-    end
-  end -- parent missing/hidden
+  -- A prerequisite of a filtered-out branch has no independent meaning.
+  -- Leave its locked note to appendLocked instead of routing to a kill.
   for _, e in ipairs(out) do
     list[#list + 1] = e
   end
@@ -710,6 +860,39 @@ local function appendLocked(self, group, list, shownHints, lockedSteps, tr)
   end
 end
 
+-- A corpse can be a loot source, but never a dialogue partner. Keep status
+-- separate from placement candidates (the stale position may be filtered out).
+local function actorStatus(self, ctx, obj, entry, tr)
+  if not ctx.live or #(obj.targets or {}) ~= 1 then
+    return false
+  end
+  if obj.action ~= 'talk' and obj.action ~= 'bring' and obj.action ~= 'escort' then
+    return false
+  end
+  local id = obj.targets[1]
+  for _, p in ipairs(ctx.live(id) or {}) do
+    if not p.corpse then
+      return false
+    end
+  end
+  local answer = ctx.found and ctx.found(id)
+  local dead = (answer and answer.dead) or (ctx.observedDead and ctx.observedDead(id))
+  local away = answer and answer.disabled
+  if not dead and not away and ctx.corpseSeen and ctx.corpseSeen(id) then
+    local locs = self.data and self.data:locations(id)
+    -- Avoid declaring a generic actor dead because one copy has died.
+    if locs and #locs == 1 and not locs[1][5] and not (answer and answer.space) then
+      dead = true
+    end
+  end
+  if not (dead or away) then
+    return false
+  end
+  entry.actorState = dead and 'dead' or 'away'
+  entry.hint = self:displayName(id) .. ' ' .. tr(dead and 'hint_actor_dead' or 'hint_actor_away') .. '.'
+  return true
+end
+
 local function resolveEntry(self, ctx, group, objs, obj, entry, keepTarget, missing, stageList, tr)
   local targets, anyStale = targetsFor(self, ctx, group, obj, entry, tr)
   -- Journal history says which topics were discussed. A new topic may already be selectable.
@@ -730,8 +913,32 @@ local function resolveEntry(self, ctx, group, objs, obj, entry, keepTarget, miss
   if keepTarget then
     entry.deadId = keepTarget
   end
-  if anyStale then
+  if actorStatus(self, ctx, obj, entry, tr) then
+    targets, missing = {}, {}
+  elseif anyStale then
     describeStaleTarget(self, obj, entry, targets, tr)
+  end
+  if obj.action == 'kill' or obj.action == 'talk' or obj.action == 'bring'
+    or obj.action == 'escort' or obj.action == 'get' or obj.action == 'activate' or obj.livingOnly then
+    -- Scan source IDs even when the data has no corresponding placement.
+    entry.scanIds = obj.targets
+  end
+  if entry.quest == 'mt_writnavil' and (entry.stageUsed == 75 or entry.stageUsed == 85)
+    and obj.action == 'kill' and obj.space and ctx.live then
+    local alive = {}
+    for _, t in ipairs(targets) do
+      if t.live and not t.corpse then
+        alive[#alive + 1] = t
+      end
+    end
+    if #alive > 0 then
+      targets = alive
+    elseif ctx.space == obj.space then
+      targets = {}
+    else
+      -- Both brothers share a search area, not a reference or a spawn point.
+      targets = { { id = obj.space, space = obj.space, space_only = true } }
+    end
   end
   entry.targets = targets
   -- A script can spawn a quest actor with no placement in the ESM.
@@ -744,24 +951,43 @@ local function resolveEntry(self, ctx, group, objs, obj, entry, keepTarget, miss
 end
 
 -- The same step often comes from several game sources (two dialogue lines, a line and a script) and reached the
--- journal twice, the copy listed under "other options". Keep one of entries with the same action, text and targets
--- (the first, unless it waits for something and a later copy does not: that one can be done now, and takes its
--- place); entries with the same text but other targets (three different stalagmites) stay.
+-- journal twice, the copy listed under "other options". Keep the first of entries with the same action, text
+-- and targets; entries with the same text but other targets (three different stalagmites) stay.
+local function targetKey(t)
+  local ref = t.ref or (tostring(t.x) .. ',' .. tostring(t.y) .. ',' .. tostring(t.z))
+  return tostring(t.id) .. '@' .. tostring(t.space) .. '/' .. tostring(t.holder or '')
+    .. '/' .. tostring(ref) .. (t.live and ':live' or t.space_only and ':area' or ':placed')
+    .. (t.corpse and ':body' or '')
+end
+
 local function uniqueSteps(list)
-  local seen, out = {}, {}
+  local main, keys, dropped, out = {}, {}, {}, {}
   for _, e in ipairs(list) do
     local ids = {}
-    for _, t in ipairs(e.targets or {}) do
-      ids[#ids + 1] = tostring(t.id) .. '@' .. tostring(t.space)
-    end
+    for _, t in ipairs(e.targets or {}) do ids[#ids + 1] = targetKey(t) end
     table.sort(ids)
-    local k = (e.action or '') .. '|' .. (e.hint or '') .. '|' .. table.concat(ids, ',')
-    local at = seen[k]
-    if not at then
+    local k = table.concat({ e.action or '', e.hint or '', table.concat(ids, ',') }, '|')
+    keys[e] = k
+    if not e.derived and not e.prereqOf then
+      local prev = main[k]
+      if not prev then
+        main[k] = e
+      elseif (prev.waiting or prev.locked) and not (e.waiting or e.locked) then
+        dropped[prev.key], main[k] = true, e
+      else
+        dropped[e.key] = true
+      end
+    end
+  end
+  -- Filter discarded dialogue variants before deduplicating prerequisites.
+  -- A discarded variant cannot consume a shared prerequisite or leave an
+  -- unrelated target on the compass. Keep the earliest actionable copy.
+  local seen = {}
+  for _, e in ipairs(list) do
+    local k = keys[e]
+    if not dropped[e.parentKey] and not dropped[e.key] and not seen[k] then
+      seen[k] = true
       out[#out + 1] = e
-      seen[k] = #out
-    elseif (out[at].waiting or out[at].locked) and not (e.waiting or e.locked) then
-      out[at] = e
     end
   end
   return out
@@ -781,16 +1007,25 @@ function Resolver:resolve(group, ctx)
   if not group then
     return list, items
   end
-  local startFound = false
+  local startFound, observe = false, nil
   -- Steps hidden only because another quest must progress first: listed at the end as "After <quest>: <step>"
   -- so the player knows why the step is not available (see lockedNote below).
   local lockedSteps, shownHints = {}, {}
+  local manualUndos
   local customId, customSteps = Factions.resolve(self.data, group, ctx, tr)
   for _, id in ipairs(customId and { customId } or group.started or {}) do
     local stage, st, usedStage, skip
     stage, st, usedStage, startFound, skip = stageFor(self, group, ctx, id, customId, customSteps, startFound)
     if st and not skip then
       local objs = st.objectives or {}
+      if id == 'bm_cursedcaptain' and stage == 30 then
+        observe = observe or {}
+        observe['geilir the mumbling'] = true
+      end
+      -- At index 10 a missing item may already be in Salyn's chest.
+      -- Only positive evidence of BOTH items enables the return trip.
+      local deposit = id == 'tg_ss_enamor' and stage == 10 and ctx.enamorDeposit
+        and ctx.enamorDeposit()
       -- The jail door unlocks a greeting without changing the journal index.
       local relamDoor = 'tr_m3_relam_door_jail_01'
       local relam = id == 'tr_m3_tt_ruinouskeep' and stage == 50
@@ -800,10 +1035,45 @@ function Resolver:resolve(group, ctx)
         { id = id, stage = stage, objs = objs, relam = relam, relamDoor = relamDoor, locked = locked }
       for i, obj in ipairs(objs) do
         local preBlocked, keepTarget = checkConditions(group, ctx, step, obj, items, seenItem)
+        if obj.reportDeath then
+          observe = observe or {}
+          observe[obj.reportDeath] = true
+        end
         local reqs = obj.requires or {}
         local key = id .. ':' .. tostring(usedStage) .. ':' .. (obj.stepKey or i)
         local done = ctx.manual and ctx.manual(key) or false
-        local failed, missing, lockReq, journalOther = checkRequirements(ctx, id, reqs, items, seenItem, done)
+        local failed, missing, lockReq, journalOther, overrides =
+          checkRequirements(ctx, id, reqs, items, seenItem, done, key)
+        -- Undo must remain accessible even if a journal condition hides the parent.
+        if overrides then
+          manualUndos = manualUndos or {}
+          for _, mark in ipairs(overrides) do
+            local req = mark.req
+            local label
+            if req.type == 'item' then
+              local ids = idList(req)
+              label = #ids > 1 and self:altNames(ids) or self:displayName(ids[1])
+            elseif req.type == 'dead' then
+              label = self:displayName(req.id)
+            else
+              label = tr('hint_gold', { need = req.count or 1, have = ctx.gold and ctx.gold() or 0 })
+            end
+            manualUndos[#manualUndos + 1] =
+              { key = mark.key, hint = label, markedDone = true, action = 'note' }
+          end
+        end
+        if deposit and obj.action == 'goto' then
+          if deposit.glass_dagger_enamor and deposit.bk_enamor then
+            preBlocked = true
+          else
+            for j = #missing, 1, -1 do
+              local m = missing[j]
+              if m.kind == 'item' and deposit[m.req.id] then
+                table.remove(missing, j)
+              end
+            end
+          end
+        end
         local blocked = preBlocked or failed
         local hide = hidePrerequisite(ctx, id, usedStage, objs, obj, blocked)
         if
@@ -837,9 +1107,10 @@ function Resolver:resolve(group, ctx)
             rank = obj.rank or i,
             action = obj.action or 'note',
             idx = i,
-            hint = obj.hint or '',
+            hint = obj.hintKey and tr(obj.hintKey) or obj.hint or '',
             confidence = obj.confidence or 0,
             topic = obj.topic or nil,
+            livingOnly = obj.livingOnly,
             choice = obj.choice or nil,
             any = obj.any and true or false,
             requires = reqs,
@@ -847,6 +1118,9 @@ function Resolver:resolve(group, ctx)
             key = key,
             markedDone = done and #reqs > 0 or nil,
           }
+          if obj.corpseTarget or (id == 'bm_wolfgiver' and stage == 100 and obj.action == 'activate') then
+            entry.corpseTarget = true
+          end
           resolveEntry(self, ctx, group, objs, obj, entry, keepTarget, missing, stageList, tr)
         end
       end
@@ -854,7 +1128,22 @@ function Resolver:resolve(group, ctx)
     end
   end
   appendLocked(self, group, list, shownHints, lockedSteps, tr)
-  return uniqueSteps(list), items
+  list = uniqueSteps(list)
+  list.observe = observe
+  list.manualUndos = manualUndos -- UI only, never routed or counted as objectives
+  -- Prerequisites precede their parent. A blocked primary is not consent
+  -- to switch to a different branch (including that branch's prerequisites).
+  -- Keep the alternatives visible and their source targets available for scans.
+  local primarySeen, holdBranch = false, false
+  for _, step in ipairs(list) do
+    if holdBranch then
+      step.alternativeOnly = true
+    elseif not primarySeen and not step.derived and not step.prereqOf then
+      primarySeen = true
+      holdBranch = step.waiting or step.actorState ~= nil
+    end
+  end
+  return list, items
 end
 
 --- Actor ids whose body is still the place to reach once they die: the target of a "go to" step (the Ristaag's
@@ -864,7 +1153,7 @@ function Resolver.corpseTargets(list, out)
   out = out or {}
   for _, o in ipairs(list or {}) do
     for _, t in ipairs(o.targets or {}) do
-      if t.id and o.action == 'goto' then
+      if t.id and ((o.action == 'goto' and not o.livingOnly) or o.corpseTarget) then
         out[t.id] = true
       end
       if t.holder then
@@ -882,7 +1171,22 @@ function Resolver.signature(list)
     -- Invalidate a cached empty route when a scripted actor appears, without
     -- recalculating the route every time the actor moves.
     local key = o.liveIds and #o.liveIds > 0 and (o.key .. ':unplaced') or o.key
+    if o.alternativeOnly then
+      key = key .. ':alternative'
+    end
+    if o.actorState then
+      key = key .. ':' .. o.actorState
+    end
+    if o.waiting then
+      key = key .. ':waiting'
+    end
+    -- A later candidate can be the cheapest route. Track the whole set,
+    -- using live reference ids so a moving actor does not churn the cache.
     for _, target in ipairs(o.targets or {}) do
+      key = key .. ':' .. targetKey(target)
+      if target.berrySite then
+        key = key .. ':' .. target.berrySite .. ':' .. target.x .. ',' .. target.y .. ',' .. target.z
+      end
       if target.found or target.stale or target.alt then
         key = key
           .. ':'
